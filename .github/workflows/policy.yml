@@ -1,13 +1,15 @@
 name: Repository policy checks
 
 on:
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: policy-${{ github.workflow }}-${{ github.ref }}
+  group: policy-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -20,6 +22,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Validate PR head branch name
+        if: github.event_name == 'pull_request'
+        env:
+          BRANCH_NAME: ${{ github.head_ref }}
+        run: python3 scripts/validate_branch_name.py "$BRANCH_NAME"
       - name: Test workflow and agent asset validators
         run: python3 -m unittest discover -s scripts/tests -p 'test_*.py'
       - name: Validate workflow guardrails
