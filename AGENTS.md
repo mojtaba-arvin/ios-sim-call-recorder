@@ -18,7 +18,7 @@ Every non-trivial task follows this sequence:
 
 1. **Discover:** read this file, relevant package instructions, open issues, active PRs, branch state and existing architecture decisions. Inspect the relevant commit/PR history and failed CI runs for repeated corrections or stale assumptions.
 2. **Scope:** write the intended outcome, acceptance criteria, affected paths, risks and explicit non-goals before editing.
-3. **Isolate:** create one task branch from the current intended base. Do not let concurrent agents edit the same branch or files.
+3. **Isolate:** search for and reuse a relevant open Issue, or create one before creating a branch. Create one task-scoped branch from the current intended base using the exact issue-linked naming contract below. Validate the name before publishing it.
 4. **Implement:** make the smallest coherent change. Preserve adapter boundaries and backwards compatibility where practical.
 5. **Verify:** run a preflight before the first commit where the local toolchain permits it, then focused tests, full relevant tests, static checks and security checks. Independently validate generated fixtures before using them. Record exact commands, toolchain versions and results.
 6. **Review:** inspect the final diff as a reviewer, not only as the author. Check error paths, cancellation, actor reentrancy, concurrency, privacy and stale documentation.
@@ -51,14 +51,16 @@ Use the role contracts in `.agents/roles/`. Each task has one accountable implem
 
 ## Git policy
 
-- Branch names: `feat/*`, `fix/*`, `docs/*`, `research/*`, `test/*`, `chore/*`.
+- Human-authored task branches must match `^(main|(feat|fix|test|docs|refactor|perf|ci|build|chore|audit|quality)/issue-[0-9]+-[a-z0-9]+(-[a-z0-9]+)*)$`. `main` is the only exception and remains the default branch.
+- Reuse or create a real relevant Issue in this repository before creating a task branch. Use `<type>/issue-<number>-<lowercase-kebab-slug>`; never use PR numbers, dates, command/session IDs, agent identities or arbitrary prefixes.
+- Validate with `python3 scripts/validate_branch_name.py <branch-name>`. The Repository policy PR workflow validates the actual PR head after creation; it does not prevent arbitrary ref creation.
+- Existing legacy branches and open PR heads are inventoried historical work, not naming-policy alternatives. Preserve their tips, commits, PRs and review history. Do not mass-rename/delete them or rewrite history; any open-PR migration requires a separate lossless plan and authorization. See [the canonical branch naming policy](docs/governance/branch-naming.md).
 - Commit messages follow Conventional Commits: `type(scope): imperative summary`.
 - Keep commits focused; do not mix unrelated research, code and governance changes.
 - Never commit generated build products, credentials, provisioning profiles, signing keys, recordings or personally identifiable test data.
 - PRs target `main`, describe behavior and risk, link issues, and include test evidence.
 - Rebase/merge updates only when the branch owner controls the branch and no other worker is using it. Never force-push shared branches.
 - Do not enable auto-merge unless repository rules enforce all required checks and the user explicitly authorizes it.
-- Do not merge merely because GitHub reports `mergeable: true`.
 
 ## CI and quality gates
 
@@ -81,4 +83,4 @@ Use the role contracts in `.agents/roles/`. Each task has one accountable implem
 
 ## Completion definition
 
-A task is complete only when its acceptance criteria are met, relevant checks pass on the final commit, the diff and risks are reviewed, documentation is accurate, and the PR is mergeable. High/critical-risk tasks additionally require an actual independent human review; routine low/medium-risk tasks do not wait for a blanket human approval.
+A task is complete only when its acceptance criteria are met, relevant checks pass on the final commit, the diff and risks are reviewed, documentation is accurate, and the PR is mergeable. High/critical-risk tasks additionally require an actual independent human review.
