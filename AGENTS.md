@@ -61,6 +61,7 @@ Use the role contracts in `.agents/roles/`. Each task has one accountable implem
 - PRs target `main`, describe behavior and risk, link issues, and include test evidence.
 - Rebase/merge updates only when the branch owner controls the branch and no other worker is using it. Never force-push shared branches.
 - Do not enable auto-merge unless repository rules enforce all required checks and the user explicitly authorizes it.
+- Do not merge merely because GitHub reports `mergeable: true`.
 
 ## CI and quality gates
 
@@ -83,4 +84,4 @@ Use the role contracts in `.agents/roles/`. Each task has one accountable implem
 
 ## Completion definition
 
-A task is complete only when its acceptance criteria are met, relevant checks pass on the final commit, the diff and risks are reviewed, documentation is accurate, and the PR is mergeable. High/critical-risk tasks additionally require an actual independent human review.
+A task is complete only when its acceptance criteria are met, relevant checks pass on the final commit, the diff and risks are reviewed, documentation is accurate, and the PR is mergeable. High/critical-risk tasks additionally require an actual independent human review; routine low/medium-risk tasks do not wait for a blanket human approval.
