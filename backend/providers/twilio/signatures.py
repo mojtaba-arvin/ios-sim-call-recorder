@@ -18,7 +18,7 @@ class _FormParameterView(dict):
 
 
 class TwilioWebhookSignatureVerifier:
-    """Validate Twilio callbacks against one or more overlapping Auth Tokens.
+    """Validate Twilio callbacks against one or two overlapping Auth Tokens.
 
     Multiple tokens allow a bounded provider-supported rotation window. Form
     callbacks are validated with all parsed fields; JSON callbacks use the
