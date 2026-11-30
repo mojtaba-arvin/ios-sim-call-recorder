@@ -66,3 +66,63 @@ For each interview, store an anonymized ID, segment, buyer/user role, country, c
 4. Schedule 5–8 problem interviews in one candidate segment.
 5. Review evidence and objections before changing product scope.
 6. Offer a paid pilot only after physical, legal and technical gates pass.
+
+
+## Ethical recruitment note
+
+Use warm introductions or opt-in professional communities. Do not scrape contact details or send unsolicited bulk messages. Keep research participation separate from any product recording: an interview may be conducted without recording, and any research recording requires its own explicit permission.
+
+Suggested invitation:
+
+> I'm researching how independent professionals preserve client instructions and commitments from mobile calls. I'm not selling a product and I don't want confidential client details. Would you be willing to spend 20 minutes describing how you handled the most recent situation where you needed an accurate record? Participation is optional; you can skip any question or stop at any time. I will record anonymized workflow notes only. I will not record the call unless you separately agree.
+
+## Interview evidence scorecard
+
+Score each dimension from 0 to 2 and retain the supporting anonymized quote or observed behavior. Do not score enthusiasm.
+
+| Dimension | 0 | 1 | 2 |
+|---|---|---|---|
+| Recent problem | No recent example | Example older than 90 days or vague | Specific incident within 90 days |
+| Frequency | Rare/unknown | Monthly | Weekly or more |
+| Consequence | No material consequence | Inconvenience | Quantified time, money, dispute or compliance consequence |
+| Existing workaround | None / adequate | Manual workaround with friction | Repeated costly or unreliable workaround |
+| Buyer clarity | No identifiable buyer | User influences purchase | Named budget owner / procurement path |
+| Workflow fit | Rejects all distinct concepts | Conditional fit | Identifies one acceptable workflow and constraints |
+| Trust/legal path | Cannot identify approval path | Approval owner known but unresolved | Concrete approval process and owner identified |
+
+A high score is a prioritization aid, not proof of demand. Keep contradictory evidence and disconfirming interviews. Do not aggregate different segments into one score.
+
+## Anonymized interview record template
+
+Copy one record per participant into a restricted research workspace (not a public issue):
+
+- Research ID:
+- Date / segment / country:
+- User role and buyer role:
+- Most recent incident and recency:
+- Frequency and consequence (participant-estimated):
+- Current workaround and quantified cost:
+- Actual call workflow (SIM, conference bridge, accessory, app-owned VoIP, other):
+- Device / carrier / plan only if voluntarily supplied and relevant:
+- Concept preferred and why:
+- Rejected concepts and reasons:
+- Trust, consent, privacy and legal objections:
+- Price reaction to a concrete offer (not hypothetical willingness alone):
+- Evidence type: verbal interest / requested follow-up / procurement discussion / signed pilot / paid invoice:
+- Next action and permission to follow up:
+- Research note-retention / deletion date:
+
+Do not put names, direct contact details, phone numbers, client identities, raw recordings or confidential call content in this record.
+
+## Weekly decision review
+
+After each 5–8 interviews, review segment-specific evidence before recruiting more:
+
+1. List repeated jobs and consequences using anonymized evidence IDs.
+2. Separate observed past behavior from stated preference and hypothetical intent.
+3. Compare the candidate segment with at least one alternative segment.
+4. Record disconfirming evidence and the strongest reason not to build.
+5. Update the segment hypothesis only with an explicit rationale; do not silently change the target mid-sample.
+6. Do not offer a paid pilot until the exact workflow, legal basis, physical pathway (where applicable), support boundary and unit economics are reviewable.
+
+A segment should advance only when the evidence supports a specific buyer, frequent costly problem, acceptable workflow and reachable approval path. Interview counts alone do not satisfy Issue #48.
