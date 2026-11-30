@@ -136,3 +136,12 @@ variable "budget_alert_emails" {
     error_message = "Provide at least one valid owner-controlled budget alert email address."
   }
 }
+
+variable "cost_anomaly_threshold_usd" {
+  type        = number
+  description = "Owner-approved absolute USD impact threshold for daily AWS Cost Anomaly Detection notifications."
+  validation {
+    condition     = var.cost_anomaly_threshold_usd > 0
+    error_message = "cost_anomaly_threshold_usd must be greater than zero and explicitly approved by the account owner."
+  }
+}
