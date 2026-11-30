@@ -4,7 +4,11 @@ import os
 import unittest
 from unittest.mock import patch
 
-from bridge_core.config import bounded_float_from_env, twilio_auth_tokens_from_env
+from bridge_core.config import (
+    bounded_float_from_env,
+    twilio_api_credentials_from_env,
+    twilio_auth_tokens_from_env,
+)
 
 
 class BoundedFloatFromEnvTests(unittest.TestCase):
@@ -31,6 +35,20 @@ class BoundedFloatFromEnvTests(unittest.TestCase):
                 ),
                 4.5,
             )
+
+    def test_requires_a_dedicated_twilio_api_key_pair(self):
+        with patch.dict(
+            os.environ,
+            {"TWILIO_API_KEY": "SKsynthetic", "TWILIO_API_SECRET": "synthetic-secret"},
+            clear=True,
+        ):
+            self.assertEqual(
+                twilio_api_credentials_from_env(),
+                ("SKsynthetic", "synthetic-secret"),
+            )
+        with patch.dict(os.environ, {"TWILIO_API_KEY": "SKsynthetic"}, clear=True):
+            with self.assertRaises(RuntimeError):
+                twilio_api_credentials_from_env()
 
     def test_reads_single_legacy_auth_token(self):
         with patch.dict(os.environ, {"TWILIO_AUTH_TOKEN": "synthetic-old-token"}, clear=True):
