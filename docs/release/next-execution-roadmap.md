@@ -159,3 +159,22 @@ Do not invent historical branch names. The PR #55 branch is 12 commits ahead and
 - Release remains **BLOCKED**. Governance Ruleset #27591151 remains incomplete; physical iPhone/SIM/carrier acceptance, live Twilio staging acceptance, AWS deployment/rollback, legal/privacy approval and operational readiness remain unverified.
 
 **Product boundary:** the Twilio path is an app-owned outbound two-party Conference, not recording or merging an existing native SIM/Phone.app call. The companion/import mode remains distinct.
+
+## Verified execution snapshot — 2026-11-30 (after PR #153)
+
+**Current main:** 7da99c6d34ec101058d06d50daccdb11b23845f9.
+
+- PR #153 is merged. Release Preflight on exact head c19da56bae748279b26e3de631f09ff268627012 passed all required checks, including both simulator XCTest targets; Backend staging image/HTTP lifecycle also passed.
+- PR #154 is the isolated Issue #149 credential-rotation change. Its commit-identity and repository-policy checks passed; Backend staging integration was running and Release Preflight was queued at this snapshot. Merge only after all required checks are green.
+- Issue #150 remains open: implementation is merged, but dashboard/alarms must still be deployed and SNS delivery plus controlled alert transitions verified in authorized staging after #122/#123 prerequisites.
+- Open issues: #2, #3, #18, #20, #48, #121, #122, #123, #127, #137, #149, #150. PR #154 is the only open PR.
+- The 40-commit original Issue #149 branch and the earlier Issue #150 branches remain retained because they contain differing unmerged file content. PR #154 uses a clean isolated branch with an 11-file credential-only diff. Do not delete the older refs until all unique changes are classified.
+
+## Next implementation waves
+
+1. **Credential security:** finish PR #154; then compare the stacked Issue #121 v3 branch against the new mainline and isolate only the live-acceptance harness hardening. Keep live execution disabled until legal, account, budget and test-participant prerequisites are approved.
+2. **Roadmap and evidence:** reconcile the branch inventory and CI snapshot after PR #154; preserve #137 open until both roadmap documents and branch status agree.
+3. **External operations:** #122 AWS staging and #123 cost/notification verification are coupled operational prerequisites for #121 live Twilio and #150 alert acceptance. No account-specific budget, secrets, email destination or infrastructure apply is assumed.
+4. **Physical capture and product validation:** #3, #18 and #20 can run in parallel on authorized physical devices/accessories; #2 depends on a positive topology result from #18; #48 selects the launch segment/jurisdiction and lawful research basis; #127 depends on #48.
+
+Ruleset #27591151 still lacks verified required-PR/status-check/linear-history rules. Physical-device/carrier, live provider, AWS deployment/rollback, customer, legal and App Store acceptance remain separate release gates. CI does not replace them.
