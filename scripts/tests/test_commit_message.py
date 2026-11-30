@@ -111,7 +111,11 @@ class CommitMessagePolicyTests(unittest.TestCase):
     if: always()""",
             workflow,
         )
-        self.assertIn("  commit-identity:\\n    if: github.event_name == 'pull_request'", workflow)
+        self.assertIn(
+            """  commit-identity:
+    if: github.event_name == 'pull_request'""",
+            workflow,
+        )
         self.assertIn("ref: ${{ github.event.repository.default_branch }}", workflow)
         self.assertIn("run: python3 scripts/check_commit_identity.py", workflow)
         self.assertIn(
