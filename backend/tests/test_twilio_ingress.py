@@ -47,7 +47,9 @@ class TwilioIngressTests(unittest.IsolatedAsyncioTestCase):
         return start['status']
 
     async def test_signature_is_verified_before_decoder_and_exact_request_is_passed(self):
-        status=await self.request()
+        with self.assertLogs("twilio.webhook", level="INFO") as captured:
+            status=await self.request()
+        self.assertIn("provider_webhook_outcome outcome=accepted status=204", captured.output[0])
         self.assertEqual(status,204)
         self.assertEqual(len(self.seen),1)
         request=self.seen[0]
@@ -63,7 +65,10 @@ class TwilioIngressTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.seen[-1].public_url, "https://hooks.example.test/twilio/consent?tenant=acct&x=1")
 
     async def test_invalid_signature_never_calls_decoder(self):
-        status=await self.request(signature='invalid')
+        with self.assertLogs("twilio.webhook", level="INFO") as captured:
+            status=await self.request(signature='invalid')
+        self.assertIn("provider_webhook_outcome outcome=signature_rejected status=403", captured.output[0])
+        self.assertNotIn("CallSid", captured.output[0])
         self.assertEqual(status,403)
         self.assertEqual(self.seen,[])
         self.assertEqual(self.rate_limit_calls, 0)
