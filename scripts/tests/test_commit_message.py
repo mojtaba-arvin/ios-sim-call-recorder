@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from scripts.check_commit_message import (
@@ -79,6 +80,26 @@ class CommitMessagePolicyTests(unittest.TestCase):
         self.assertEqual(len(result), 101)
         self.assertEqual(get_json.call_count, 2)
         self.assertIn("page=2", get_json.call_args_list[1].args[0])
+
+
+    @patch("scripts.check_commit_message.get_json")
+    def test_commit_api_fails_closed_on_empty_or_malformed_pages(self, get_json) -> None:
+        get_json.return_value = []
+        with self.assertRaises(RuntimeError):
+            fetch_pr_commits("owner/repo", 7, "token")
+        get_json.return_value = {"message": "rate limited"}
+        with self.assertRaises(RuntimeError):
+            fetch_pr_commits("owner/repo", 7, "token")
+
+    def test_required_release_preflight_gate_depends_on_commit_message(self) -> None:
+        workflow = (Path(__file__).resolve().parents[2] /
+                    ".github" / "workflows" / "release-preflight.yml").read_text(
+                        encoding="utf-8"
+                    )
+        self.assertIn("  commit-message:", workflow)
+        self.assertIn("run: python3 scripts/check_commit_message.py --check-pr", workflow)
+        self.assertIn("  repository-policy:\\n    needs: commit-message", workflow)
+        self.assertIn("needs.commit-message.result == 'success'", workflow)
 
 
 if __name__ == "__main__":
