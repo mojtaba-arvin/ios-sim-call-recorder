@@ -10,3 +10,6 @@ application_secret_arn = "arn:aws:secretsmanager:eu-central-1:ACCOUNT:secret:ios
 github_oidc_provider_arn = "arn:aws:iam::ACCOUNT:oidc-provider/token.actions.githubusercontent.com"
 github_repository      = "mojtaba-arvin/ios-sim-call-recorder"
 enable_live_twilio     = false
+# Required cost guardrails: replace only with owner-approved values.
+staging_monthly_budget_usd = 25
+budget_alert_emails       = ["aws-billing-owner@example.com"]
