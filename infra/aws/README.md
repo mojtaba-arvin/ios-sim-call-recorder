@@ -69,11 +69,22 @@ has legal approval and the live provider/carrier tests are authorized.
 
 ## Deploy
 
-The `Deploy staging` workflow is manual. It builds and pushes the backend
-image, runs ordered database migrations as a one-off ECS task, updates the API
-service, waits for stability, then performs an authenticated-independent
-readiness check. Worker and retention services are only started if Terraform
-was applied with `enable_live_twilio = true`.
+The `Deploy staging` workflow is manual. It builds the backend image, resolves
+the exact ECR content digest for the source commit, and registers new API,
+worker and retention task-definition revisions that all reference that digest.
+The migration task runs from the same digest before the API rollout. The API
+and provider services are then updated to those exact task-definition revisions;
+worker and retention remain at desired count zero unless Terraform was applied
+with `enable_live_twilio = true`.
+
+Terraform owns the ECS service configuration and task-definition templates.
+The deployment workflow owns the active task-definition revision, so the ECS
+services ignore Terraform changes to `task_definition`. Changes to task
+definition settings in Terraform are picked up by the next manual deployment,
+which clones the latest Terraform-managed family revision and replaces only
+the container image with the new commit digest. This prevents a mutable
+`:staging` tag from changing the code of already-running or subsequently
+restarted tasks without an explicit deployment.
 
 ## Current state
 
