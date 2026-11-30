@@ -5,7 +5,7 @@ This repository may be changed by humans, coding agents, automated workflows and
 ## Non-negotiable invariants
 
 1. Never commit or push directly to `main`. Work on a task-scoped branch and submit a pull request.
-2. Never force-push, rewrite shared history, merge a pull request, or change repository governance settings unless the task explicitly authorizes that action.
+2. Never force-push or rewrite shared history. The implementer may merge its own PR after exact-head required checks pass, acceptance evidence is complete, material review threads are resolved, and the branch is current and mergeable; no separate per-PR approval is required when the ruleset requires zero approvals. Never merge another contributor's PR without explicit authorization or change repository governance settings without owner authorization.
 3. Never claim a feature, test, benchmark, device compatibility result or security property without reproducible evidence.
 4. Never implement native cellular-call interception through private APIs or imply that CallKit grants access to the Phone app's audio.
 5. Recording must fail closed when the required participant consent cannot be verified.
@@ -18,11 +18,11 @@ Every non-trivial task follows this sequence:
 
 1. **Discover:** read this file, relevant package instructions, open issues, active PRs, branch state and existing architecture decisions. Inspect the relevant commit/PR history and failed CI runs for repeated corrections or stale assumptions.
 2. **Scope:** write the intended outcome, acceptance criteria, affected paths, risks and explicit non-goals before editing.
-3. **Isolate:** create one task branch from the current intended base. Do not let concurrent agents edit the same branch or files.
+3. **Isolate:** search for and reuse a relevant open Issue, or create one before creating a branch. Create one task-scoped branch from the current intended base using the exact issue-linked naming contract below. Validate the name before publishing it.
 4. **Implement:** make the smallest coherent change. Preserve adapter boundaries and backwards compatibility where practical.
 5. **Verify:** run a preflight before the first commit where the local toolchain permits it, then focused tests, full relevant tests, static checks and security checks. Independently validate generated fixtures before using them. Record exact commands, toolchain versions and results.
 6. **Review:** inspect the final diff as a reviewer, not only as the author. Check error paths, cancellation, actor reentrancy, concurrency, privacy and stale documentation.
-7. **Publish:** open/update a PR with evidence, limitations, risks and linked issues. Keep it unmerged until required review and checks are satisfied.
+7. **Publish:** open/update a PR with evidence, limitations, risks and linked issues. Keep it unmerged until exact-head required checks and the risk-based review requirement are satisfied. Low/medium-risk changes may use an explicitly owner-authorized automated self-review; high/critical-risk changes require an actual independent human review.
 8. **Report:** re-read the current PR head SHA and state it with the PR URL, checks and remaining uncertainty. Inspect job steps and test summaries. A passing run on an earlier SHA, or a queued/pending/cancelled/skipped run, is not a pass. Never equate a build with a test pass.
 
 ## Agent roles and skills
@@ -38,7 +38,7 @@ Role contracts live in `.agents/roles/`; reusable, task-oriented skills live in 
 
 ## Multi-agent work allocation
 
-Use the role contracts in `.agents/roles/`. Each task has one accountable implementer and a separate reviewer/validator whenever independent execution is available.
+Use the role contracts in `.agents/roles/`. Each task has one accountable implementer. Require a separate independent reviewer for high/critical-risk work; low/medium-risk work may use owner-authorized automated self-review when no independent reviewer is available.
 
 - Parallelize only work with disjoint path ownership and explicit interfaces.
 - Assign a file/path ownership list to each worker before execution.
@@ -51,7 +51,10 @@ Use the role contracts in `.agents/roles/`. Each task has one accountable implem
 
 ## Git policy
 
-- Branch names: `feat/*`, `fix/*`, `docs/*`, `research/*`, `test/*`, `chore/*`.
+- Human-authored task branches must match `^(main|(feat|fix|test|docs|refactor|perf|ci|build|chore|audit|quality)/issue-[0-9]+-[a-z0-9]+(-[a-z0-9]+)*)$`. `main` is the only exception and remains the default branch.
+- Reuse or create a real relevant Issue in this repository before creating a task branch. Use `<type>/issue-<number>-<lowercase-kebab-slug>`; never use PR numbers, dates, command/session IDs, agent identities or arbitrary prefixes.
+- Validate with `python3 scripts/validate_branch_name.py <branch-name>`. The Repository policy PR workflow validates the actual PR head after creation; it does not prevent arbitrary ref creation.
+- Existing legacy branches and open PR heads are inventoried historical work, not naming-policy alternatives. Preserve their tips, commits, PRs and review history. Do not mass-rename/delete them or rewrite history; any open-PR migration requires a separate lossless plan and authorization. See [the canonical branch naming policy](docs/governance/branch-naming.md).
 - Commit messages follow Conventional Commits: `type(scope): imperative summary`.
 - Keep commits focused; do not mix unrelated research, code and governance changes.
 - Never commit generated build products, credentials, provisioning profiles, signing keys, recordings or personally identifiable test data.
@@ -81,8 +84,9 @@ Use the role contracts in `.agents/roles/`. Each task has one accountable implem
 
 ## Completion definition
 
-A task is complete only when its acceptance criteria are met, relevant checks pass on the final commit, the diff has been reviewed, documentation is accurate, and the PR is ready for human review.
+A task is complete only when its acceptance criteria are met, relevant checks pass on the final commit, the diff and risks are reviewed, documentation is accurate, and the PR is mergeable. High/critical-risk tasks additionally require an actual independent human review; routine low/medium-risk tasks do not wait for a blanket human approval.
+
 
 ## GitHub Issue title convention
 
-Every GitHub Issue title must use `<type>(<scope>): <short, clear description>`. Use one lowercase Conventional Commit type: `feat`, `fix`, `docs`, `refactor`, `test`, `build`, `ci`, `chore`, `perf`, or `revert`. Scope must be concise lowercase kebab-case and identify the affected domain or component. Keep priority, milestones, feature/command IDs, phase, dates, agent identity, and run metadata in labels, milestone fields, or the Issue body—not the title. Do not use bracketed prefixes, standalone priority codes, `Recover:`, or agent/supervisor identity prefixes. Preserve all Issue metadata and relationships when renaming; change only the title. Follow the [repository Issue title contract](docs/issue-title-convention.md).
+Every GitHub Issue title must use `<type>(<scope>): <short, clear description>`. Use lowercase Conventional Commit types: `feat`, `fix`, `docs`, `refactor`, `test`, `build`, `ci`, `chore`, `perf`, or `revert`. Scope must be concise lowercase kebab-case and identify the affected domain or component. Keep priority, milestones, feature/command IDs, phase, dates, agent identity, and run metadata in labels, milestone fields, or the Issue body—not the title. Do not use bracketed prefixes, standalone priority codes, `Recover:`, or agent/supervisor identity prefixes. See [the canonical Issue title convention](docs/issue-title-convention.md).
