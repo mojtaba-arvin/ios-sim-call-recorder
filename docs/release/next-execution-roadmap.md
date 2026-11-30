@@ -20,7 +20,8 @@ This section supersedes earlier dated status statements retained below.
 | [#141](https://github.com/mojtaba-arvin/ios-sim-call-recorder/pull/141) | Closed, superseded | Its exact-head checks passed, but main advanced and it became stale. Replaced by #147. |
 | [#147](https://github.com/mojtaba-arvin/ios-sim-call-recorder/pull/147) | Open; `fix/issue-121-exact-staging-origin-allowlist-v2` | Fresh branch from current main; CI was queued at audit time. Security-sensitive; independent human review is mandatory before merge. |
 | [#148](https://github.com/mojtaba-arvin/ios-sim-call-recorder/pull/148) | Open; `docs/issue-137-refresh-release-roadmap-current` | This roadmap refresh; current-main base, exact-head CI pending at audit time. |
-| [#151](https://github.com/mojtaba-arvin/ios-sim-call-recorder/pull/151) | Open; `ops/issue-150-outbox-provider-observability` | Current-main implementation candidate for redacted outbox/worker metrics, CloudWatch dashboard and alarms; exact-head CI pending at audit time. |
+| [#151](https://github.com/mojtaba-arvin/ios-sim-call-recorder/pull/151) | Closed, superseded | Invalid `ops/` branch type; complete changes carried forward to #152. |
+| [#152](https://github.com/mojtaba-arvin/ios-sim-call-recorder/pull/152) | Open; `chore/issue-150-outbox-provider-observability` | Current-main implementation candidate for redacted outbox/worker metrics, webhook outcomes, CloudWatch dashboard and alarms; exact-head CI pending at audit time. |
 
 No independent human review submissions were recorded on #141, #144 or #145 at the audit. No self-review is represented as independent human review.
 
@@ -35,7 +36,8 @@ The current branch search showed `main` plus the following non-main refs:
 | `docs/issue-3-esp32-hfp-prototype` | #3 / closed PR #144 | Superseded; retain historical tip until unique-commit audit |
 | `fix/issue-121-allowlist-staging-host-v2` | #121 / closed PR #141 | Superseded; retain historical tip |
 | `fix/issue-121-allowlist-staging-host` | #121 / earlier PR #140 | Superseded; retain historical tip |
-| `ops/issue-150-outbox-provider-observability` | #150 / PR #151 | Active current-main implementation branch |
+| `chore/issue-150-outbox-provider-observability` | #150 / PR #152 | Active current-main implementation branch |
+| `ops/issue-150-outbox-provider-observability` | #150 / closed PR #151 | Superseded invalid branch type; changes copied to #152 |
 | `docs/issue-137-refresh-release-roadmap-current` | #137 / PR #148 | Active current-main roadmap refresh |
 | `docs/issue-137-refresh-release-roadmap` | #137 / closed superseded PR #138 | Stale (8 ahead / 2 behind at comparison); this refresh is on a new current-main branch |
 | `research/issue-3-esp32-hfp-prototype` | #3 | Parallel research branch; preserve pending unique-commit review |
@@ -86,7 +88,7 @@ Branch comparisons are ancestry evidence, not proof that a branch is safe to mer
 | #127 | Market selected by #48, primary-source operator matrix and authorized forwarding tests with verified rollback |
 | #137 | Both roadmap documents synchronized to current main, open issues/PRs/branches and execution waves |
 | #149 | Provider credential inventory, rotation/revocation implementation, failure/rollback tests and operator runbook |
-| #150 | Low-cardinality outbox/provider metrics, dashboards, actionable alarms and sanitized synthetic staging delivery evidence; PR #151 is implementation-only and does not prove deployment or alert delivery |
+| #150 | Low-cardinality outbox/provider metrics, dashboards, actionable alarms and sanitized synthetic staging delivery evidence; PR #152 is implementation-only and does not prove deployment or alert delivery |
 
 **No release claim:** no certified native SIM capture path, no physical HFP/non-HFP compatibility, no paid-pilot demand, no legal sign-off, no AWS staging apply and no live Twilio acceptance are established by this audit.
 
