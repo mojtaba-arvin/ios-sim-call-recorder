@@ -10,7 +10,7 @@ This section supersedes earlier dated status statements retained below.
 
 ### Issues and pull requests
 
-**Open issues (10):** #2, #3, #18, #20, #48, #121, #122, #123, #127, #137.
+**Open issues (12):** #2, #3, #18, #20, #48, #121, #122, #123, #127, #137, #149, #150.
 
 | PR | State / branch | Exact-head evidence and disposition |
 |---|---|---|
@@ -64,8 +64,9 @@ Branch comparisons are ancestry evidence, not proof that a branch is safe to mer
 | A — product and capture feasibility | #48, #18, #3, #20 | Independent tracks. Require customer/legal evidence for #48; physical SIM topology evidence for #18; physical HFP evidence for #3; physical non-HFP/acoustic evidence for #20. |
 | B — selected-market carrier and bridge workflow | #127, #2 | #127 requires #48 market selection and #4 protocol. #2 requires #18's viable topology plus lawful consent basis. |
 | C1 — cost controls | #123 | Account-owner approved budgets/thresholds/recipients, Cost Explorer, confirmed SNS and verified delivery/teardown. |
-| C2 — staging deployment | #122 | Requires #123 and account/region/role/DNS/ACM/Twilio/data-residency approvals; then actual isolated deployment, synthetic smoke, monitoring, backup, rollback and teardown. |
-| C3 — live Twilio acceptance | #121 | Requires #122 operational staging, authorized test numbers/participants, counsel-approved disclosure and explicit paid-call approval. |
+| C2 — operational controls (parallel engineering) | #149, #150 | Implement provider credential rotation/revocation and outbox/provider health metrics, dashboards and alarms; coordinate with #122. |
+| C3 — staging deployment | #122 | Requires #123 and account/region/role/DNS/ACM/Twilio/data-residency approvals; integrate #149/#150 controls, then prove actual deployment, synthetic smoke, monitoring, backup, rollback and teardown. |
+| C4 — live Twilio acceptance | #121 | Requires #122 operational staging, accepted credential rotation/alerting, authorized test numbers/participants, counsel-approved disclosure and explicit paid-call approval. |
 | D — roadmap maintenance | #137 | This refresh PR; keep the two roadmap snapshots synchronized after merges. |
 
 ### External acceptance ledger
@@ -82,6 +83,8 @@ Branch comparisons are ancestry evidence, not proof that a branch is safe to mer
 | #123 | Approved monthly/test-window budgets, monitored recipients, Cost Explorer, confirmed SNS delivery, anomaly monitoring and teardown proof |
 | #127 | Market selected by #48, primary-source operator matrix and authorized forwarding tests with verified rollback |
 | #137 | Both roadmap documents synchronized to current main, open issues/PRs/branches and execution waves |
+| #149 | Provider credential inventory, rotation/revocation implementation, failure/rollback tests and operator runbook |
+| #150 | Low-cardinality outbox/provider metrics, dashboards, actionable alarms and sanitized synthetic staging delivery evidence |
 
 **No release claim:** no certified native SIM capture path, no physical HFP/non-HFP compatibility, no paid-pilot demand, no legal sign-off, no AWS staging apply and no live Twilio acceptance are established by this audit.
 
