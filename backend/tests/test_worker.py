@@ -1,3 +1,4 @@
+import json
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -11,9 +12,10 @@ class Result:
 
 
 class FakeDispatcher:
-    def __init__(self, outcomes=(), worker=None):
+    def __init__(self, outcomes=(), worker=None, health=None):
         self.outcomes = outcomes
         self.worker = worker
+        self.health = health
         self.calls = 0
         self.limits = []
 
@@ -23,6 +25,11 @@ class FakeDispatcher:
         if self.worker and self.calls == 2:
             self.worker.stop()
         return self.outcomes[:limit]
+
+    def outbox_health(self):
+        if self.health is None:
+            raise AssertionError("health should not be queried in this test")
+        return self.health
 
 
 class WorkerTests(unittest.TestCase):
@@ -37,24 +44,71 @@ class WorkerTests(unittest.TestCase):
         worker.run_forever()
         self.assertEqual(dispatcher.calls, 2)
 
-    def test_idle_worker_emits_periodic_heartbeat(self):
-        dispatcher = FakeDispatcher()
+    def test_idle_worker_emits_periodic_structured_heartbeat(self):
+        dispatcher = FakeDispatcher(worker=None)
         worker = SupervisedOutboxWorker(
             dispatcher=dispatcher,
             worker_id="worker-test",
             poll_interval_seconds=0.1,
         )
         dispatcher.worker = worker
-        # Initial timestamp, first cycle start/end/check, then second cycle
-        # start/end/check. The first post-cycle check crosses the 30s interval.
-        clock = iter((0, 1, 2, 30_000_000_001, 30_000_000_002,
+        clock = iter((0, 1, 30_000_000_001, 30_000_000_002,
                       30_000_000_003, 30_000_000_004))
         with patch("bridge_core.worker.monotonic_ns", side_effect=lambda: next(clock)):
             with self.assertLogs("bridge.worker", level="INFO") as captured:
                 worker.run_forever()
-        self.assertTrue(any("worker_heartbeat worker_id=worker-test idle=true" in line
-                            for line in captured.output))
+        events = [json.loads(line.split(":", 2)[-1].strip()) for line in captured.output]
+        self.assertTrue(any(event.get("event") == "worker_heartbeat" for event in events))
         self.assertEqual(dispatcher.calls, 2)
+
+    def test_health_snapshot_emits_only_aggregate_queue_fields(self):
+        dispatcher = FakeDispatcher(
+            health={
+                "pending": 3,
+                "leased": 1,
+                "dead": 2,
+                "oldest_pending_age_seconds": 42.5,
+            }
+        )
+        worker = SupervisedOutboxWorker(
+            dispatcher=dispatcher,
+            worker_id="worker-private-hostname",
+            poll_interval_seconds=0.1,
+        )
+        with self.assertLogs("bridge.worker", level="INFO") as captured:
+            worker._emit_health_snapshot()
+        event = json.loads(captured.output[0].split(":", 2)[-1].strip())
+        self.assertEqual(event, {
+            "event": "outbox_health",
+            "pending": 3,
+            "leased": 1,
+            "dead": 2,
+            "oldest_pending_age_seconds": 42.5,
+        })
+        self.assertNotIn("worker-private-hostname", captured.output[0])
+
+    def test_run_once_reports_and_logs_aggregate_outcomes(self):
+        dispatcher = FakeDispatcher([
+            Result("acknowledged"),
+            Result("deferred"),
+            Result("reconciliation_required"),
+        ])
+        worker = SupervisedOutboxWorker(
+            dispatcher=dispatcher,
+            worker_id="worker-test",
+            batch_size=3,
+        )
+        with self.assertLogs("bridge.worker", level="INFO") as captured:
+            cycle = worker.run_once()
+        self.assertEqual(dispatcher.limits, [3])
+        self.assertEqual(cycle.claimed, 3)
+        self.assertEqual(cycle.acknowledged, 1)
+        self.assertEqual(cycle.deferred, 1)
+        self.assertEqual(cycle.reconciliation_required, 1)
+        event = json.loads(captured.output[0].split(":", 2)[-1].strip())
+        self.assertEqual(event["event"], "worker_cycle")
+        self.assertNotIn("command_id", event)
+        self.assertNotIn("session_id", event)
 
     def test_invalid_poll_interval_is_rejected(self):
         with self.assertRaises(ValueError):
@@ -64,37 +118,16 @@ class WorkerTests(unittest.TestCase):
                 poll_interval_seconds=0,
             )
 
-    def test_run_once_reports_counts_and_cycle_duration(self):
-        dispatcher = FakeDispatcher([
-            Result("acknowledged"),
-            Result("deferred"),
-            Result("reconciliation_required"),
-        ])
-        worker = SupervisedOutboxWorker(
-            dispatcher=dispatcher,
-            worker_id="worker-test",
-            batch_size=1,
-        )
-
-        cycle = worker.run_once()
-
-        self.assertEqual(dispatcher.limits, [1])
-        self.assertEqual(cycle.claimed, 1)
-        self.assertEqual(cycle.acknowledged, 1)
-        self.assertEqual(cycle.deferred, 0)
-        self.assertGreaterEqual(cycle.duration_ms, 0)
-
     def test_empty_cycle_reports_zero_counts(self):
         worker = SupervisedOutboxWorker(
             dispatcher=FakeDispatcher(),
             worker_id="worker-test",
         )
-
         cycle = worker.run_once()
-
         self.assertEqual(cycle.claimed, 0)
         self.assertEqual(cycle.acknowledged, 0)
         self.assertEqual(cycle.deferred, 0)
+        self.assertEqual(cycle.reconciliation_required, 0)
         self.assertGreaterEqual(cycle.duration_ms, 0)
 
     def test_production_entrypoint_defaults_batch_size_to_one(self):
