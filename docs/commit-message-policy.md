@@ -1,6 +1,6 @@
 # Commit message policy
 
-This is the canonical commit-subject contract for this repository. It applies to human-authored commits and squash-merge PR titles. Issue titles are governed separately from commit messages by the repository's Issue title convention.
+This is the canonical commit-subject contract for this repository. It applies to human-authored commits and squash-merge PR titles. Issue titles are governed separately from commit messages by [the repository's Issue title convention](issue-title-convention.md).
 
 ## Header
 

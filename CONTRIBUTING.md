@@ -51,3 +51,8 @@ Use the canonical [commit message policy](docs/commit-message-policy.md), which 
 ## Security and privacy
 
 Never commit credentials, provisioning profiles, private keys, personal data or raw recordings. Use synthetic fixtures by default. Report vulnerabilities privately to the repository owner rather than publishing exploit details in an issue.
+
+
+## GitHub Issue titles
+
+Use the repository's canonical [Issue title convention](docs/issue-title-convention.md): `<type>(<scope>): <short, clear description>`, with a lowercase Conventional Commit type and concise lowercase kebab-case scope. Keep priority and tracking metadata in labels, milestones, or the Issue body.
