@@ -23,7 +23,7 @@ locals {
     ManagedBy   = "Terraform"
   })
   db_name = "bridge"
-  provider_secret_keys = [
+  api_provider_secret_keys = [
     "TWILIO_ACCOUNT_SID",
     "TWILIO_AUTH_TOKENS_JSON",
     "TWILIO_API_KEY",
@@ -33,6 +33,21 @@ locals {
     "TWILIO_CONSENT_POLICY_VERSION",
     "TWILIO_CONSENT_DISCLOSURE",
     "PARTICIPANT_ADDRESS_KEY_HEX"
+  ]
+  worker_provider_secret_keys = [
+    "TWILIO_ACCOUNT_SID",
+    "TWILIO_API_KEY",
+    "TWILIO_API_SECRET",
+    "TWILIO_PROVIDER_ACCOUNT_ID",
+    "TWILIO_FROM_NUMBER",
+    "TWILIO_CONSENT_DISCLOSURE",
+    "PARTICIPANT_ADDRESS_KEY_HEX"
+  ]
+  retention_provider_secret_keys = [
+    "TWILIO_ACCOUNT_SID",
+    "TWILIO_API_KEY",
+    "TWILIO_API_SECRET",
+    "TWILIO_PROVIDER_ACCOUNT_ID"
   ]
   api_secrets = concat(
     [
@@ -54,13 +69,13 @@ locals {
       }
     ],
     var.enable_live_twilio ? [
-      for key in local.provider_secret_keys : {
+      for key in local.api_provider_secret_keys : {
         name      = key
         valueFrom = "${var.application_secret_arn}:${key}::"
       }
     ] : []
   )
-  provider_secrets = concat(
+  worker_secrets = concat(
     [
       {
         name      = "DATABASE_HOST"
@@ -76,7 +91,29 @@ locals {
       }
     ],
     [
-      for key in local.provider_secret_keys : {
+      for key in local.worker_provider_secret_keys : {
+        name      = key
+        valueFrom = "${var.application_secret_arn}:${key}::"
+      }
+    ]
+  )
+  retention_secrets = concat(
+    [
+      {
+        name      = "DATABASE_HOST"
+        valueFrom = "${aws_db_instance.database.master_user_secret[0].secret_arn}:host::"
+      },
+      {
+        name      = "DATABASE_USER"
+        valueFrom = "${aws_db_instance.database.master_user_secret[0].secret_arn}:username::"
+      },
+      {
+        name      = "DATABASE_PASSWORD"
+        valueFrom = "${aws_db_instance.database.master_user_secret[0].secret_arn}:password::"
+      }
+    ],
+    [
+      for key in local.retention_provider_secret_keys : {
         name      = key
         valueFrom = "${var.application_secret_arn}:${key}::"
       }
@@ -517,7 +554,7 @@ locals {
       { name = "DATABASE_PORT", value = "5432" },
       { name = "DATABASE_NAME", value = local.db_name }
     ]
-    secrets = local.provider_secrets
+    secrets = local.worker_secrets
     logConfiguration = {
       logDriver = "awslogs"
       options = {
@@ -538,7 +575,7 @@ locals {
       { name = "DATABASE_PORT", value = "5432" },
       { name = "DATABASE_NAME", value = local.db_name }
     ]
-    secrets = local.provider_secrets
+    secrets = local.retention_secrets
     logConfiguration = {
       logDriver = "awslogs"
       options = {
