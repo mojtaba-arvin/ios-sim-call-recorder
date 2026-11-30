@@ -130,6 +130,27 @@ class TwilioSignatureTests(unittest.TestCase):
         request = self.request(url, body=body, content_type="application/json", signature=signature)
         self.assertFalse(self.verifier.verify(request))
 
+    def test_accepts_webhook_signature_from_either_overlapping_auth_token(self):
+        secondary_token = "synthetic-secondary-auth-token"
+        url = "https://hooks.example.test/twilio/voice"
+        params = {"CallSid": "CA00000000000000000000000000000000"}
+        signature = RequestValidator(secondary_token).compute_signature(url, params)
+        request = self.request(
+            url,
+            body=urlencode(params).encode(),
+            content_type="application/x-www-form-urlencoded",
+            signature=signature,
+            form_parameters=params,
+        )
+        verifier = TwilioWebhookSignatureVerifier((self.TOKEN, secondary_token))
+        self.assertTrue(verifier.verify(request))
+
+    def test_rejects_empty_or_duplicate_auth_token_sets(self):
+        for tokens in ((), ("",), ("same", "same")):
+            with self.subTest(tokens=tokens):
+                with self.assertRaises(ValueError):
+                    TwilioWebhookSignatureVerifier(tokens)
+
     def test_empty_auth_token_is_rejected(self):
         with self.assertRaises(ValueError):
             TwilioWebhookSignatureVerifier(" ")
