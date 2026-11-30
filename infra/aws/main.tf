@@ -82,6 +82,87 @@ locals {
   )
 }
 
+# Account-level monthly staging spend guardrail. AWS Budgets sends alerts; it
+# does not stop or cap resource consumption.
+resource "aws_sns_topic" "staging_budget_alerts" {
+  provider = aws.cost_management
+  name     = "${local.name}-budget-alerts"
+  tags     = local.common_tags
+}
+
+resource "aws_sns_topic_subscription" "staging_budget_alerts" {
+  provider = aws.cost_management
+  for_each = toset(var.budget_alert_emails)
+
+  topic_arn = aws_sns_topic.staging_budget_alerts.arn
+  protocol  = "email"
+  endpoint  = each.value
+}
+
+resource "aws_sns_topic_policy" "staging_budget_alerts" {
+  provider = aws.cost_management
+  arn      = aws_sns_topic.staging_budget_alerts.arn
+  policy   = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "AllowAWSBudgetsToPublish"
+      Effect    = "Allow"
+      Principal = { Service = "budgets.amazonaws.com" }
+      Action    = "sns:Publish"
+      Resource  = aws_sns_topic.staging_budget_alerts.arn
+      Condition = {
+        StringEquals = {
+          "aws:SourceAccount" = data.aws_caller_identity.current.account_id
+        }
+      }
+    }]
+  })
+}
+
+resource "aws_budgets_budget" "staging_monthly" {
+  provider     = aws.cost_management
+  name         = "${local.name}-monthly-cost"
+  budget_type  = "COST"
+  limit_amount = tostring(var.staging_monthly_budget_usd)
+  limit_unit   = "USD"
+  time_unit    = "MONTHLY"
+
+  notification {
+    comparison_operator       = "GREATER_THAN"
+    threshold                 = 50
+    threshold_type            = "PERCENTAGE"
+    notification_type         = "ACTUAL"
+    subscriber_sns_topic_arns = [aws_sns_topic.staging_budget_alerts.arn]
+  }
+
+  notification {
+    comparison_operator       = "GREATER_THAN"
+    threshold                 = 80
+    threshold_type            = "PERCENTAGE"
+    notification_type         = "ACTUAL"
+    subscriber_sns_topic_arns = [aws_sns_topic.staging_budget_alerts.arn]
+  }
+
+  notification {
+    comparison_operator       = "GREATER_THAN"
+    threshold                 = 100
+    threshold_type            = "PERCENTAGE"
+    notification_type         = "ACTUAL"
+    subscriber_sns_topic_arns = [aws_sns_topic.staging_budget_alerts.arn]
+  }
+
+  notification {
+    comparison_operator       = "GREATER_THAN"
+    threshold                 = 100
+    threshold_type            = "PERCENTAGE"
+    notification_type         = "FORECASTED"
+    subscriber_sns_topic_arns = [aws_sns_topic.staging_budget_alerts.arn]
+  }
+
+  depends_on = [aws_sns_topic_policy.staging_budget_alerts]
+}
+
+
 resource "aws_kms_key" "media" {
   description             = "${local.name} media encryption"
   deletion_window_in_days = 30
