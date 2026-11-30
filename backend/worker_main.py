@@ -1,6 +1,7 @@
 """Standalone supervised Twilio outbox worker entry point."""
 from __future__ import annotations
 
+import logging
 import os
 from bridge_core.config import bounded_float_from_env, database_url_from_env
 import socket
@@ -16,6 +17,8 @@ from providers.twilio.resource_resolver import PostgresTwilioResourceResolver
 
 
 def main():
+    # Emit one-line JSON messages verbatim for privacy-safe CloudWatch filters.
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
     try:
         dsn = database_url_from_env()
     except RuntimeError as exc:
