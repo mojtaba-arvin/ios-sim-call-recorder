@@ -4,7 +4,7 @@ import os
 import unittest
 from unittest.mock import patch
 
-from bridge_core.config import bounded_float_from_env
+from bridge_core.config import bounded_float_from_env, twilio_auth_tokens_from_env
 
 
 class BoundedFloatFromEnvTests(unittest.TestCase):
@@ -31,6 +31,28 @@ class BoundedFloatFromEnvTests(unittest.TestCase):
                 ),
                 4.5,
             )
+
+    def test_reads_single_legacy_auth_token(self):
+        with patch.dict(os.environ, {"TWILIO_AUTH_TOKEN": "synthetic-old-token"}, clear=True):
+            self.assertEqual(twilio_auth_tokens_from_env(), ("synthetic-old-token",))
+
+    def test_reads_overlapping_auth_tokens_from_json_array(self):
+        with patch.dict(
+            os.environ,
+            {"TWILIO_AUTH_TOKENS_JSON": '["synthetic-old-token", "synthetic-new-token"]'},
+            clear=True,
+        ):
+            self.assertEqual(
+                twilio_auth_tokens_from_env(),
+                ("synthetic-old-token", "synthetic-new-token"),
+            )
+
+    def test_rejects_malformed_empty_and_duplicate_auth_token_sets(self):
+        for raw in ("not-json", "[]", '["one", " "]', '["same", "same"]'):
+            with self.subTest(value=raw):
+                with patch.dict(os.environ, {"TWILIO_AUTH_TOKENS_JSON": raw}, clear=True):
+                    with self.assertRaises(RuntimeError):
+                        twilio_auth_tokens_from_env()
 
     def test_rejects_non_numeric_and_out_of_range_values(self):
         for raw in ("not-a-number", "0.9", "12.1", "nan", "inf"):
