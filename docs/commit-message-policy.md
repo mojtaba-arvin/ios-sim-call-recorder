@@ -47,7 +47,7 @@ git config core.hooksPath .githooks
 
 The `commit-msg` hook rejects malformed messages before commit creation. It is local developer feedback and can be bypassed or may not be installed.
 
-The Repository policy workflow validates the squash PR title and every PR commit using complete GitHub API pagination. Its `Commit message policy` job is a dependency of the aggregate `Repository policy integrity` job. PR CI validates after a PR exists; it does not prevent arbitrary branch/ref creation. Required-at-merge enforcement exists only if GitHub branch protection/rulesets require the aggregate check.
+The Release Preflight workflow validates the squash PR title and every PR commit using complete GitHub API pagination. Its `commit-message` job is a dependency of the aggregate required `repository-policy` job. PR CI validates after a PR exists; it does not prevent arbitrary branch/ref creation. Required-at-merge enforcement exists only if GitHub branch protection/rulesets require the aggregate check.
 
 ## Rollout and history
 
