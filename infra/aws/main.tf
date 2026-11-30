@@ -25,7 +25,9 @@ locals {
   db_name = "bridge"
   provider_secret_keys = [
     "TWILIO_ACCOUNT_SID",
-    "TWILIO_AUTH_TOKEN",
+    "TWILIO_AUTH_TOKENS_JSON",
+    "TWILIO_API_KEY",
+    "TWILIO_API_SECRET",
     "TWILIO_PROVIDER_ACCOUNT_ID",
     "TWILIO_FROM_NUMBER",
     "TWILIO_CONSENT_POLICY_VERSION",
