@@ -46,7 +46,7 @@ def bounded_float_from_env(
 
 
 def twilio_auth_tokens_from_env() -> tuple[str, ...]:
-    """Read one or more webhook signing tokens without exposing their values."""
+    """Read one or two webhook signing tokens without exposing their values."""
     raw = os.environ.get("TWILIO_AUTH_TOKENS_JSON", "").strip()
     if not raw:
         legacy = os.environ.get("TWILIO_AUTH_TOKEN", "").strip()
