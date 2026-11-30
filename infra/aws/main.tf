@@ -85,11 +85,13 @@ locals {
 # Account-level monthly staging spend guardrail. AWS Budgets sends alerts; it
 # does not stop or cap resource consumption.
 resource "aws_sns_topic" "staging_budget_alerts" {
+  provider = aws.cost_management
   name = "${local.name}-budget-alerts"
   tags = local.common_tags
 }
 
 resource "aws_sns_topic_subscription" "staging_budget_alerts" {
+  provider = aws.cost_management
   for_each = toset(var.budget_alert_emails)
 
   topic_arn = aws_sns_topic.staging_budget_alerts.arn
@@ -98,6 +100,7 @@ resource "aws_sns_topic_subscription" "staging_budget_alerts" {
 }
 
 resource "aws_sns_topic_policy" "staging_budget_alerts" {
+  provider = aws.cost_management
   arn = aws_sns_topic.staging_budget_alerts.arn
   policy = jsonencode({
     Version = "2012-10-17"
@@ -117,6 +120,7 @@ resource "aws_sns_topic_policy" "staging_budget_alerts" {
 }
 
 resource "aws_budgets_budget" "staging_monthly" {
+  provider     = aws.cost_management
   name         = "${local.name}-monthly-cost"
   budget_type  = "COST"
   limit_amount = tostring(var.staging_monthly_budget_usd)
