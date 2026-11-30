@@ -98,7 +98,7 @@ class CommitMessagePolicyTests(unittest.TestCase):
                     )
         self.assertIn("  commit-message:", workflow)
         self.assertIn("run: python3 scripts/check_commit_message.py --check-pr", workflow)
-        self.assertIn("  repository-policy:\\n    needs: commit-message", workflow)
+        self.assertRegex(workflow, r"(?m)^  repository-policy:\n    needs: commit-message$")
         self.assertIn("needs.commit-message.result == 'success'", workflow)
 
 
