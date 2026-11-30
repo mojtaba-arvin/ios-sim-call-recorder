@@ -39,6 +39,26 @@ jobs:
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: python3 scripts/check_commit_message.py --check-pr
 
+  commit-identity:
+    if: github.event_name == 'pull_request'
+    name: commit-identity
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out trusted default-branch identity validator
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Validate identity policy fixtures
+        run: python3 scripts/check_commit_identity.py --self-test
+      - name: Validate every pull request commit identity
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python3 scripts/check_commit_identity.py
+
   backend-postgres:
     name: backend-postgres (PostgreSQL ${{ matrix.postgres }})
     runs-on: ubuntu-latest
@@ -258,7 +278,7 @@ jobs:
         run: docker run --rm -v "$PWD:/workspace" -w /workspace hashicorp/terraform:1.9.8 -chdir=infra/aws validate
 
   repository-policy:
-    needs: commit-message
+    needs: [commit-message, commit-identity]
     if: always()
     name: repository-policy
     runs-on: ubuntu-latest
@@ -268,6 +288,11 @@ jobs:
         if: github.event_name == 'pull_request' && needs.commit-message.result != 'success'
         run: |
           echo "::error::Commit message validation failed or was skipped; required repository-policy gate cannot pass."
+          exit 1
+      - name: Require successful PR commit-identity validation
+        if: github.event_name == 'pull_request' && needs.commit-identity.result != 'success'
+        run: |
+          echo "::error::Commit identity validation failed or was skipped; required repository-policy gate cannot pass."
           exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
