@@ -62,9 +62,10 @@ def twilio_auth_tokens_from_env() -> tuple[str, ...]:
     if (
         not isinstance(values, list)
         or not values
+        or len(values) > 2
         or any(not isinstance(value, str) or not value.strip() for value in values)
     ):
-        raise RuntimeError("TWILIO_AUTH_TOKENS_JSON must contain non-empty strings")
+        raise RuntimeError("TWILIO_AUTH_TOKENS_JSON must contain one or two non-empty strings")
     tokens = tuple(value.strip() for value in values)
     if len(set(tokens)) != len(tokens):
         raise RuntimeError("TWILIO_AUTH_TOKENS_JSON must not contain duplicate tokens")
