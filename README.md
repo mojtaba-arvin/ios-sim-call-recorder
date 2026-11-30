@@ -58,6 +58,7 @@ Positive physical configurations require at least three repeated runs and indepe
 
 - Read [AGENTS.md](AGENTS.md) before contributing; it defines branch, security, privacy, test and evidence requirements.
 - Work on a task-scoped branch and submit a pull request. Do not push directly to main or bypass protected-branch requirements.
+- Every new human-authored branch must use the issue-linked format in [the branch naming policy](docs/governance/branch-naming.md), with a real Issue created/reused first. Validate it with `python3 scripts/validate_branch_name.py <branch-name>`.
 - Use the [bug report form](https://github.com/mojtaba-arvin/ios-sim-call-recorder/issues/new?template=bug_report.yml) for reproducible defects and the [capture evidence form](https://github.com/mojtaba-arvin/ios-sim-call-recorder/issues/new?template=capture_pathway_evidence.yml) for sanitized physical-device results. Never attach raw recordings or personal call data.
 - Record the exact PR head SHA and inspect individual test results. A queued, cancelled, skipped or stale run is not a pass.
 - Keep platform research, implementation and physical-device evidence separate.

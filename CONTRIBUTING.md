@@ -2,16 +2,28 @@
 
 ## Branching
 
-Never commit directly to `main`. Create a focused branch from the latest `main`:
+Never commit directly to `main`. Before creating a branch, search for and reuse a relevant open Issue or create a real Issue in this repository. Every new human-authored task branch and PR head must match:
 
-- `feat/<short-description>` — product capability
-- `fix/<short-description>` — defect correction
-- `docs/<short-description>` — documentation and research
-- `ci/<short-description>` — CI and repository automation
-- `test/<short-description>` — test infrastructure or coverage
-- `research/<short-description>` — isolated feasibility experiments
+```regex
+^(main|(feat|fix|test|docs|refactor|perf|ci|build|chore|audit|quality)/issue-[0-9]+-[a-z0-9]+(-[a-z0-9]+)*)$
+```
 
-Keep branches short-lived and scoped to one reviewable outcome.
+Allowed prefixes are exactly `feat`, `fix`, `test`, `docs`, `refactor`, `perf`, `ci`, `build`, `chore`, `audit` and `quality`. `main` is the only exception. Use the actual Issue number and a lowercase ASCII kebab-case slug describing the work; do not use dates, PR numbers, Command/session IDs or agent identity.
+
+Examples:
+
+- `feat/issue-123-add-audio-ingestion`
+- `fix/issue-124-handle-empty-transcript`
+- `docs/issue-125-update-contributor-guide`
+- `chore/issue-126-refresh-ci-cache`
+
+Validate before publishing:
+
+```sh
+python3 scripts/validate_branch_name.py feat/issue-123-add-audio-ingestion
+```
+
+The Repository policy workflow validates PR head names after branch creation; it does not prevent arbitrary Git ref creation. Existing legacy refs are preserved and inventoried; they are not valid names for new work. See [the canonical branch naming policy](docs/governance/branch-naming.md).
 
 ## Commits
 

@@ -1,5 +1,19 @@
 # Branch and Pull Request Policy
 
+## Human-authored branch names
+
+Every new human-authored task branch and PR head must match the canonical contract in [docs/governance/branch-naming.md](../../docs/governance/branch-naming.md):
+
+```regex
+^(main|(feat|fix|test|docs|refactor|perf|ci|build|chore|audit|quality)/issue-[0-9]+-[a-z0-9]+(-[a-z0-9]+)*)$
+```
+
+Search for or create a real relevant Issue before creating a task branch. Use the actual Issue number and lowercase kebab-case slug. Validate with `python3 scripts/validate_branch_name.py <branch-name>`. The PR workflow validates the actual head name after branch creation; it is not a ref-creation hook.
+
+Existing nonconforming refs and open PR heads are legacy work: preserve exact tips, commits, PRs and review history. Do not mass-rename/delete, force-push or recreate PRs as cosmetic cleanup. An open-PR head migration requires a separate lossless plan and explicit authorization.
+
+## Pull request and history safety
+
 - Never write directly to main.
 - Use one task-scoped branch and one focused PR per independently reviewable outcome.
 - Build dependency stacks explicitly; each PR base must be its immediate prerequisite branch.
@@ -9,7 +23,6 @@
 - The implementer may merge its own PR after exact-head required checks, complete acceptance evidence, resolved material review threads, and current/mergeable branch state. No separate per-PR approval is required when the ruleset requires zero approvals. Do not merge another contributor's PR without explicit authorization; keep auto-merge and governance changes separately owner-authorized.
 - Keep feature PRs open until their ancestors are reviewed and integrated in order.
 - When changing workflow branch filters, verify the PR's base branch is included; a workflow that never triggers is not a successful check.
-
 
 ## Observed repository configuration (2026-11-28)
 
@@ -33,7 +46,6 @@ Recommended policy:
 - do not add broad bypass actors
 
 Do not mutate repository rulesets or branch protection from an agent without explicit owner authorization. First ensure required workflows exist on the default branch and run for every PR targeting it; a required check that is skipped or never created can block all merges.
-
 
 ## Review evidence
 
