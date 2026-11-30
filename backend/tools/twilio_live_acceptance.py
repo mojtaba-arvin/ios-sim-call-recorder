@@ -40,6 +40,13 @@ def _required_env(name: str) -> str:
     return value
 
 
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Never forward authenticated API requests through an HTTP redirect."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def _json_request(base_url: str, token: str, method: str, path: str, payload=None):
     body = None if payload is None else json.dumps(payload).encode("utf-8")
     request = urllib.request.Request(
@@ -53,7 +60,8 @@ def _json_request(base_url: str, token: str, method: str, path: str, payload=Non
         },
     )
     try:
-        with urllib.request.urlopen(request, timeout=15) as response:
+        opener = urllib.request.build_opener(_NoRedirectHandler())
+        with opener.open(request, timeout=15) as response:
             raw = response.read(1024 * 1024 + 1)
             if len(raw) > 1024 * 1024:
                 raise HarnessError("API response exceeded 1 MiB")
