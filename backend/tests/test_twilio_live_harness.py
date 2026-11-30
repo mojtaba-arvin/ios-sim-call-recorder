@@ -8,6 +8,7 @@ from unittest.mock import patch
 from tools.twilio_live_acceptance import (
     HarnessError,
     _E164,
+    _NoRedirectHandler,
     _S3OnlyRedirectHandler,
     _validate_media_url,
     _validate_staging_base_url,
@@ -47,6 +48,13 @@ class TwilioLiveHarnessTests(unittest.TestCase):
         ):
             with self.subTest(url=url), self.assertRaises(HarnessError):
                 _validate_media_url(url)
+
+    def test_authenticated_api_redirects_are_never_followed(self):
+        handler = _NoRedirectHandler()
+        redirected = handler.redirect_request(
+            None, None, 302, "Found", {}, "https://attacker.example.test/collect"
+        )
+        self.assertIsNone(redirected)
 
     def test_media_redirect_rejects_non_s3_or_downgrade_targets(self):
         handler = _S3OnlyRedirectHandler()
