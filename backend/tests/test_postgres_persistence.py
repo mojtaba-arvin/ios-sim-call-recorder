@@ -98,6 +98,31 @@ class PostgresPersistenceTests(unittest.TestCase):
         self.assertIsNone(self.repo.get_session(second.session_id, tenant_id="tenant-idempotency"))
 
 
+    def test_outbox_health_reports_pending_leased_and_dead_aggregates(self):
+        command = self.command("outbox-health-test")
+        self.assertTrue(self.repo.enqueue_command(command))
+        pending = self.repo.outbox_health()
+        self.assertEqual(pending["pending"], 1)
+        self.assertEqual(pending["leased"], 0)
+        self.assertEqual(pending["dead"], 0)
+        self.assertGreaterEqual(pending["oldest_pending_age_seconds"], 0)
+
+        leased = self.repo.claim_outbox(worker_id="metrics-worker", limit=1)
+        self.assertEqual(len(leased), 1)
+        health = self.repo.outbox_health()
+        self.assertEqual(health["pending"], 0)
+        self.assertEqual(health["leased"], 1)
+
+        self.repo.fail_outbox(
+            leased[0].command_id, leased[0].lease_token,
+            error_code="synthetic_terminal_failure",
+            retry_delay_seconds=0, terminal=True,
+        )
+        dead = self.repo.outbox_health()
+        self.assertEqual(dead["dead"], 1)
+        self.assertEqual(dead["pending"], 0)
+        self.assertEqual(dead["leased"], 0)
+
     def test_twilio_webhook_rate_limit_is_atomic_and_account_scoped(self):
         limiter = PostgresTwilioWebhookRateLimiter(
             connect=self.connect, provider_account_id="account-rate-limit",
