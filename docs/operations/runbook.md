@@ -16,7 +16,7 @@
 1. Create a VPC with two public and two private subnets across availability zones.
 2. Request an ACM certificate and configure DNS for the chosen staging hostname.
 3. Register the GitHub Actions OIDC provider in IAM.
-4. Create a Secrets Manager JSON secret with BRIDGE_API_TOKEN_HASHES. For live Twilio, also inject TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_PROVIDER_ACCOUNT_ID, TWILIO_FROM_NUMBER, TWILIO_CONSENT_POLICY_VERSION, TWILIO_CONSENT_DISCLOSURE and PARTICIPANT_ADDRESS_KEY_HEX.
+4. Create a Secrets Manager JSON secret with BRIDGE_API_TOKEN_HASHES. For live Twilio, also inject TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKENS_JSON, TWILIO_API_KEY, TWILIO_API_SECRET, TWILIO_PROVIDER_ACCOUNT_ID, TWILIO_FROM_NUMBER, TWILIO_CONSENT_POLICY_VERSION, TWILIO_CONSENT_DISCLOSURE and PARTICIPANT_ADDRESS_KEY_HEX.
 5. Copy infra/aws/terraform.tfvars.example to terraform.tfvars, set infrastructure identifiers, keep enable_live_twilio=false, and review estimated monthly cost.
 6. Run terraform fmt -check, terraform init -backend=false, terraform validate and terraform plan. Use encrypted remote state for any shared environment.
 7. Apply only after the owner approves the plan. Add the Terraform outputs as GitHub Actions secrets/variables and run the manual Deploy staging workflow.
@@ -98,3 +98,44 @@ After AWS staging exists and the retention log group is confirmed:
 6. Document owner, response target, runbook link and recovery steps.
 
 No metric filters, alarms, SNS topic, notification subscription or AWS resources are claimed as provisioned by this repository change.
+
+
+
+## Provider credential rotation and revocation
+
+Live Twilio REST requests use a dedicated API Key SID and API Key Secret.
+Webhook signature verification accepts one active Auth Token or a bounded
+overlap set supplied as `TWILIO_AUTH_TOKENS_JSON`. Keep the account Auth Token
+out of REST API authentication.
+
+### Rotate a REST API key
+
+1. Create a replacement API key in the dedicated Twilio subaccount; do not
+   revoke the current key yet.
+2. Update `TWILIO_API_KEY` and `TWILIO_API_SECRET` in the application
+   Secrets Manager JSON secret.
+3. Deploy the same approved image digest to API and worker services. Verify
+   readiness, task replacement and a non-billable/read-only provider API check.
+4. After all old tasks have drained and the new key is confirmed in use, revoke
+   the old API key. Record only the secret version and task revision.
+
+### Rotate webhook signing tokens
+
+1. During the provider-supported overlap period, set
+   `TWILIO_AUTH_TOKENS_JSON` to a JSON array containing both valid tokens.
+2. Deploy the API and run synthetic signature tests against each token.
+3. Complete the provider primary/secondary token cutover while both tokens
+   remain accepted by the application.
+4. Remove the retired token from the array, deploy again, and revoke it only
+   after the new task set is healthy. If overlap is unavailable, schedule an
+   explicitly approved maintenance window rather than assuming zero downtime.
+
+### Rollback and emergency revocation
+
+Restore the previous Secrets Manager version and redeploy the previous
+task-definition revision before revoking the old credential. For compromise,
+revoke the affected key/token immediately, update the secret, deploy replacement
+tasks and monitor sanitized authentication/error counts. Never place secrets
+in Terraform variables/state, GitHub artifacts, issue comments or logs. CI
+uses synthetic credentials only; live rotation requires explicit account-owner
+approval and a dedicated non-production account.
