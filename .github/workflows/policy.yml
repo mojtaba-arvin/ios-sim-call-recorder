@@ -16,6 +16,7 @@ concurrency:
 
 jobs:
   commit-message:
+    if: github.event_name == 'pull_request'
     name: Commit message policy
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -23,20 +24,21 @@ jobs:
       - name: Check out PR head
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: \u0024{{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
       - name: Test commit message validator
         run: python3 -m unittest discover -s scripts/tests -p 'test_commit_message.py'
       - name: Validate PR title and every commit
         env:
-          GITHUB_TOKEN: \u0024{{ github.token }}
-          GITHUB_REPOSITORY: \u0024{{ github.repository }}
-          PR_NUMBER: \u0024{{ github.event.pull_request.number }}
-          PR_TITLE: \u0024{{ github.event.pull_request.title }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
         run: python3 scripts/check_commit_message.py --check-pr
 
   repository-policy:
     needs: commit-message
+    if: always() && (github.event_name != 'pull_request' || needs.commit-message.result == 'success')
     name: Repository policy integrity
     runs-on: ubuntu-latest
     timeout-minutes: 5
