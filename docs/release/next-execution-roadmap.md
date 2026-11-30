@@ -1,8 +1,8 @@
 # Release Readiness Roadmap — 2026-11-30
 
-**Status date:** 2026-11-22  
+**Status date:** 2026-11-30  
 **Release status:** BLOCKED — software foundation and repository CI exist; external acceptance and governance are incomplete.  
-**Source of truth at last verified baseline:** `main` at `143b05017fb6eed610951c07e0e272f86d411835` after PR #59. PRs #57, #58 and #59 are merged. A follow-up CI correction is proposed in PR `fix/run-release-preflight-on-main-push-20261122`; it is not merged until its checks pass.
+**Source of truth:** `main` at `12aa3d46154162573c809067af213bc97a37dfa9` (2026-11-30). Latest mainline Release Preflight run `46398056047` succeeded. PRs #130, #131, #132 and #136 are merged; no PRs are open.
 
 ## 0. Latest execution update — 2026-11-30
 
@@ -24,14 +24,6 @@
 - No open PRs remain. The seven non-main branches are inventoried below.
 - This baseline is software/CI evidence only. No physical iPhone/SIM compatibility, customer validation, legal sign-off, AWS deployment or live Twilio acceptance is claimed.
 
-
-## 1. Verified baseline
-
-- PR #52 merged at `c236a414ab4e922811cd95004aadc356be5395c3` (159 commits, 60 files).
-- PR #52 head: `225e63bb0bef38dfb73dbf5a7a9f7560bc1f4212`.
-- Six CI workflows on that head completed successfully: backend/PostgreSQL lifecycle, Swift core, iOS simulator build plus app-hosted XCTest, audio analyzer, Terraform validation, and repository policy.
-- These results prove CI execution for that commit only. They do not prove live Twilio account acceptance, physical iPhone/SIM compatibility, AWS staging deployment, legal approval, or production readiness.
-- Existing CI workflows are path-filtered and independently dispatched. The new `release-preflight.yml` provides one all-PR release gate and stable job identities.
 
 ## 2. Workstream map and execution waves
 
@@ -68,19 +60,19 @@ Execution controls:
 - Python dependency cache through `setup-python`; test/build outputs uploaded as artifacts with 14-day retention.
 - No live Twilio or AWS credentials are used by pull-request jobs. Live provider/deployment operations remain separately gated and opt-in.
 
-## 4. Governance — required administrative state
+## 4. Governance — verified administrative state
 
-The currently observed active Ruleset `protect main` (ID `27591151`) targets the default branch but contains only `deletion` and `non_fast_forward` rules. It does **not** currently require PRs, required status checks, or linear history.
+The active `protect main` ruleset (ID `27591151`) was read back on 2026-11-30.
 
-Required end state:
-1. Require a pull request before merging to `main`.
-2. Require the eight stable Release Preflight checks: `backend-postgres (PostgreSQL 16)`, `backend-postgres (PostgreSQL 17)`, `swift-core`, `xctest (iPhone 16)`, `xctest (iPhone 16 Pro)`, `audio-analyzer`, `terraform-validate`, and `repository-policy`. Do not require the path-filtered `Backend staging integration` check globally; it is intentionally absent for unrelated PRs.
-3. Require linear history.
-4. Restrict force pushes.
-5. Keep branch deletion restricted.
-6. Do not configure bypass actors for routine development. Preserve only an explicitly documented emergency break-glass policy if organizationally required.
+- Target: `refs/heads/main`; enforcement: active.
+- Bypass actors: none.
+- Required: pull request, linear history, deletion protection and non-fast-forward protection.
+- Pull-request parameters: zero approving reviews required; review-thread resolution is required.
+- Required status checks: `backend-postgres (PostgreSQL 16)`, `backend-postgres (PostgreSQL 17)`, `swift-core`, `xctest (iPhone 16)`, `xctest (iPhone 16 Pro)`, `audio-analyzer`, `terraform-validate` and `repository-policy`.
+- Strict required-status-check policy is enabled.
 
-**Verification:** inspect the saved Ruleset after editing and confirm the exact rules, target ref and required-check names. PR #54 historically had nine checks including `ios-sim-build`; PR #57 removed that separate job and established the current eight-check set listed above. Do not require the retired `ios-sim-build` identity. A green workflow is not evidence that branch protection is enabled.
+This supersedes the older November 19/22 statements that the ruleset contained only deletion and non-fast-forward protections. Keep the eight contexts synchronized with the current Release Preflight workflow; do not add path-filtered checks that are absent on unrelated PRs.
+
 
 ## 5. Branch hygiene inventory
 
