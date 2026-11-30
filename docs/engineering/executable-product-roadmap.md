@@ -1,7 +1,7 @@
 # Executable Product Roadmap
 
 **Snapshot:** 2026-11-30 (authoritative refresh after PR #145)  
-**Current main:** `a62354b5490c3c36fd4ba59ccd5902728334d4db`  
+**Audit base (before PR #148):** `a62354b5490c3c36fd4ba59ccd5902728334d4db`  
 **Release status:** BLOCKED — software foundations are substantial, but physical capture, customer/legal, cloud-account and live-provider acceptance remain outstanding.
 
 ## Authoritative execution snapshot
