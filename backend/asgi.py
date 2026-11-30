@@ -85,7 +85,8 @@ def _twilio_runtime(connect):
         consent_policy_version=policy_version, resolve_session=resolver,
     )
     processor = WebhookProcessor(
-        verifier=TwilioWebhookSignatureVerifier(auth_tokens), repository=PostgresBridgeRepository(connect),
+        verifier=TwilioWebhookSignatureVerifier(auth_tokens),
+        repository=PostgresBridgeRepository(connect),
     )
     bucket = _required("MEDIA_BUCKET")
     kms_key = _required("MEDIA_KMS_KEY_ID")
