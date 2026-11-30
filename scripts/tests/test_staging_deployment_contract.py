@@ -16,6 +16,8 @@ class StagingDeploymentContractTests(unittest.TestCase):
         self.assertIn('IMAGE_URI="$ECR_REPOSITORY@$IMAGE_DIGEST"', workflow)
         self.assertIn("aws ecs register-task-definition", workflow)
         self.assertIn('map(.image = $image)', workflow)
+        terraform = (ROOT / "infra" / "aws" / "main.tf").read_text(encoding="utf-8")
+        self.assertIn('"ecr:DescribeImages"', terraform)
 
     def test_migrations_use_the_new_api_task_definition(self) -> None:
         workflow = (ROOT / ".github" / "workflows" / "deploy-staging.yml").read_text(
