@@ -1,6 +1,6 @@
 # Commit message policy
 
-This is the canonical commit-subject contract for this repository. It applies to human-authored commits and squash-merge PR titles. Issue titles are governed separately by [the Issue title convention](issue-title-convention.md).
+This is the canonical commit-subject contract for this repository. It applies to human-authored commits and squash-merge PR titles. Issue titles are governed separately from commit messages by the repository's Issue title convention.
 
 ## Header
 
@@ -29,7 +29,7 @@ A breaking header uses `!` immediately before the colon and must include a non-e
 - Git-generated merge commits are not ordinary commit subjects. The PR commit validator permits a merge commit only when GitHub reports at least two parents and its subject begins with `Merge `. This does not exempt ordinary commits that merely contain the word “merge”.
 - The initial repository commit is historical and is not rewritten. It is not expected to pass the normal header grammar.
 - Revert commits use the `revert` type and should identify the reverted change in the summary or body.
-- Genuine automation must follow the separate [commit identity and attribution policy](../COMMIT_IDENTITY.md); identity exceptions do not waive message syntax.
+- Genuine automation must follow the separate commit identity and attribution policy; identity exceptions do not waive message syntax.
 
 ## Validation
 
