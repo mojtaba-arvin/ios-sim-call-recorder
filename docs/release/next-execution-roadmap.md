@@ -1,7 +1,7 @@
 # Release Readiness Roadmap
 
 **Status date:** 2026-11-30  
-**Current main:** `a62354b5490c3c36fd4ba59ccd5902728334d4db`  
+**Audit base (before PR #148):** `a62354b5490c3c36fd4ba59ccd5902728334d4db`  
 **Release status:** BLOCKED — implementation and CI do not substitute for external product, legal, physical-device, cloud or live-provider acceptance.
 
 ## Authoritative repository audit
@@ -19,6 +19,7 @@ This section supersedes earlier dated status statements retained below.
 | [#146](https://github.com/mojtaba-arvin/ios-sim-call-recorder/pull/146) | Open; `docs/issue-3-esp32-hfp-prototype-v2` | Fresh branch from current main; Release Preflight, commit identity and repository policy were queued at audit time. |
 | [#141](https://github.com/mojtaba-arvin/ios-sim-call-recorder/pull/141) | Closed, superseded | Its exact-head checks passed, but main advanced and it became stale. Replaced by #147. |
 | [#147](https://github.com/mojtaba-arvin/ios-sim-call-recorder/pull/147) | Open; `fix/issue-121-exact-staging-origin-allowlist-v2` | Fresh branch from current main; CI was queued at audit time. Security-sensitive; independent human review is mandatory before merge. |
+| [#148](https://github.com/mojtaba-arvin/ios-sim-call-recorder/pull/148) | Open; `docs/issue-137-refresh-release-roadmap-current` | This roadmap refresh; current-main base, exact-head CI pending at audit time. |
 
 No independent human review submissions were recorded on #141, #144 or #145 at the audit. No self-review is represented as independent human review.
 
@@ -33,6 +34,7 @@ The current branch search showed `main` plus the following non-main refs:
 | `docs/issue-3-esp32-hfp-prototype` | #3 / closed PR #144 | Superseded; retain historical tip until unique-commit audit |
 | `fix/issue-121-allowlist-staging-host-v2` | #121 / closed PR #141 | Superseded; retain historical tip |
 | `fix/issue-121-allowlist-staging-host` | #121 / earlier PR #140 | Superseded; retain historical tip |
+| `docs/issue-137-refresh-release-roadmap-current` | #137 / PR #148 | Active current-main roadmap refresh |
 | `docs/issue-137-refresh-release-roadmap` | #137 / closed superseded PR #138 | Stale (8 ahead / 2 behind at comparison); this refresh is on a new current-main branch |
 | `research/issue-3-esp32-hfp-prototype` | #3 | Parallel research branch; preserve pending unique-commit review |
 | `research/issue-20-non-hfp-accessory-validation` | #20 | Parallel research branch; preserve pending unique-commit review |
