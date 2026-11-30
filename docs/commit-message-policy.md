@@ -52,3 +52,16 @@ A follow-up change will add the validator as a dedicated Release Preflight PR jo
 ## Rollout and history
 
 The initial audit covers all commits reachable from `main` and every currently open PR. Historical merged commits are reported, not rewritten. Legacy subjects, GitHub-generated merge commits, and the initial commit remain intact. New commits and PR titles must comply prospectively.
+
+
+## Examples
+
+Valid subjects:
+
+```text
+feat(backend): add durable command dispatch
+fix: reject malformed consent proof
+docs(git): clarify subject grammar
+ci(workflows): validate all pull request commits
+infra(ops): add retention worker alarms
+```
