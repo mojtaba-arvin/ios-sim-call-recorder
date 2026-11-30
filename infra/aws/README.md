@@ -177,3 +177,9 @@ approved staging account before relying on notifications. The deferred-command
 metric is an aggregate operational signal, not a provider-specific error
 taxonomy or proof of successful remediation. No metrics or alarms are deployed
 until an approved Terraform apply.
+
+
+Signed Twilio webhook ingress emits identifier-free outcome events for accepted
+callbacks, rejected signatures, rate limits, admission-store failures and
+internal errors. CloudWatch filters and alarms track those categories without
+recording callback payloads, phone numbers, tenant IDs or provider SIDs.
