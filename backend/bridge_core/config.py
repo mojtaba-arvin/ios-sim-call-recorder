@@ -70,3 +70,15 @@ def twilio_auth_tokens_from_env() -> tuple[str, ...]:
     if len(set(tokens)) != len(tokens):
         raise RuntimeError("TWILIO_AUTH_TOKENS_JSON must not contain duplicate tokens")
     return tokens
+
+
+
+def twilio_api_credentials_from_env() -> tuple[str, str]:
+    """Require a dedicated API Key pair for provider REST requests."""
+    api_key = os.environ.get("TWILIO_API_KEY", "").strip()
+    api_secret = os.environ.get("TWILIO_API_SECRET", "").strip()
+    if not api_key or not api_secret:
+        raise RuntimeError(
+            "TWILIO_API_KEY and TWILIO_API_SECRET must be injected by the secret manager"
+        )
+    return api_key, api_secret
