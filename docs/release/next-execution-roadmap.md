@@ -2,7 +2,7 @@
 
 **Status date:** 2026-11-30  
 **Release status:** BLOCKED — software foundation and repository CI exist; external acceptance and governance are incomplete.  
-**Source of truth:** `main` at `12aa3d46154162573c809067af213bc97a37dfa9` (2026-11-30). Latest mainline Release Preflight run `46398056047` succeeded. PRs #130, #131, #132 and #136 are merged; no PRs are open.
+**Audit base before PR #138:** `main` at `12aa3d46154162573c809067af213bc97a37dfa9` (2026-11-30). PR #138 closes roadmap-maintenance Issue #137. Latest mainline Release Preflight run `46398056047` succeeded. PRs #130, #131, #132 and #136 are merged; no PRs are open.
 
 ## 0. Latest execution update — 2026-11-30
 
@@ -11,7 +11,7 @@
 - No open pull requests.
 - Merged since the older roadmap snapshot: PR #130 (Issue #48 discovery execution kit), PR #131 (Issue #123 budget and anomaly alert configuration), PR #132 (Issue #122 digest-pinned ECS deployment workflow), and PR #136 (Issue #135 deterministic library sorting).
 - Issues #48, #121, #122 and #123 remain open because their acceptance criteria require real customer/legal evidence, owner-controlled AWS approvals, actual staging deployment or authorized live-provider tests.
-- Open issues: #2, #3, #18, #20, #48, #121, #122, #123, #127 and this roadmap-maintenance issue #137.
+- Open delivery issues after PR #138: #2, #3, #18, #20, #48, #121, #122, #123 and #127. Issue #137 is closed by PR #138.
 - The branch inventory contains seven non-main refs. None has an open PR; several are divergent legacy candidates and must not be merged blindly.
 - CI, Terraform validation and source-level deployment changes do not prove AWS provisioning, live Twilio calls, physical SIM audio, customer demand or legal approval.
 
@@ -34,7 +34,7 @@
 | C1 | AWS cost controls | #123 | Owner-approved ceilings/thresholds/recipients, Cost Explorer and confirmed alert delivery |
 | C2 | Isolated staging | #122 | #123 plus approved account/region/role/DNS/ACM/Twilio/data-residency prerequisites; actual deploy and operational evidence |
 | C3 | Live Twilio staging acceptance | #121 | #122 operational, dedicated staging account, authorized test numbers, consent/legal approval and explicit paid-call approval |
-| D | Roadmap maintenance | #137 | Update roadmap documents against exact main SHA, open issues/PRs, branches and evidence |
+| D | Roadmap maintenance | #137 | Completed in PR #138; keep future snapshots current |
 
 The workstreams in Wave A can progress independently. Do not make #127 carrier-specific until #48 chooses a market. Do not start #2's full bridge acceptance before #18 establishes a physical topology. The staging chain #123 → #122 → #121 is sequential. No issue is complete merely because its implementation PR merged.
 
@@ -105,7 +105,7 @@ Branch ancestry comparisons are against current `main`. Ahead/behind counts do n
 | AWS cost guardrails not accepted | #123 | Owner approves monthly/test-window budgets, anomaly threshold and monitored recipients; confirm Cost Explorer/SNS and delivery | Private approved values, confirmed subscriptions, test notification and teardown evidence; no public billing details |
 | Staging not deployed | #122 | After #123, secure approvals and deploy isolated stack; verify TLS, network, IAM, migrations, monitoring, backups and rollback | Exact apply commit, sanitized resource inventory, synthetic smoke test and teardown proof |
 | Twilio live acceptance incomplete | #121 | After #122, run the opt-in harness with approved staging account/numbers and consenting participants | Signed callback, consent/refusal/recovery, two-channel media, encryption, tenant access and deletion evidence |
-| Roadmap stale | #137 | Synchronize both roadmap files with current GitHub state | Matching main SHA, issue/PR/branch inventory and accurate dependency waves |
+| Roadmap stale | #137 | Completed by PR #138 | Both roadmaps reconciled against the 2026-11-30 audit base |
 
 **Current release decision: BLOCKED.** The source-level implementation and software CI are not substitutes for customer demand, physical audio proof, legal approval, AWS account-owner approval, a real staging deployment or authorized live Twilio acceptance.
 
