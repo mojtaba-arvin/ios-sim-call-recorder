@@ -112,3 +112,30 @@ When `enable_live_twilio = true`, Terraform creates metric filters and CloudWatc
 Set `alarm_sns_topic_arn` to an already-created, approved SNS topic ARN to route alarm and recovery notifications. If it is null, CloudWatch alarms still evaluate but send no notifications. The topic subscription and delivery must be verified by the operator. Thresholds are conservative staging defaults (one cycle failure in 60 seconds; three retries in 15 minutes; no successful cycle across two three-minute periods) and must be tuned against observed workload before production use.
 
 Terraform source is not deployed evidence: run a reviewed plan, apply only with explicit environment approval, then trigger controlled failure/retry/heartbeat tests and verify notifications.
+
+
+## Account-level staging cost guardrails
+
+The Terraform stack requires an explicit `staging_monthly_budget_usd` and at
+least one `budget_alert_emails` recipient. The example values are placeholders,
+not an approved budget. Replace them only after the AWS account owner approves
+the monthly USD ceiling and recipients. Do not commit real email addresses or
+account-specific values; keep the populated tfvars file out of Git.
+
+Terraform creates an AWS Budget with actual-cost notifications at 50%, 80% and
+100%, plus a forecasted-cost notification at 100%. Notifications are delivered
+through an SNS topic with an account-scoped publish policy. Each email
+subscription must be confirmed by its recipient. Before applying the staging
+stack, send a controlled test notification and verify delivery to an actively
+monitored mailbox.
+
+AWS Budgets are delayed alerting controls, **not hard spending caps**. They do
+not automatically stop resources or guarantee prevention of overspend. Review
+AWS Cost Explorer and the AWS Pricing Calculator, set a short-lived test-window
+spend ceiling, and keep an operator-controlled teardown procedure. Cost
+Anomaly Detection remains an account-owner setup/verification task and should
+be enabled where available.
+
+The budget and alert resources are source configuration only until an approved
+plan is applied and notification delivery is verified. No AWS resources or
+charges are created by CI validation.
