@@ -92,6 +92,11 @@ A task is complete only when its acceptance criteria are met, relevant checks pa
 Follow [docs/commit-message-policy.md](docs/commit-message-policy.md) for the canonical subject grammar, allowed types, scope rules, breaking-change syntax, local hook setup, and PR validation. This is separate from GitHub Issue title formatting and commit identity/attribution.
 
 
+## Commit identity and attribution
+
+Read [COMMIT_IDENTITY.md](COMMIT_IDENTITY.md) before creating, amending, or reviewing commits. Maintainer-directed AI-assisted work must use the verified maintainer author identity; preserve real human contributor identities; do not use AI/bot authors or bot co-author trailers. Follow the documented, narrowly approved genuine-automation exception. Do not rewrite historical commits.
+
+
 ## GitHub Issue title convention
 
 Every GitHub Issue title must use `<type>(<scope>): <short, clear description>`. Use lowercase Conventional Commit types: `feat`, `fix`, `docs`, `refactor`, `test`, `build`, `ci`, `chore`, `perf`, or `revert`. Scope must be concise lowercase kebab-case and identify the affected domain or component. Keep priority, milestones, feature/command IDs, phase, dates, agent identity, and run metadata in labels, milestone fields, or the Issue body—not the title. Do not use bracketed prefixes, standalone priority codes, `Recover:`, or agent/supervisor identity prefixes. See [the canonical Issue title convention](docs/issue-title-convention.md).
