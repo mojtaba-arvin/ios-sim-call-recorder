@@ -108,6 +108,8 @@ Webhook signature verification accepts one active Auth Token or a bounded
 overlap set supplied as `TWILIO_AUTH_TOKENS_JSON`. Keep the account Auth Token
 out of REST API authentication.
 
+Before each rotation, record the credential owner, secret version, last-rotated date and next policy-defined review/reminder date. Do not assume a provider credential expires automatically; follow the account owner's approved rotation cadence and verify revocation explicitly.
+
 ### Rotate a REST API key
 
 1. Create a replacement API key in the dedicated Twilio subaccount; do not
