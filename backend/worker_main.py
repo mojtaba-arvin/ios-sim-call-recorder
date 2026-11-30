@@ -32,10 +32,9 @@ def main():
         return value
 
     account_sid = required("TWILIO_ACCOUNT_SID")
-    auth_token = required("TWILIO_AUTH_TOKEN")
     provider_account_id = required("TWILIO_PROVIDER_ACCOUNT_ID")
-    api_username = os.environ.get("TWILIO_API_KEY", "").strip() or account_sid
-    api_password = os.environ.get("TWILIO_API_SECRET", "").strip() or auth_token
+    api_username = required("TWILIO_API_KEY")
+    api_password = required("TWILIO_API_SECRET")
     request_timeout_seconds = bounded_float_from_env(
         "TWILIO_REQUEST_TIMEOUT_SECONDS", 10.0, minimum=1.0, maximum=12.0,
     )
