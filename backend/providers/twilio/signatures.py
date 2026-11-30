@@ -32,9 +32,10 @@ class TwilioWebhookSignatureVerifier:
         tokens = (auth_tokens,) if isinstance(auth_tokens, str) else tuple(auth_tokens)
         if (
             not tokens
+            or len(tokens) > 2
             or any(not isinstance(token, str) or not token.strip() for token in tokens)
         ):
-            raise ValueError("Twilio Auth Tokens must be supplied from secret storage")
+            raise ValueError("Twilio Auth Tokens must contain one or two secret values")
         normalized = tuple(token.strip() for token in tokens)
         if len(set(normalized)) != len(normalized):
             raise ValueError("Twilio Auth Tokens must be unique")
