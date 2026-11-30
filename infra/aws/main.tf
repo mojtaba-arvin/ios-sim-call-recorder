@@ -1216,3 +1216,122 @@ resource "aws_cloudwatch_dashboard" "operations" {
     ]
   })
 }
+
+
+# Signed Twilio webhook ingress outcomes; patterns are stable, identifier-free
+# text events so logging format prefixes do not affect metric extraction.
+resource "aws_cloudwatch_log_metric_filter" "webhook_accepted" {
+  name           = "${local.name}-webhook-accepted"
+  log_group_name = aws_cloudwatch_log_group.api.name
+  pattern        = "provider_webhook_outcome outcome=accepted"
+
+  metric_transformation {
+    name          = "WebhookAccepted"
+    namespace     = "${local.name}/ProviderWebhook"
+    value         = "1"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_log_metric_filter" "webhook_signature_rejected" {
+  name           = "${local.name}-webhook-signature-rejected"
+  log_group_name = aws_cloudwatch_log_group.api.name
+  pattern        = "provider_webhook_outcome outcome=signature_rejected"
+
+  metric_transformation {
+    name          = "WebhookSignatureRejected"
+    namespace     = "${local.name}/ProviderWebhook"
+    value         = "1"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_log_metric_filter" "webhook_rate_limited" {
+  name           = "${local.name}-webhook-rate-limited"
+  log_group_name = aws_cloudwatch_log_group.api.name
+  pattern        = "provider_webhook_outcome outcome=rate_limited"
+
+  metric_transformation {
+    name          = "WebhookRateLimited"
+    namespace     = "${local.name}/ProviderWebhook"
+    value         = "1"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_log_metric_filter" "webhook_admission_unavailable" {
+  name           = "${local.name}-webhook-admission-unavailable"
+  log_group_name = aws_cloudwatch_log_group.api.name
+  pattern        = "provider_webhook_outcome outcome=admission_unavailable"
+
+  metric_transformation {
+    name          = "WebhookAdmissionUnavailable"
+    namespace     = "${local.name}/ProviderWebhook"
+    value         = "1"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_log_metric_filter" "webhook_internal_error" {
+  name           = "${local.name}-webhook-internal-error"
+  log_group_name = aws_cloudwatch_log_group.api.name
+  pattern        = "provider_webhook_outcome outcome=internal_error"
+
+  metric_transformation {
+    name          = "WebhookInternalErrors"
+    namespace     = "${local.name}/ProviderWebhook"
+    value         = "1"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "webhook_internal_errors" {
+  count               = var.enable_live_twilio ? 1 : 0
+  alarm_name          = "${local.name}-webhook-internal-errors"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  evaluation_periods  = 1
+  metric_name         = "WebhookInternalErrors"
+  namespace           = "${local.name}/ProviderWebhook"
+  period              = 60
+  statistic           = "Sum"
+  threshold           = 1
+  treat_missing_data  = "notBreaching"
+  alarm_description   = "A signed-provider webhook reached an internal error response."
+  alarm_actions       = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  ok_actions          = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  tags                = local.common_tags
+}
+
+resource "aws_cloudwatch_metric_alarm" "webhook_admission_unavailable" {
+  count               = var.enable_live_twilio ? 1 : 0
+  alarm_name          = "${local.name}-webhook-admission-unavailable"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  evaluation_periods  = 1
+  metric_name         = "WebhookAdmissionUnavailable"
+  namespace           = "${local.name}/ProviderWebhook"
+  period              = 60
+  statistic           = "Sum"
+  threshold           = 1
+  treat_missing_data  = "notBreaching"
+  alarm_description   = "Provider webhook admission failed closed because the rate-limit store was unavailable."
+  alarm_actions       = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  ok_actions          = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  tags                = local.common_tags
+}
+
+resource "aws_cloudwatch_metric_alarm" "webhook_signature_rejected" {
+  count               = var.enable_live_twilio ? 1 : 0
+  alarm_name          = "${local.name}-webhook-signature-rejected"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  evaluation_periods  = 1
+  metric_name         = "WebhookSignatureRejected"
+  namespace           = "${local.name}/ProviderWebhook"
+  period              = 300
+  statistic           = "Sum"
+  threshold           = 10
+  treat_missing_data  = "notBreaching"
+  alarm_description   = "Ten or more provider webhook signatures were rejected in five minutes."
+  alarm_actions       = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  ok_actions          = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  tags                = local.common_tags
+}
