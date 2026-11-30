@@ -107,15 +107,23 @@ class CommitMessagePolicyTests(unittest.TestCase):
                     )
         self.assertIn(
             """  repository-policy:
-    needs: commit-message
+    needs: [commit-message, commit-identity]
     if: always()""",
             workflow,
         )
+        self.assertIn("  commit-identity:\\n    if: github.event_name == 'pull_request'", workflow)
+        self.assertIn("ref: ${{ github.event.repository.default_branch }}", workflow)
+        self.assertIn("run: python3 scripts/check_commit_identity.py", workflow)
         self.assertIn(
             "if: github.event_name == 'pull_request' && needs.commit-message.result != 'success'",
             workflow,
         )
         self.assertIn("Commit message validation failed or was skipped", workflow)
+        self.assertIn(
+            "if: github.event_name == 'pull_request' && needs.commit-identity.result != 'success'",
+            workflow,
+        )
+        self.assertIn("Commit identity validation failed or was skipped", workflow)
         self.assertIn("          exit 1", workflow)
 
 
