@@ -78,4 +78,4 @@ The first hardware experiment is deliberately small. It is not a carrier/device 
 - Espressif HFP HCI Audio I2S bridge example (SCO RX to I2S playback; I2S microphone capture to SCO TX; PCM5102A/PCM1808 reference): https://github.com/espressif/arduino-esp32/tree/master/libraries/ESP32/examples/HFP_HCI_Audio_I2S
 - Bluetooth SIG Hands-Free Profile specification overview: https://www.bluetooth.com/specifications/specs/hands-free-profile/
 - Existing project physical-device protocol: ../engineering/physical-device-test-protocol.md
-- Existing project remote-device validation kit: remote-device-validation-kit.md
+- Existing project remote-device validation kit: ../validation/remote-device-validation-kit.md
