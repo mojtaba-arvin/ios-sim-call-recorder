@@ -1,7 +1,9 @@
 # Executable Product Roadmap
 
-**Snapshot:** 2026-11-22  
+**Snapshot:** 2026-11-30  
 **Purpose:** turn the repository's research and implementation into a sequenced, evidence-gated delivery plan. This is a living execution document, not a claim that hardware, carrier or production work has passed.
+
+> **Verified execution update (2026-11-30):** `main` is `12aa3d46154162573c809067af213bc97a37dfa9`; latest mainline Release Preflight run [46398056047](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/46398056047) completed successfully. There are no open pull requests. PRs #130 (customer-discovery execution kit), #131 (AWS budget/anomaly guardrails), #132 (digest-pinned staging deployment) and #136 (deterministic recording-library sorting) are merged. Their associated issues remain open where acceptance requires customer/legal evidence, account-owner approvals or actual deployment. Current open issues are #2, #3, #18, #20, #48, #121, #122, #123, #127 and #137. The current branch inventory and execution waves are recorded in the release readiness roadmap. A green CI run does not establish physical-device, customer, legal, cloud-deployment or live-provider acceptance.
 
 > **Execution update (2026-11-22):** PR #54 is merged as `dac0d409388af1623bbebd51306537ad0f842d56`; its Release Preflight passed all nine matrix-expanded checks on final PR head `7938c89c7053eee2ec0cc9b799f36b489aa9b00f` (Run `44995777499`). PR #58 was squash-merged as `81b5d8c2cdfc947c2f3e2116831f519ab9035d6f`; its final head `6766e6113fa7a26aa47a12406e491a1aa7388341` passed all eight Release Preflight checks and the unique Backend Compose lifecycle check (Runs `45000340766` and `45000340755`). The harness is merged, but no live PSTN call was performed. PR #57 is merged as `fe9748b08c63a3170d33910666fb350b2e1fd6e5`; its final head `3edb5b6410ba716f02a54628911d7e6d6b2b531b` passed all eight Release Preflight checks and the unique Backend Compose lifecycle check (Runs `44998126275` and `44998126244`). The updated CI runs the two iOS simulator build/test jobs in parallel and makes duplicate standalone workflows manual-only. These CI results do not establish live Twilio, physical SIM/carrier, AWS staging, legal or App Store acceptance. PR #53 is closed but not merged; its former branch is no longer present in the live branch inventory. The detailed blockers and acceptance criteria are tracked in [Next execution roadmap](../release/next-execution-roadmap.md).
 
@@ -186,16 +188,45 @@ Run the tracks in parallel; do not select a pathway from documentation alone.
 
 ## Immediate next execution batch
 
-1. Run the guarded PR #58 Twilio acceptance harness only after staging account, numbers, consent wording and legal/operator approvals are available; do not claim live acceptance from CI.
-2. Complete M4 media retrieval, encrypted tenant object storage, two-sided/channel verification and provider/product deletion reconciliation.
-3. Execute M2 physical iPhone/SIM/accessory/acoustic tests and publish the sanitized compatibility matrix; no software-only test can replace these.
-4. Complete M5 jurisdiction-specific legal/privacy review, App Store privacy labels and independent security testing.
-5. Deploy the local staging scaffold to an isolated remote environment, add real monitoring/alerts/rollback evidence, and configure Apple distribution signing.
-6. Delete the one remaining verified stale PR #55 branch ref, then strengthen mainline ruleset enforcement when repository administration permissions are available.
+1. **Product evidence — Issue #48:** select a launch jurisdiction and test cohort using counsel/research availability, then conduct anonymized problem interviews, observed prototype tests, paid-pilot validation and unit-economics work. The merged discovery kit is an execution aid, not evidence that these activities occurred.
+2. **Physical capture — Issues #18, #3 and #20:** run the independent SIM-merge, Bluetooth HFP and non-HFP/acoustic tracks with authorized devices, accessories and consenting participants. Issue #18 gates the end-to-end SIM bridge validation in #2.
+3. **Carrier capability — Issue #127:** begin only after #48 selects the market and #4's reusable protocol is applied; distinguish forwarding and conference merge from two-way recording evidence.
+4. **Staging cost controls — Issue #123:** obtain the account owner's approved monthly/test-window ceilings, anomaly threshold and monitored recipients; confirm Cost Explorer/SNS and notification delivery. No AWS apply until these controls are verified.
+5. **Staging deployment — Issue #122:** after #123 and remaining account, region, DNS/ACM, OIDC, Twilio and legal/data-residency approvals, deploy the isolated stack and record health, security, backup, rollback and teardown evidence.
+6. **Twilio acceptance — Issue #121:** run only after #122 is operational and the dedicated staging account, test numbers, participant consent, disclosure and paid-call authorization are in place.
+7. **Roadmap freshness — Issue #137:** keep the release and engineering roadmaps synchronized with verified mainline, branch and acceptance evidence.
 
+Do not convert any of these external acceptance gates into software-only checkboxes. Keep the companion/import product boundary separate from app-owned VoIP and native SIM-call recording claims.
 
-## Verified repository controls (2026-11-19)
+## Verified repository controls and branch inventory (2026-11-30)
 
 The active ruleset `protect main` targets the default branch and contains only `deletion` and `non_fast_forward` rules. It does not require pull requests, reviews or CI status checks. The GitHub integration could read the ruleset but received HTTP 403 for the legacy branch-protection endpoint, so no claim is made about additional legacy settings. No protection settings were changed. If stronger enforcement is desired, add a pull-request requirement and one always-present aggregate CI gate after its path-filtered job semantics are verified; do not require a workflow that is intentionally skipped for unrelated changes.
 
 PR #45 (`fix/backend-consent-preflight`) was reviewed and squash-merged as `7bdfb89e53da159d7be8e0b45634202eda2d03c7` after Backend/PostgreSQL, Swift Core, repository policy, audio-analyzer and re-run iOS Simulator checks all passed on its exact head. It establishes durable pre-join consent and recording-from-start command semantics; it is not a live Twilio adapter or physical carrier proof. Superseded PRs #1, #9, #28 and #32 are closed after their useful changes were integrated. Issues #8 and #22 are now closed as duplicate/completed; #5 is narrowed to app-owned VoIP only; #20 is narrowed to physical-device evidence. The old branches `chore/agent-git-engineering-governance`, `chore/agent-rd-skills-and-templates`, `docs/recording-pathways-research`, `feat/ios-recording-retention-catalog-recovery` and `fix/ios-import-full-decode-validation` are superseded by merged work and should be deleted. The GitHub connector available for this run does not expose a delete-ref operation.
+
+
+### Current GitHub state (2026-11-30)
+
+- Default branch: `main`; exact head: `12aa3d46154162573c809067af213bc97a37dfa9`.
+- Latest mainline Release Preflight: [run 46398056047](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/46398056047), conclusion `success`.
+- Open pull requests: none.
+- Open issues: #2, #3, #18, #20, #48, #121, #122, #123, #127 and #137.
+- Merged implementation PRs in the latest delivery batch: #130, #131, #132 and #136. Issue closure is governed by each issue's external acceptance criteria, not PR merge alone.
+
+### Remaining non-main branches
+
+| Branch | Issue / history | Ahead / behind main | Disposition |
+|---|---|---:|---|
+| `ci/issue-118-enforce-commit-message-required-gate` | #118 is closed through merged PR #119, whose head was a different branch | 19 / 17 | Diverged; do not merge without unique-commit review |
+| `feat/library-search-and-sorting-20261122` | #135 is closed through merged PR #136 | 1 / 52 | Superseded candidate; verify unique commit before deletion |
+| `feat/retention-cloudwatch-alerts-20261126-refresh` | #114 is closed through merged PR #115 | 3 / 26 | Legacy; Terraform metric-filter patterns predate main |
+| `feat/retention-cloudwatch-alerts-20261126` | #114 is closed through merged PR #115 | 5 / 27 | Legacy duplicate; do not merge |
+| `feat/tenant-api-rate-limits-20261122` | #133 closed after confirming tenant API rate limiting on main | 12 / 52 | Historical input only; do not merge |
+| `feat/twilio-live-acceptance-harness-20261122` | Related to the #121 live-acceptance harness; earlier PR #55 was superseded by merged PR #58 | 12 / 61 | Retain pending unique-content/reference review; #121 remains open |
+| `feat/twilio-webhook-rate-limits-20261122` | #134 closed after confirming webhook rate limiting on main | 9 / 51 | Historical input only; do not merge |
+
+No non-main branch is an open PR head. Branch deletion has not been performed: the remaining refs have divergent history or have not completed a full unique-content/reference audit. Do not merge stale branches to close already-completed issues.
+
+### Release decision
+
+**Release remains blocked.** Software and CI foundations are materially advanced, but market/customer validation, physical capture proof, legal approval, account-owner cost approval, actual staging deployment and authorized live Twilio acceptance remain unverified. The native Phone.app audio stream is not available to ordinary third-party apps; the app-owned Twilio Conference is a separate calling mode.
