@@ -38,32 +38,40 @@ def _read_window(
     channels: int,
     sample_width: int,
     silence_threshold: float,
-) -> tuple[list[float], list[float], list[int], int, list[int]]:
+) -> tuple[list[float], list[float], list[int], list[float], list[list[float]], int, list[int]]:
     raw = source.readframes(frame_count)
     frame_size = channels * sample_width
     complete_frames = len(raw) // frame_size
     sumsquares = [0.0] * channels
     peaks = [0.0] * channels
     clipped = [0] * channels
+    sums = [0.0] * channels
+    cross_products = [[0.0] * channels for _ in range(channels)]
     clipping_threshold = 1.0 - 1.0 / (1 << (sample_width * 8 - 1))
 
     for frame_index in range(complete_frames):
         frame_offset = frame_index * frame_size
+        frame_samples = [0.0] * channels
         for channel in range(channels):
             offset = frame_offset + channel * sample_width
             sample = _decode_sample(raw[offset : offset + sample_width], sample_width)
+            frame_samples[channel] = sample
             magnitude = abs(sample)
             sumsquares[channel] += sample * sample
+            sums[channel] += sample
             peaks[channel] = max(peaks[channel], magnitude)
             if magnitude >= clipping_threshold:
                 clipped[channel] += 1
+        for left in range(channels):
+            for right in range(left + 1, channels):
+                cross_products[left][right] += frame_samples[left] * frame_samples[right]
 
     rms = [
         math.sqrt(total / complete_frames) if complete_frames else 0.0
         for total in sumsquares
     ]
     silent = [1 if value < silence_threshold else 0 for value in rms]
-    return sumsquares, peaks, clipped, complete_frames, silent
+    return sumsquares, peaks, clipped, sums, cross_products, complete_frames, silent
 
 
 def analyze_wav(
@@ -96,6 +104,8 @@ def analyze_wav(
         total_sumsquares = [0.0] * channels
         total_peaks = [0.0] * channels
         total_clipped = [0] * channels
+        total_sums = [0.0] * channels
+        total_cross_products = [[0.0] * channels for _ in range(channels)]
         total_samples = 0
         silent_windows = [0] * channels
         total_windows = 0
@@ -103,7 +113,7 @@ def analyze_wav(
         longest_silent_frames = [0] * channels
 
         while True:
-            sumsquares, peaks, clipped, frames, silent = _read_window(
+            sumsquares, peaks, clipped, sums, cross_products, frames, silent = _read_window(
                 source,
                 window_frames,
                 channels,
@@ -118,6 +128,9 @@ def analyze_wav(
                 total_sumsquares[channel] += sumsquares[channel]
                 total_peaks[channel] = max(total_peaks[channel], peaks[channel])
                 total_clipped[channel] += clipped[channel]
+                total_sums[channel] += sums[channel]
+                for other in range(channel + 1, channels):
+                    total_cross_products[channel][other] += cross_products[channel][other]
                 if silent[channel]:
                     silent_windows[channel] += 1
                     current_silent_frames[channel] += frames
@@ -151,6 +164,29 @@ def analyze_wav(
             }
         )
 
+    channel_pair_correlations = []
+    for left in range(channels):
+        for right in range(left + 1, channels):
+            covariance = (
+                total_cross_products[left][right]
+                - total_sums[left] * total_sums[right] / total_samples
+            )
+            left_variance = (
+                total_sumsquares[left] - total_sums[left] * total_sums[left] / total_samples
+            )
+            right_variance = (
+                total_sumsquares[right] - total_sums[right] * total_sums[right] / total_samples
+            )
+            denominator = math.sqrt(max(left_variance, 0.0) * max(right_variance, 0.0))
+            correlation = None if denominator <= 1e-12 else max(-1.0, min(1.0, covariance / denominator))
+            channel_pair_correlations.append(
+                {
+                    "left_channel_index": left,
+                    "right_channel_index": right,
+                    "pearson_correlation": None if correlation is None else round(correlation, 6),
+                }
+            )
+
     return {
         "format": "PCM WAV",
         "sample_rate_hz": sample_rate,
@@ -161,11 +197,12 @@ def analyze_wav(
             "window_ms": window_ms,
             "silence_threshold_dbfs": silence_threshold_dbfs,
             "channels": channel_results,
+            "channel_pair_correlations": channel_pair_correlations,
         },
         "limitations": [
             "Signal metrics do not identify which participant is speaking.",
             "Non-silent audio does not prove intelligible speech or participant consent.",
-            "Channel count does not prove speaker separation.",
+            "Channel count does not prove speaker separation; channel correlation is only a signal-similarity diagnostic, not speaker attribution.",
             "This tool analyzes local uncompressed PCM WAV files only.",
         ],
     }

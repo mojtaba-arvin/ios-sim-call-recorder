@@ -61,6 +61,69 @@ class CallAudioAnalysisTests(unittest.TestCase):
             self.assertGreater(metrics[1]["rms_dbfs"], metrics[0]["rms_dbfs"] - 8)
             self.assertEqual(metrics[0]["silent_window_ratio"], 0.0)
 
+    def test_reports_near_perfect_correlation_for_duplicated_channels(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "duplicated.wav"
+            count = 8_000
+            signal = [
+                int(12_000 * math.sin(2 * math.pi * 440 * index / 8_000))
+                for index in range(count)
+            ]
+            self.write_wav(path, [signal, signal])
+
+            result = analyze_wav(path)
+
+            pairs = result["analysis"]["channel_pair_correlations"]
+            self.assertEqual(len(pairs), 1)
+            self.assertAlmostEqual(pairs[0]["pearson_correlation"], 1.0, places=5)
+
+    def test_reports_negative_correlation_without_claiming_channel_separation(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "inverted.wav"
+            count = 8_000
+            signal = [
+                int(12_000 * math.sin(2 * math.pi * 440 * index / 8_000))
+                for index in range(count)
+            ]
+            self.write_wav(path, [signal, [-sample for sample in signal]])
+
+            result = analyze_wav(path)
+
+            correlation = result["analysis"]["channel_pair_correlations"][0]["pearson_correlation"]
+            self.assertAlmostEqual(correlation, -1.0, places=5)
+            self.assertIn("not speaker attribution", result["limitations"][2])
+
+    def test_reports_low_correlation_for_orthogonal_channel_signals(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "independent-tones.wav"
+            count = 8_000
+            left = [
+                int(12_000 * math.sin(2 * math.pi * 440 * index / 8_000))
+                for index in range(count)
+            ]
+            right = [
+                int(12_000 * math.sin(2 * math.pi * 880 * index / 8_000))
+                for index in range(count)
+            ]
+            self.write_wav(path, [left, right])
+
+            result = analyze_wav(path)
+
+            correlation = result["analysis"]["channel_pair_correlations"][0]["pearson_correlation"]
+            self.assertIsNotNone(correlation)
+            self.assertLess(abs(correlation), 0.001)
+
+    def test_constant_channel_has_undefined_correlation(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "constant.wav"
+            self.write_wav(path, [[0] * 800, [0] * 800])
+
+            result = analyze_wav(path)
+
+            self.assertIsNone(
+                result["analysis"]["channel_pair_correlations"][0]["pearson_correlation"]
+            )
+
     def test_reports_longest_silent_gap_in_frames_not_rounded_windows(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "fixture.wav"
