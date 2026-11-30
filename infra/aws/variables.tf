@@ -118,3 +118,30 @@ variable "alarm_sns_topic_arn" {
     error_message = "alarm_sns_topic_arn must be null or an SNS topic ARN."
   }
 }
+
+variable "staging_monthly_budget_usd" {
+  type        = number
+  description = "Owner-approved monthly AWS staging budget ceiling in USD. Required; this is an alert threshold, not a hard spend cap."
+  validation {
+    condition     = var.staging_monthly_budget_usd > 0
+    error_message = "staging_monthly_budget_usd must be greater than zero and explicitly approved by the account owner."
+  }
+}
+
+variable "budget_alert_emails" {
+  type        = list(string)
+  description = "Owner-controlled email addresses for AWS staging budget notifications. SNS subscriptions require recipient confirmation."
+  validation {
+    condition     = length(var.budget_alert_emails) > 0 && length(distinct(var.budget_alert_emails)) == length(var.budget_alert_emails) && alltrue([for address in var.budget_alert_emails : can(regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$", address))])
+    error_message = "Provide at least one valid owner-controlled budget alert email address."
+  }
+}
+
+variable "cost_anomaly_threshold_usd" {
+  type        = number
+  description = "Owner-approved absolute USD impact threshold for daily AWS Cost Anomaly Detection notifications."
+  validation {
+    condition     = var.cost_anomaly_threshold_usd > 0
+    error_message = "cost_anomaly_threshold_usd must be greater than zero and explicitly approved by the account owner."
+  }
+}
