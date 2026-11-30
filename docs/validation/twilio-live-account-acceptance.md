@@ -10,7 +10,8 @@ The harness is inert by default. It places real PSTN calls only when all of the 
 - Invoke with `--execute`.
 - `BRIDGE_ENVIRONMENT=staging`.
 - `TWILIO_LIVE_TEST_APPROVED=true`.
-- `BRIDGE_BASE_URL` is an HTTPS staging endpoint.
+- `BRIDGE_BASE_URL` is an HTTPS staging endpoint whose hostname exactly matches the separately configured `BRIDGE_STAGING_HOST` allowlist. The allowlisted hostname must contain an explicit `staging` label and must not contain `prod`.
+- `BRIDGE_STAGING_HOST` is the exact operator-approved staging API hostname (hostname only, no scheme or path).
 - `BRIDGE_API_TOKEN` is a staging-only bearer token.
 - `TWILIO_TEST_PARTICIPANT_A` and `TWILIO_TEST_PARTICIPANT_B` are distinct, authorized E.164 test numbers.
 - Both participants have received the test notice and explicitly agree to the test.
@@ -39,7 +40,7 @@ python backend/tools/twilio_live_acceptance.py --execute --expect-state complete
 
 The harness provisions two opaque participant refs, creates one session, waits for the two consent legs and Conference flow, retrieves only the API's verified media asset, downloads it to a temporary file, runs the repository's dual-channel WAV analyzer, deletes the temporary file, and prints a sanitized evidence summary. It never prints phone numbers, bearer tokens, Twilio Auth Tokens, signed media URLs or webhook payloads.
 
-Media downloads are restricted to HTTPS AWS S3 presigned URLs. Redirects are checked before following and must remain on an approved HTTPS S3 endpoint; arbitrary HTTPS hosts and downgrade redirects are rejected.
+Authenticated API requests reject all HTTP redirects so a staging bearer token cannot be forwarded to another origin. Media downloads are restricted to HTTPS AWS S3 presigned URLs. Redirects are checked before following and must remain on an approved HTTPS S3 endpoint; arbitrary HTTPS hosts and downgrade redirects are rejected.
 
 A completed result is acceptable only when both participants are recorded as consented, the session reaches `completed`, and the downloaded recording passes stereo PCM16/two-channel activity analysis.
 
