@@ -9,7 +9,7 @@ import boto3
 import psycopg
 from twilio.rest import Client
 
-from bridge_core.config import database_url_from_env
+from bridge_core.config import database_url_from_env, twilio_api_credentials_from_env
 from bridge_core.object_storage import S3MediaObjectStore
 from providers.twilio.media import TwilioMediaRetentionWorker, TwilioRecordingMediaIngestor
 from providers.twilio.resource_resolver import PostgresTwilioResourceResolver
@@ -48,9 +48,11 @@ def main():
         raise SystemExit(str(exc)) from None
 
     account = os.environ.get("TWILIO_ACCOUNT_SID", "").strip()
-    username = os.environ.get("TWILIO_API_KEY", "").strip() or account
-    password = os.environ.get("TWILIO_API_SECRET", "").strip() or os.environ.get("TWILIO_AUTH_TOKEN", "").strip()
-    if not all((dsn, account, username, password, os.environ.get("MEDIA_BUCKET"), os.environ.get("MEDIA_KMS_KEY_ID"))):
+    try:
+        username, password = twilio_api_credentials_from_env()
+    except RuntimeError as exc:
+        raise SystemExit(str(exc)) from None
+    if not all((dsn, account, os.environ.get("MEDIA_BUCKET"), os.environ.get("MEDIA_KMS_KEY_ID"))):
         raise SystemExit("database, Twilio API and encrypted media storage configuration are required")
 
     connect = lambda: psycopg.connect(dsn)
