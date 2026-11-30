@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 import unittest
 from uuid import uuid4
 from unittest.mock import Mock
@@ -10,6 +11,13 @@ from retention_main import run_cycle
 
 
 class RetentionCycleTests(unittest.TestCase):
+    def test_retention_entrypoint_requires_dedicated_api_credentials(self):
+        source = (Path(__file__).resolve().parents[1] / "retention_main.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("twilio_api_credentials_from_env()", source)
+        self.assertNotIn('TWILIO_AUTH_TOKEN"', source)
+
     def test_success_emits_counts_and_duration(self):
         ingestor = Mock()
         ingestor.recover_once.return_value = 2
