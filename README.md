@@ -54,6 +54,10 @@ Positive physical configurations require at least three repeated runs and indepe
 - Never commit raw call recordings, phone numbers, contact names, signed recording URLs, provider tokens or private call content.
 - Unsupported, unavailable and unverified pathways remain explicitly labeled; no private API, jailbreak or covert interception route is part of the production target.
 
+## Install on an iPhone
+
+The current app is a local audio-import and recording-library utility, not a native SIM-call recorder. See the [physical iPhone installation guide](docs/release/ios-installation.md) for Apple signing prerequisites, the signed IPA workflow, TestFlight handoff, and local Xcode installation.
+
 ## Repository workflow
 
 - Read [AGENTS.md](AGENTS.md) before contributing; it defines branch, security, privacy, test and evidence requirements.
