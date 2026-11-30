@@ -3,7 +3,12 @@ from __future__ import annotations
 
 import json
 import os
-from bridge_core.config import bounded_float_from_env, database_url_from_env
+from bridge_core.config import (
+    bounded_float_from_env,
+    database_url_from_env,
+    twilio_api_credentials_from_env,
+    twilio_auth_tokens_from_env,
+)
 
 import boto3
 import psycopg
@@ -49,15 +54,14 @@ def _required(name: str) -> str:
 
 def _twilio_runtime(connect):
     account_sid = _required("TWILIO_ACCOUNT_SID")
-    auth_token = _required("TWILIO_AUTH_TOKEN")
+    auth_tokens = twilio_auth_tokens_from_env()
     provider_account_id = _required("TWILIO_PROVIDER_ACCOUNT_ID")
     from_number = _required("TWILIO_FROM_NUMBER")
     public_origin = _required("TWILIO_PUBLIC_ORIGIN")
     policy_version = _required("TWILIO_CONSENT_POLICY_VERSION")
     disclosure = _required("TWILIO_CONSENT_DISCLOSURE")
     key = bytes.fromhex(_required("PARTICIPANT_ADDRESS_KEY_HEX"))
-    api_username = os.environ.get("TWILIO_API_KEY", "").strip() or account_sid
-    api_password = os.environ.get("TWILIO_API_SECRET", "").strip() or auth_token
+    api_username, api_password = twilio_api_credentials_from_env()
     request_timeout_seconds = bounded_float_from_env(
         "TWILIO_REQUEST_TIMEOUT_SECONDS", 10.0, minimum=1.0, maximum=12.0,
     )
@@ -81,7 +85,8 @@ def _twilio_runtime(connect):
         consent_policy_version=policy_version, resolve_session=resolver,
     )
     processor = WebhookProcessor(
-        verifier=TwilioWebhookSignatureVerifier(auth_token), repository=PostgresBridgeRepository(connect),
+        verifier=TwilioWebhookSignatureVerifier(auth_tokens),
+        repository=PostgresBridgeRepository(connect),
     )
     bucket = _required("MEDIA_BUCKET")
     kms_key = _required("MEDIA_KMS_KEY_ID")

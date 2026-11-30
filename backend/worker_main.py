@@ -3,7 +3,11 @@ from __future__ import annotations
 
 import logging
 import os
-from bridge_core.config import bounded_float_from_env, database_url_from_env
+from bridge_core.config import (
+    bounded_float_from_env,
+    database_url_from_env,
+    twilio_api_credentials_from_env,
+)
 import socket
 import psycopg
 from twilio.rest import Client
@@ -32,10 +36,11 @@ def main():
         return value
 
     account_sid = required("TWILIO_ACCOUNT_SID")
-    auth_token = required("TWILIO_AUTH_TOKEN")
     provider_account_id = required("TWILIO_PROVIDER_ACCOUNT_ID")
-    api_username = os.environ.get("TWILIO_API_KEY", "").strip() or account_sid
-    api_password = os.environ.get("TWILIO_API_SECRET", "").strip() or auth_token
+    try:
+        api_username, api_password = twilio_api_credentials_from_env()
+    except RuntimeError as exc:
+        raise SystemExit(str(exc)) from None
     request_timeout_seconds = bounded_float_from_env(
         "TWILIO_REQUEST_TIMEOUT_SECONDS", 10.0, minimum=1.0, maximum=12.0,
     )

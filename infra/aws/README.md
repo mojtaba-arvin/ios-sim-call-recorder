@@ -29,7 +29,8 @@ CloudWatch logs/alarms, ECR and GitHub Actions OIDC deployment.
    `sts.amazonaws.com`.
 4. A Secrets Manager JSON secret containing at minimum
    `BRIDGE_API_TOKEN_HASHES`. When enabling live Twilio, also provide
-   `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, optional API key/secret,
+   `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKENS_JSON` (one active token or two
+   overlapping tokens), `TWILIO_API_KEY`, `TWILIO_API_SECRET`,
    `TWILIO_PROVIDER_ACCOUNT_ID`, `TWILIO_FROM_NUMBER`,
    `TWILIO_CONSENT_POLICY_VERSION`, `TWILIO_CONSENT_DISCLOSURE`, and
    `PARTICIPANT_ADDRESS_KEY_HEX` (32 random bytes encoded as 64 hex chars).
