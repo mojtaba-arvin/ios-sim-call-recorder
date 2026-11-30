@@ -30,7 +30,7 @@ These are source/CI foundations. No AWS environment has been applied, no live Tw
 
 ### Current issue and PR disposition
 
-Open issues: **#2, #3, #18, #20, #48, #121, #122, #123, #127 and #137**.
+Open issues: **#2, #3, #18, #20, #48, #121, #122, #123, #127, #137, #149 and #150**.
 
 - **#20:** PR #145 merged as `a62354b5490c3c36fd4ba59ccd5902728334d4db`; candidate ranking and physical non-HFP/acoustic validation protocol are on main. Physical testing remains open.
 - **#3:** PR #146 is the current-main replacement for superseded PR #144; it adds ESP32 HFP platform-selection research only. No board, firmware or physical two-way capture evidence exists.
@@ -49,10 +49,11 @@ Open issues: **#2, #3, #18, #20, #48, #121, #122, #123, #127 and #137**.
 - #127 follows #48's selected market and #4's reusable protocol; distinguish forwarding, conference merge and recording.
 - #2 follows #18's positive topology result and #48's lawful test basis; validate consent-first merge and complete recording lifecycle.
 
-**Wave C — app-owned Twilio staging chain (sequential):**
+**Wave C — app-owned Twilio staging chain (sequenced with parallel engineering):**
 - #123: account owner approves monthly/test-window ceilings and alert recipients; enable Cost Explorer, confirm SNS, test delivery and verify teardown.
-- #122: only after #123 and account/region/DNS/ACM/OIDC/Twilio/data-residency approvals, apply isolated staging and prove health, TLS, backups, monitoring, rollback and teardown.
-- #121: only after staging is operational and counsel-approved disclosure plus explicit paid-call approval exist, run the opt-in harness with authorized test participants.
+- #149 and #150: implement provider credential rotation/revocation and application-level outbox/provider observability in parallel; coordinate secret-store and CloudWatch integration with #122.
+- #122: after #123 and account/region/DNS/ACM/OIDC/Twilio/data-residency approvals, apply isolated staging and integrate the rotation and observability controls; prove health, TLS, backups, monitoring, rollback and teardown.
+- #121: only after staging is operational, credential lifecycle and alerting are accepted, and counsel-approved disclosure plus explicit paid-call approval exist, run the opt-in harness with authorized test participants.
 
 Do not bypass dependencies to make a milestone appear complete. Waves A work can proceed independently; Wave B and Wave C have the dependencies above.
 
