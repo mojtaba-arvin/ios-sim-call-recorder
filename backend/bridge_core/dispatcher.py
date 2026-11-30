@@ -63,6 +63,8 @@ class ProviderCommandAdapter(Protocol):
 
 
 class DispatchRepository(Protocol):
+    def outbox_health(self) -> dict[str, int | float]: ...
+
     def claim_outbox(self, *, worker_id: str, limit: int = 10,
                      lease_seconds: int = 30) -> tuple[LeasedCommand, ...]: ...
 
