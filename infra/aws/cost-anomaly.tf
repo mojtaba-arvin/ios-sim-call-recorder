@@ -19,7 +19,7 @@ resource "aws_ce_anomaly_subscription" "staging" {
   monitor_arn_list = [aws_ce_anomaly_monitor.staging.arn]
 
   dynamic "subscriber" {
-    for_each = var.budget_alert_emails
+    for_each = toset(var.budget_alert_emails)
     content {
       type    = "EMAIL"
       address = subscriber.value
