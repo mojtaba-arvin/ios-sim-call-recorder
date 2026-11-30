@@ -1,6 +1,7 @@
-"""Graceful, bounded polling loop around the lease-based outbox dispatcher."""
+"""Graceful, bounded polling loop with privacy-safe operational telemetry."""
 from __future__ import annotations
 
+import json
 import logging
 import threading
 from dataclasses import dataclass
@@ -14,6 +15,7 @@ class WorkerCycle:
     claimed: int
     acknowledged: int
     deferred: int
+    reconciliation_required: int
     duration_ms: int
 
 
@@ -45,40 +47,67 @@ class SupervisedOutboxWorker:
         started_ns = monotonic_ns()
         results = self.dispatcher.dispatch_once(limit=self.batch_size)
         acknowledged = sum(1 for item in results if item.outcome == "acknowledged")
-        deferred = len(results) - acknowledged
+        deferred = sum(1 for item in results if item.outcome == "deferred")
+        reconciliation_required = sum(
+            1 for item in results if item.outcome == "reconciliation_required"
+        )
         duration_ms = max(0, (monotonic_ns() - started_ns) // 1_000_000)
-        return WorkerCycle(len(results), acknowledged, deferred, duration_ms)
+        cycle = WorkerCycle(
+            claimed=len(results),
+            acknowledged=acknowledged,
+            deferred=deferred,
+            reconciliation_required=reconciliation_required,
+            duration_ms=duration_ms,
+        )
+        # JSON-only aggregate fields feed CloudWatch metric filters. Never emit
+        # command IDs, session/tenant IDs, provider SIDs, payloads or exceptions.
+        LOGGER.info(json.dumps({
+            "event": "worker_cycle",
+            "claimed": cycle.claimed,
+            "acknowledged": cycle.acknowledged,
+            "deferred": cycle.deferred,
+            "reconciliation_required": cycle.reconciliation_required,
+            "duration_ms": cycle.duration_ms,
+        }, sort_keys=True))
+        return cycle
+
+    def _emit_health_snapshot(self) -> None:
+        health_reader = getattr(self.dispatcher, "outbox_health", None)
+        if not callable(health_reader):
+            return
+        try:
+            health = health_reader()
+            values = {
+                "pending": int(health["pending"]),
+                "leased": int(health["leased"]),
+                "dead": int(health["dead"]),
+                "oldest_pending_age_seconds": float(health["oldest_pending_age_seconds"]),
+            }
+            if any(value < 0 for value in values.values()):
+                raise ValueError("outbox health values must be non-negative")
+        except Exception:
+            LOGGER.error(json.dumps({"event": "outbox_health_failed"}))
+            return
+        LOGGER.info(json.dumps({"event": "outbox_health", **values}, sort_keys=True))
 
     def run_forever(self) -> None:
         heartbeat_interval_ns = 30_000_000_000
-        last_heartbeat_ns = monotonic_ns()
-        LOGGER.info("worker_started worker_id=%s", self.worker_id)
+        last_heartbeat_ns = 0
+        LOGGER.info(json.dumps({"event": "worker_started"}))
         while not self._stop.is_set():
             try:
                 cycle = self.run_once()
                 now_ns = monotonic_ns()
-                if cycle.claimed:
-                    LOGGER.info(
-                        "worker_cycle worker_id=%s claimed=%d acknowledged=%d deferred=%d duration_ms=%d",
-                        self.worker_id,
-                        cycle.claimed,
-                        cycle.acknowledged,
-                        cycle.deferred,
-                        cycle.duration_ms,
-                    )
-                    last_heartbeat_ns = now_ns
-                elif now_ns - last_heartbeat_ns >= heartbeat_interval_ns:
-                    # Empty queues are healthy, but without an idle heartbeat an
-                    # operator cannot distinguish an idle worker from a dead one.
-                    LOGGER.info(
-                        "worker_heartbeat worker_id=%s idle=true duration_ms=%d",
-                        self.worker_id,
-                        cycle.duration_ms,
-                    )
+                if now_ns - last_heartbeat_ns >= heartbeat_interval_ns:
+                    self._emit_health_snapshot()
+                    LOGGER.info(json.dumps({
+                        "event": "worker_heartbeat",
+                        "idle": cycle.claimed == 0,
+                    }, sort_keys=True))
                     last_heartbeat_ns = now_ns
             except Exception:
                 # Do not emit exception text: adapters may accidentally include
                 # provider request values in exceptions.
-                LOGGER.error("worker_cycle_failed worker_id=%s", self.worker_id)
+                LOGGER.error(json.dumps({"event": "worker_cycle_failed"}))
             self._stop.wait(self.poll_interval_seconds)
-        LOGGER.info("worker_stopped worker_id=%s", self.worker_id)
+        LOGGER.info(json.dumps({"event": "worker_stopped"}))
