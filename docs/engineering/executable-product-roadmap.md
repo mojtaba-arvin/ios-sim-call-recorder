@@ -67,7 +67,7 @@ The detailed evidence, customer-discovery protocol, segment hypotheses, competit
 - [x] Resolve the stale stacked import PR; PR #32 was closed after the clean mainline implementation in PR #40.
 - [x] Consolidate governance/agent-tooling in PR #42 without reverting CI path filters, permissions, action pins or cache improvements.
 - [x] Merge and verify PR #54's all-PR `release-preflight.yml`; all nine matrix-expanded checks passed on the final PR head (Run `44995777499`). The workflow has seven logical jobs; PostgreSQL and XCTest expand to matrices. [ ] Apply and read back the required PR/status-check/linear-history/force-push rules on `protect main`; current Ruleset ID 27591151 contains only `deletion` and `non_fast_forward`.
-- [x] Publish the post-PR #52 dependency/workstream map in [Next execution roadmap](../release/next-execution-roadmap.md). [x] Reconcile branch hygiene against the live GitHub inventory after PR #58 merge: only `main` and the superseded PR #55 branch `feat/twilio-live-acceptance-harness-20261122` remain. The PR #53 branch and PR #58 head branch are absent. Delete the remaining stale PR #55 ref; do not act on historical branch names absent from the live inventory.
+- [x] Publish the post-PR #52 dependency/workstream map in [Next execution roadmap](../release/next-execution-roadmap.md). Reconcile branch hygiene against the current live inventory in the 2026-11-30 status section below; do not merge or delete divergent legacy refs without unique-commit and external-reference review.
 
 **Exit gate:** clean mainline; all required checks green; no duplicate stacked PRs; one source of truth for project scope, evidence and release gates.
 
@@ -200,18 +200,15 @@ Do not convert any of these external acceptance gates into software-only checkbo
 
 ## Verified repository controls and branch inventory (2026-11-30)
 
-The active ruleset `protect main` targets the default branch and contains only `deletion` and `non_fast_forward` rules. It does not require pull requests, reviews or CI status checks. The GitHub integration could read the ruleset but received HTTP 403 for the legacy branch-protection endpoint, so no claim is made about additional legacy settings. No protection settings were changed. If stronger enforcement is desired, add a pull-request requirement and one always-present aggregate CI gate after its path-filtered job semantics are verified; do not require a workflow that is intentionally skipped for unrelated changes.
+The active `protect main` ruleset (ID `27591151`) was read back from GitHub on 2026-11-30. It targets only `refs/heads/main`, is active, and has no bypass actors. It requires pull requests, zero approving reviews, resolution of review threads, linear history, deletion and non-fast-forward protection, and all eight stable Release Preflight contexts: PostgreSQL 16/17, Swift core, XCTest iPhone 16/16 Pro, audio analyzer, Terraform validate and repository policy. The ruleset is therefore configured with the required PR/status-check/linear-history controls; do not repeat the older November 19 statement that it contains only deletion and non-fast-forward rules.
 
-PR #45 (`fix/backend-consent-preflight`) was reviewed and squash-merged as `7bdfb89e53da159d7be8e0b45634202eda2d03c7` after Backend/PostgreSQL, Swift Core, repository policy, audio-analyzer and re-run iOS Simulator checks all passed on its exact head. It establishes durable pre-join consent and recording-from-start command semantics; it is not a live Twilio adapter or physical carrier proof. Superseded PRs #1, #9, #28 and #32 are closed after their useful changes were integrated. Issues #8 and #22 are now closed as duplicate/completed; #5 is narrowed to app-owned VoIP only; #20 is narrowed to physical-device evidence. The old branches `chore/agent-git-engineering-governance`, `chore/agent-rd-skills-and-templates`, `docs/recording-pathways-research`, `feat/ios-recording-retention-catalog-recovery` and `fix/ios-import-full-decode-validation` are superseded by merged work and should be deleted. The GitHub connector available for this run does not expose a delete-ref operation.
-
-
-### Current GitHub state (2026-11-30)
+### Current GitHub state
 
 - Default branch: `main`; exact head: `12aa3d46154162573c809067af213bc97a37dfa9`.
 - Latest mainline Release Preflight: [run 46398056047](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/46398056047), conclusion `success`.
-- Open pull requests: none.
+- Main is protected. No open pull requests.
 - Open issues: #2, #3, #18, #20, #48, #121, #122, #123, #127 and #137.
-- Merged implementation PRs in the latest delivery batch: #130, #131, #132 and #136. Issue closure is governed by each issue's external acceptance criteria, not PR merge alone.
+- PRs #130, #131, #132 and #136 are merged. Their external acceptance gates remain open where specified.
 
 ### Remaining non-main branches
 
@@ -222,10 +219,10 @@ PR #45 (`fix/backend-consent-preflight`) was reviewed and squash-merged as `7bdf
 | `feat/retention-cloudwatch-alerts-20261126-refresh` | #114 is closed through merged PR #115 | 3 / 26 | Legacy; Terraform metric-filter patterns predate main |
 | `feat/retention-cloudwatch-alerts-20261126` | #114 is closed through merged PR #115 | 5 / 27 | Legacy duplicate; do not merge |
 | `feat/tenant-api-rate-limits-20261122` | #133 closed after confirming tenant API rate limiting on main | 12 / 52 | Historical input only; do not merge |
-| `feat/twilio-live-acceptance-harness-20261122` | Related to the #121 live-acceptance harness; earlier PR #55 was superseded by merged PR #58 | 12 / 61 | Retain pending unique-content/reference review; #121 remains open |
+| `feat/twilio-live-acceptance-harness-20261122` | Earlier PR #55 was superseded by merged PR #58; related to #121 | 12 / 61 | Retain pending unique-content/reference review; #121 remains open |
 | `feat/twilio-webhook-rate-limits-20261122` | #134 closed after confirming webhook rate limiting on main | 9 / 51 | Historical input only; do not merge |
 
-No non-main branch is an open PR head. Branch deletion has not been performed: the remaining refs have divergent history or have not completed a full unique-content/reference audit. Do not merge stale branches to close already-completed issues.
+No non-main branch is an open PR head. Branch deletion has not been performed: remaining refs have divergent history or have not completed a full unique-content/reference audit. Do not merge stale branches to close already-completed issues.
 
 ### Release decision
 
