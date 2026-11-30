@@ -1175,9 +1175,9 @@ resource "aws_cloudwatch_dashboard" "operations" {
           region = var.region
           period = 60
           metrics = [
-            ["${local.name}/Outbox", "PendingCommands"],
-            [".", "LeasedCommands"],
-            [".", "DeadLetterCommands"],
+            ["${local.name}/Outbox", "PendingCommands", { stat = "Maximum" }],
+            [".", "LeasedCommands", { stat = "Maximum" }],
+            [".", "DeadLetterCommands", { stat = "Maximum" }],
           ]
         }
       },
