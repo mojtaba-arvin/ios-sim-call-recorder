@@ -134,6 +134,7 @@ class WorkerTests(unittest.TestCase):
         entrypoint = Path(__file__).resolve().parents[1] / "worker_main.py"
         source = entrypoint.read_text(encoding="utf-8")
         self.assertIn('os.environ.get("WORKER_BATCH_SIZE", "1")', source)
+        self.assertIn('logging.basicConfig(level=logging.INFO, format="%(message)s")', source)
 
     def test_default_batch_size_is_single_command(self):
         worker = SupervisedOutboxWorker(
