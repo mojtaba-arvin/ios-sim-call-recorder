@@ -9,6 +9,12 @@ from bridge_core.ports import SignedWebhookRequest
 from bridge_core.webhooks import InvalidWebhookSignature, UnknownSession
 
 LOGGER = logging.getLogger("twilio.webhook")
+LOGGER.setLevel(logging.INFO)
+if not LOGGER.handlers:
+    _handler = logging.StreamHandler()
+    _handler.setFormatter(logging.Formatter("%(message)s"))
+    LOGGER.addHandler(_handler)
+LOGGER.propagate = False
 
 
 class WebhookRateLimitExceeded(RuntimeError):
