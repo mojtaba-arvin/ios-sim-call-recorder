@@ -33,15 +33,15 @@ The current branch search showed `main` plus the following non-main refs:
 |---|---|---|
 | `docs/issue-3-esp32-hfp-prototype-v2` | #3 / PR #146 | Active current-main PR |
 | `fix/issue-121-exact-staging-origin-allowlist-v2` | #121 / PR #147 | Active current-main PR; independent security review required |
-| `docs/issue-3-esp32-hfp-prototype` | #3 / closed PR #144 | Superseded; retain historical tip until unique-commit audit |
-| `fix/issue-121-allowlist-staging-host-v2` | #121 / closed PR #141 | Superseded; retain historical tip |
+| `docs/issue-3-esp32-hfp-prototype` | #3 / closed PR #144 | Single-file research artifact is identical to PR #146; safe to delete after #146 merges |
+| `fix/issue-121-allowlist-staging-host-v2` | #121 / closed PR #141 | Its only three changed files were copied to PR #147; safe to delete after #147 merges |
 | `fix/issue-121-allowlist-staging-host` | #121 / earlier PR #140 | Superseded; retain historical tip |
 | `chore/issue-150-outbox-provider-observability` | #150 / PR #152 | Active current-main implementation branch |
-| `ops/issue-150-outbox-provider-observability` | #150 / closed PR #151 | Superseded invalid branch type; changes copied to #152 |
+| `ops/issue-150-outbox-provider-observability` | #150 / closed PR #151 | Invalid branch type; all 10 changed files copied to #152; safe to delete now |
 | `docs/issue-137-refresh-release-roadmap-current` | #137 / PR #148 | Active current-main roadmap refresh |
 | `docs/issue-137-refresh-release-roadmap` | #137 / closed superseded PR #138 | Stale (8 ahead / 2 behind at comparison); this refresh is on a new current-main branch |
-| `research/issue-3-esp32-hfp-prototype` | #3 | Parallel research branch; preserve pending unique-commit review |
-| `research/issue-20-non-hfp-accessory-validation` | #20 | Parallel research branch; preserve pending unique-commit review |
+| `research/issue-3-esp32-hfp-prototype` | #3 | Byte-identical single-file research artifact; safe to delete after #146 merges |
+| `research/issue-20-non-hfp-accessory-validation` | #20 | Its only added file is byte-identical to main after #145; safe to delete now |
 | `ci/issue-118-enforce-commit-message-required-gate` | #118 / merged PR #119 from replacement branch | Diverged historical branch; do not merge |
 | `feat/library-search-and-sorting-20261122` | #135 / merged PR #136 | Superseded historical branch; do not merge |
 | `feat/retention-cloudwatch-alerts-20261126-refresh` | #114 / merged PR #115 | Historical Terraform branch; do not merge |
