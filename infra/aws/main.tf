@@ -102,7 +102,7 @@ resource "aws_sns_topic_subscription" "staging_budget_alerts" {
 resource "aws_sns_topic_policy" "staging_budget_alerts" {
   provider = aws.cost_management
   arn      = aws_sns_topic.staging_budget_alerts.arn
-  policy   = jsonencode({
+  policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
       Sid       = "AllowAWSBudgetsToPublish"
