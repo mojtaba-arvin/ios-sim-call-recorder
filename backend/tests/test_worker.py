@@ -135,8 +135,7 @@ class WorkerTests(unittest.TestCase):
         source = entrypoint.read_text(encoding="utf-8")
         self.assertIn('os.environ.get("WORKER_BATCH_SIZE", "1")', source)
         self.assertIn('logging.basicConfig(level=logging.INFO, format="%(message)s")', source)
-        self.assertIn('required("TWILIO_API_KEY")', source)
-        self.assertIn('required("TWILIO_API_SECRET")', source)
+        self.assertIn("twilio_api_credentials_from_env()", source)
 
     def test_default_batch_size_is_single_command(self):
         worker = SupervisedOutboxWorker(
