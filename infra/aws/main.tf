@@ -86,8 +86,8 @@ locals {
 # does not stop or cap resource consumption.
 resource "aws_sns_topic" "staging_budget_alerts" {
   provider = aws.cost_management
-  name = "${local.name}-budget-alerts"
-  tags = local.common_tags
+  name     = "${local.name}-budget-alerts"
+  tags     = local.common_tags
 }
 
 resource "aws_sns_topic_subscription" "staging_budget_alerts" {
@@ -101,8 +101,8 @@ resource "aws_sns_topic_subscription" "staging_budget_alerts" {
 
 resource "aws_sns_topic_policy" "staging_budget_alerts" {
   provider = aws.cost_management
-  arn = aws_sns_topic.staging_budget_alerts.arn
-  policy = jsonencode({
+  arn      = aws_sns_topic.staging_budget_alerts.arn
+  policy   = jsonencode({
     Version = "2012-10-17"
     Statement = [{
       Sid       = "AllowAWSBudgetsToPublish"
