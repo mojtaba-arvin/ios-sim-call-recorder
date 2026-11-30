@@ -55,7 +55,7 @@ Use the role contracts in `.agents/roles/`. Each task has one accountable implem
 - Reuse or create a real relevant Issue in this repository before creating a task branch. Use `<type>/issue-<number>-<lowercase-kebab-slug>`; never use PR numbers, dates, command/session IDs, agent identities or arbitrary prefixes.
 - Validate with `python3 scripts/validate_branch_name.py <branch-name>`. The Repository policy PR workflow validates the actual PR head after creation; it does not prevent arbitrary ref creation.
 - Existing legacy branches and open PR heads are inventoried historical work, not naming-policy alternatives. Preserve their tips, commits, PRs and review history. Do not mass-rename/delete them or rewrite history; any open-PR migration requires a separate lossless plan and authorization. See [the canonical branch naming policy](docs/governance/branch-naming.md).
-- Commit messages follow Conventional Commits: `type(scope): imperative summary`.
+- Commit messages follow the canonical [commit message policy](docs/commit-message-policy.md); validate locally with the documented hook and validator.
 - Keep commits focused; do not mix unrelated research, code and governance changes.
 - Never commit generated build products, credentials, provisioning profiles, signing keys, recordings or personally identifiable test data.
 - PRs target `main`, describe behavior and risk, link issues, and include test evidence.
@@ -85,6 +85,11 @@ Use the role contracts in `.agents/roles/`. Each task has one accountable implem
 ## Completion definition
 
 A task is complete only when its acceptance criteria are met, relevant checks pass on the final commit, the diff and risks are reviewed, documentation is accurate, and the PR is mergeable. High/critical-risk tasks additionally require an actual independent human review; routine low/medium-risk tasks do not wait for a blanket human approval.
+
+
+## Commit message policy
+
+Follow [docs/commit-message-policy.md](docs/commit-message-policy.md) for the canonical subject grammar, allowed types, scope rules, breaking-change syntax, local hook setup, and PR validation. This is separate from GitHub Issue title formatting and commit identity/attribution.
 
 
 ## GitHub Issue title convention

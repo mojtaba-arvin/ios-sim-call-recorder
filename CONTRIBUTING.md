@@ -27,10 +27,7 @@ The Repository policy workflow validates PR head names after branch creation; it
 
 ## Commits
 
-Use Conventional Commits:
-
-- `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `ci:`, `build:`, `chore:`
-- Imperative subject, concise and specific.
+Use the canonical [commit message policy](docs/commit-message-policy.md), which defines allowed types, optional scopes, breaking-change syntax, local validation, and PR enforcement. Install the advisory hook with `git config core.hooksPath .githooks`.
 - Separate unrelated changes into separate commits.
 - Do not include generated files, secrets, personal call recordings or unredacted diagnostics.
 
