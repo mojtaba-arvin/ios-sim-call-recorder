@@ -48,7 +48,7 @@ class BoundedFloatFromEnvTests(unittest.TestCase):
             )
 
     def test_rejects_malformed_empty_and_duplicate_auth_token_sets(self):
-        for raw in ("not-json", "[]", '["one", " "]', '["same", "same"]'):
+        for raw in ("not-json", "[]", '["one", " "]', '["same", "same"]', '["one", "two", "three"]'):
             with self.subTest(value=raw):
                 with patch.dict(os.environ, {"TWILIO_AUTH_TOKENS_JSON": raw}, clear=True):
                     with self.assertRaises(RuntimeError):
