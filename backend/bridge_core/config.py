@@ -1,6 +1,7 @@
 """Environment configuration helpers shared by API and worker entry points."""
 from __future__ import annotations
 
+import json
 import os
 from urllib.parse import quote
 
@@ -41,3 +42,30 @@ def bounded_float_from_env(
     if not minimum <= value <= maximum:
         raise RuntimeError(f"{name} must be between {minimum:g} and {maximum:g}")
     return value
+
+
+
+def twilio_auth_tokens_from_env() -> tuple[str, ...]:
+    """Read one or more webhook signing tokens without exposing their values."""
+    raw = os.environ.get("TWILIO_AUTH_TOKENS_JSON", "").strip()
+    if not raw:
+        legacy = os.environ.get("TWILIO_AUTH_TOKEN", "").strip()
+        if legacy:
+            return (legacy,)
+        raise RuntimeError(
+            "TWILIO_AUTH_TOKENS_JSON or TWILIO_AUTH_TOKEN must be injected by the secret manager"
+        )
+    try:
+        values = json.loads(raw)
+    except json.JSONDecodeError:
+        raise RuntimeError("TWILIO_AUTH_TOKENS_JSON must be a JSON array") from None
+    if (
+        not isinstance(values, list)
+        or not values
+        or any(not isinstance(value, str) or not value.strip() for value in values)
+    ):
+        raise RuntimeError("TWILIO_AUTH_TOKENS_JSON must contain non-empty strings")
+    tokens = tuple(value.strip() for value in values)
+    if len(set(tokens)) != len(tokens):
+        raise RuntimeError("TWILIO_AUTH_TOKENS_JSON must not contain duplicate tokens")
+    return tokens
