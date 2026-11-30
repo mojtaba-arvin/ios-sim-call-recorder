@@ -3,17 +3,40 @@ name: Repository policy checks
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, edited]
   workflow_dispatch:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: policy-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
+  commit-message:
+    name: Commit message policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out PR head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: \u0024{{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Test commit message validator
+        run: python3 -m unittest discover -s scripts/tests -p 'test_commit_message.py'
+      - name: Validate PR title and every commit
+        env:
+          GITHUB_TOKEN: \u0024{{ github.token }}
+          GITHUB_REPOSITORY: \u0024{{ github.repository }}
+          PR_NUMBER: \u0024{{ github.event.pull_request.number }}
+          PR_TITLE: \u0024{{ github.event.pull_request.title }}
+        run: python3 scripts/check_commit_message.py --check-pr
+
   repository-policy:
+    needs: commit-message
     name: Repository policy integrity
     runs-on: ubuntu-latest
     timeout-minutes: 5
