@@ -1,5 +1,78 @@
 # Executable Product Roadmap
 
+**Snapshot:** 2026-11-30 (authoritative refresh after PR #145)  
+**Audit base (before PR #148):** `a62354b5490c3c36fd4ba59ccd5902728334d4db`  
+**Release status:** BLOCKED — software foundations are substantial, but physical capture, customer/legal, cloud-account and live-provider acceptance remain outstanding.
+
+## Authoritative execution snapshot
+
+This section supersedes all earlier dated status statements retained below. It reflects the default branch and GitHub state inspected on 2026-11-30.
+
+### Product boundary
+
+The repository has two distinct deliverables:
+
+1. **Companion/import app:** user-mediated import, local recording-library management, playback, export and deletion. It does not intercept Phone.app audio.
+2. **App-owned Twilio Conference:** a separate outbound calling mode with consent-gated conference recording. It is not a transparent continuation of an existing SIM call and does not prove carrier merge or native Phone audio access.
+
+No universal iPhone, carrier, accessory or two-way-capture claim is permitted. Every positive support claim must name the exact device, OS, region, carrier/plan, SIM/network, accessory and call-route tuple and attach repeatable evidence.
+
+### Software foundations on main
+
+- Swift recording core and SwiftUI companion/import workflow, private storage, playback/export and retention controls.
+- Provider-neutral conference/session domain, PostgreSQL persistence, transactional outbox, dispatcher/reconciliation and tenant-scoped API.
+- Twilio consent IVR, account-bound signed callbacks, conference lifecycle, two-channel media retrieval/validation, encrypted object storage and retention/deletion.
+- Tenant API and provider-webhook rate limiting.
+- AWS staging Terraform, OIDC deployment workflow, digest-pinned ECS task-definition rollout and owner-configured AWS Budgets/SNS/Cost Anomaly Detection configuration.
+- Release Preflight, repository-policy and commit identity/message validation.
+
+These are source/CI foundations. No AWS environment has been applied, no live Twilio/PSTN acceptance has been run, and no physical SIM/accessory capture tuple is certified.
+
+### Current issue and PR disposition
+
+Open issues: **#2, #3, #18, #20, #48, #121, #122, #123, #127, #137, #149 and #150**.
+
+- **#20:** PR #145 merged as `a62354b5490c3c36fd4ba59ccd5902728334d4db`; candidate ranking and physical non-HFP/acoustic validation protocol are on main. Physical testing remains open.
+- **#3:** PR #146 is the current-main replacement for superseded PR #144; it adds ESP32 HFP platform-selection research only. No board, firmware or physical two-way capture evidence exists.
+- **#121:** PR #147 is the current-main replacement for superseded PR #141; it constrains the live acceptance harness to the exact approved staging origin and rejects authenticated API redirects. It is security-sensitive and requires independent human review before merge.
+- **#137:** this PR refreshes both roadmap documents and branch/issue status.
+- **#150:** PR #152 is the current-main implementation candidate for aggregate outbox/worker telemetry and CloudWatch alarms; callback-specific metrics and staging alert delivery remain unverified.
+- **#149:** provider credential rotation/revocation is newly tracked and must be coordinated with #122 before live acceptance.
+
+### Delivery waves
+
+**Wave A — independent discovery and feasibility (parallel):**
+- #48: choose one jurisdiction/segment and obtain customer, paid-pilot, unit-economics and written legal/privacy evidence.
+- #18: prove or reject native SIM conference-merge audio topology on physical devices, including both-side intelligibility and channel semantics.
+- #3: validate the HFP accessory signal path on physical iPhone hardware. The research plan in #146 is not physical acceptance.
+- #20: validate named non-HFP/contact/acoustic candidates on physical iPhone hardware. PR #145 is a test plan, not compatibility evidence.
+
+**Wave B — market-specific carrier and end-to-end SIM workflow:**
+- #127 follows #48's selected market and #4's reusable protocol; distinguish forwarding, conference merge and recording.
+- #2 follows #18's positive topology result and #48's lawful test basis; validate consent-first merge and complete recording lifecycle.
+
+**Wave C — app-owned Twilio staging chain (sequenced with parallel engineering):**
+- #123: account owner approves monthly/test-window ceilings and alert recipients; enable Cost Explorer, confirm SNS, test delivery and verify teardown.
+- #149 and #150: implement provider credential rotation/revocation and application-level outbox/provider observability in parallel; coordinate secret-store and CloudWatch integration with #122.
+- #122: after #123 and account/region/DNS/ACM/OIDC/Twilio/data-residency approvals, apply isolated staging and integrate the rotation and observability controls; prove health, TLS, backups, monitoring, rollback and teardown.
+- #121: only after staging is operational, credential lifecycle and alerting are accepted, and counsel-approved disclosure plus explicit paid-call approval exist, run the opt-in harness with authorized test participants.
+
+Do not bypass dependencies to make a milestone appear complete. Waves A work can proceed independently; Wave B and Wave C have the dependencies above.
+
+### Product/release decision
+
+The companion/import capability is the only defensible near-term product scope. Native SIM recording remains unproven. App-owned Twilio calling remains unaccepted against a live staging account. Do not claim production readiness, App Store approval, legal approval, market demand, cloud deployment or carrier compatibility from CI or documentation.
+
+---
+
+## Historical roadmap material
+
+The previous roadmap snapshot is retained below for audit context. Any dates, branch counts, PR states, issue inventories or "current" claims in that historical material are superseded by the authoritative snapshot above.
+
+---
+
+# Executable Product Roadmap
+
 **Snapshot:** 2026-11-22  
 **Purpose:** turn the repository's research and implementation into a sequenced, evidence-gated delivery plan. This is a living execution document, not a claim that hardware, carrier or production work has passed.
 
