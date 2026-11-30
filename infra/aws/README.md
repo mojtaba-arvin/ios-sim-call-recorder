@@ -20,7 +20,7 @@ CloudWatch logs/alarms, ECR and GitHub Actions OIDC deployment.
 
 ## Prerequisites
 
-1. An AWS account with a VPC, at least two public subnets and two private
+1. An AWS account with a VPC, at least two public and two private
    subnets across availability zones.
 2. An ACM certificate for a hostname you control and a DNS record pointing that
    hostname to the resulting ALB.
@@ -34,7 +34,8 @@ CloudWatch logs/alarms, ECR and GitHub Actions OIDC deployment.
    `TWILIO_CONSENT_POLICY_VERSION`, `TWILIO_CONSENT_DISCLOSURE`, and
    `PARTICIPANT_ADDRESS_KEY_HEX` (32 random bytes encoded as 64 hex chars).
 5. Terraform >=1.6 and AWS credentials with permissions to create the listed
-   resources.
+   resources. Enable AWS Cost Explorer in the account before applying the
+   Cost Anomaly Detection resources.
 
 ## Bootstrap
 
@@ -82,7 +83,6 @@ VPC, certificate, DNS, Secrets Manager secret or cloud resources were provisione
 from this session; no spend was incurred. The stack must pass `terraform
 validate` and an operator-reviewed plan before deployment.
 
-
 ## ALB edge protection
 
 The API ALB is associated with a regional AWS WAF web ACL. The ACL applies
@@ -104,7 +104,6 @@ WAF sampled requests and WAF logging are disabled in this baseline to avoid
 retaining request metadata by default. CloudWatch aggregate rule metrics remain
 enabled. AWS WAF incurs additional usage charges; review pricing before apply.
 
-
 ## Retention worker alarms
 
 When `enable_live_twilio = true`, Terraform creates metric filters and CloudWatch alarms for retention cycle failures, repeated deletion retries, and missing successful-cycle heartbeat. These resources are absent while the retention service is disabled.
@@ -113,13 +112,13 @@ Set `alarm_sns_topic_arn` to an already-created, approved SNS topic ARN to route
 
 Terraform source is not deployed evidence: run a reviewed plan, apply only with explicit environment approval, then trigger controlled failure/retry/heartbeat tests and verify notifications.
 
-
 ## Account-level staging cost guardrails
 
-The Terraform stack requires an explicit `staging_monthly_budget_usd` and at
-least one `budget_alert_emails` recipient. The example values are placeholders,
-not an approved budget. Replace them only after the AWS account owner approves
-the monthly USD ceiling and recipients. Do not commit real email addresses or
+The Terraform stack requires an explicit `staging_monthly_budget_usd`, a
+`cost_anomaly_threshold_usd` and at least one `budget_alert_emails` recipient.
+The example values are placeholders, not approved thresholds. Replace them
+only after the AWS account owner approves the monthly USD ceiling, anomaly
+impact threshold and recipients. Do not commit real email addresses or
 account-specific values; keep the populated tfvars file out of Git.
 
 Terraform creates an AWS Budget with actual-cost notifications at 50%, 80% and
@@ -129,13 +128,18 @@ subscription must be confirmed by its recipient. Before applying the staging
 stack, send a controlled test notification and verify delivery to an actively
 monitored mailbox.
 
-AWS Budgets are delayed alerting controls, **not hard spending caps**. They do
-not automatically stop resources or guarantee prevention of overspend. Review
-AWS Cost Explorer and the AWS Pricing Calculator, set a short-lived test-window
-spend ceiling, and keep an operator-controlled teardown procedure. Cost
-Anomaly Detection remains an account-owner setup/verification task and should
-be enabled where available.
+A service-dimension AWS Cost Anomaly Detection monitor and daily email
+subscription are also configured in the Cost Explorer API region. Each recipient
+must confirm the subscription. Cost Explorer must be enabled in the account,
+and the anomaly impact threshold must be explicitly approved. The Terraform
+configuration is not proof that anomaly reports have been generated or delivered.
 
-The budget and alert resources are source configuration only until an approved
-plan is applied and notification delivery is verified. No AWS resources or
-charges are created by CI validation.
+AWS Budgets and Cost Anomaly Detection are delayed alerting controls, **not hard
+spending caps**. They do not automatically stop resources or guarantee
+prevention of overspend. Review AWS Cost Explorer and the AWS Pricing
+Calculator, set a short-lived test-window spend ceiling, and keep an
+operator-controlled teardown procedure.
+
+The budget and anomaly resources are source configuration only until an
+approved plan is applied and notification delivery is verified. No AWS
+resources or charges are created by CI validation.
