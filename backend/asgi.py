@@ -3,7 +3,12 @@ from __future__ import annotations
 
 import json
 import os
-from bridge_core.config import bounded_float_from_env, database_url_from_env, twilio_auth_tokens_from_env
+from bridge_core.config import (
+    bounded_float_from_env,
+    database_url_from_env,
+    twilio_api_credentials_from_env,
+    twilio_auth_tokens_from_env,
+)
 
 import boto3
 import psycopg
@@ -56,8 +61,7 @@ def _twilio_runtime(connect):
     policy_version = _required("TWILIO_CONSENT_POLICY_VERSION")
     disclosure = _required("TWILIO_CONSENT_DISCLOSURE")
     key = bytes.fromhex(_required("PARTICIPANT_ADDRESS_KEY_HEX"))
-    api_username = _required("TWILIO_API_KEY")
-    api_password = _required("TWILIO_API_SECRET")
+    api_username, api_password = twilio_api_credentials_from_env()
     request_timeout_seconds = bounded_float_from_env(
         "TWILIO_REQUEST_TIMEOUT_SECONDS", 10.0, minimum=1.0, maximum=12.0,
     )
