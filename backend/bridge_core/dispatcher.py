@@ -63,6 +63,8 @@ class ProviderCommandAdapter(Protocol):
 
 
 class DispatchRepository(Protocol):
+    def outbox_health(self) -> dict[str, int | float]: ...
+
     def claim_outbox(self, *, worker_id: str, limit: int = 10,
                      lease_seconds: int = 30) -> tuple[LeasedCommand, ...]: ...
 
@@ -116,6 +118,10 @@ class OutboxCommandDispatcher:
         self._worker_id = worker_id
         self._lease_seconds = lease_seconds
         self._retry_delay_seconds = retry_delay_seconds
+
+    def outbox_health(self) -> dict[str, int | float]:
+        """Return redacted aggregate queue health for operational telemetry."""
+        return self._repository.outbox_health()
 
     def dispatch_once(self, *, limit: int = 10) -> tuple[DispatchResult, ...]:
         commands = self._repository.claim_outbox(

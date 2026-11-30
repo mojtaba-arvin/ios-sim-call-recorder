@@ -978,3 +978,364 @@ resource "aws_wafv2_web_acl_association" "api" {
 output "api_web_acl_arn" {
   value = aws_wafv2_web_acl.api.arn
 }
+
+
+
+# Application-level outbox and worker telemetry. Metric filters consume only
+# aggregate JSON fields; no tenant, session, command, phone or provider IDs are
+# used as dimensions.
+resource "aws_cloudwatch_log_metric_filter" "outbox_health" {
+  name           = "${local.name}-outbox-health"
+  log_group_name = aws_cloudwatch_log_group.worker.name
+  pattern        = "{ $.event = \"outbox_health\" }"
+
+  metric_transformation {
+    name          = "PendingCommands"
+    namespace     = "${local.name}/Outbox"
+    value         = "$.pending"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_log_metric_filter" "outbox_leased" {
+  name           = "${local.name}-outbox-leased"
+  log_group_name = aws_cloudwatch_log_group.worker.name
+  pattern        = "{ $.event = \"outbox_health\" }"
+
+  metric_transformation {
+    name          = "LeasedCommands"
+    namespace     = "${local.name}/Outbox"
+    value         = "$.leased"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_log_metric_filter" "outbox_dead" {
+  name           = "${local.name}-outbox-dead"
+  log_group_name = aws_cloudwatch_log_group.worker.name
+  pattern        = "{ $.event = \"outbox_health\" }"
+
+  metric_transformation {
+    name          = "DeadLetterCommands"
+    namespace     = "${local.name}/Outbox"
+    value         = "$.dead"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_log_metric_filter" "outbox_oldest_age" {
+  name           = "${local.name}-outbox-oldest-age"
+  log_group_name = aws_cloudwatch_log_group.worker.name
+  pattern        = "{ $.event = \"outbox_health\" }"
+
+  metric_transformation {
+    name          = "OldestPendingAgeSeconds"
+    namespace     = "${local.name}/Outbox"
+    value         = "$.oldest_pending_age_seconds"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_log_metric_filter" "worker_deferred" {
+  name           = "${local.name}-worker-deferred"
+  log_group_name = aws_cloudwatch_log_group.worker.name
+  pattern        = "{ $.event = \"worker_cycle\" }"
+
+  metric_transformation {
+    name          = "DeferredCommands"
+    namespace     = "${local.name}/Outbox"
+    value         = "$.deferred"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_log_metric_filter" "worker_heartbeat" {
+  name           = "${local.name}-worker-heartbeat"
+  log_group_name = aws_cloudwatch_log_group.worker.name
+  pattern        = "{ $.event = \"worker_heartbeat\" }"
+
+  metric_transformation {
+    name          = "WorkerHeartbeat"
+    namespace     = "${local.name}/Outbox"
+    value         = "1"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_log_metric_filter" "worker_cycle_failed" {
+  name           = "${local.name}-worker-cycle-failed"
+  log_group_name = aws_cloudwatch_log_group.worker.name
+  pattern        = "{ $.event = \"worker_cycle_failed\" }"
+
+  metric_transformation {
+    name          = "WorkerCycleFailures"
+    namespace     = "${local.name}/Outbox"
+    value         = "1"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "outbox_dead_letters" {
+  count               = var.enable_live_twilio ? 1 : 0
+  alarm_name          = "${local.name}-outbox-dead-letters"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  evaluation_periods  = 1
+  metric_name         = "DeadLetterCommands"
+  namespace           = "${local.name}/Outbox"
+  period              = 60
+  statistic           = "Maximum"
+  threshold           = 1
+  treat_missing_data  = "notBreaching"
+  alarm_description   = "One or more outbox commands reached the dead-letter state."
+  alarm_actions       = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  ok_actions          = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  tags                = local.common_tags
+}
+
+resource "aws_cloudwatch_metric_alarm" "outbox_oldest_pending" {
+  count               = var.enable_live_twilio ? 1 : 0
+  alarm_name          = "${local.name}-outbox-oldest-pending"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  evaluation_periods  = 2
+  metric_name         = "OldestPendingAgeSeconds"
+  namespace           = "${local.name}/Outbox"
+  period              = 60
+  statistic           = "Maximum"
+  threshold           = 300
+  treat_missing_data  = "notBreaching"
+  alarm_description   = "The oldest unfinished outbox command is at least five minutes old."
+  alarm_actions       = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  ok_actions          = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  tags                = local.common_tags
+}
+
+resource "aws_cloudwatch_metric_alarm" "outbox_deferred" {
+  count               = var.enable_live_twilio ? 1 : 0
+  alarm_name          = "${local.name}-outbox-deferred-commands"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  evaluation_periods  = 1
+  metric_name         = "DeferredCommands"
+  namespace           = "${local.name}/Outbox"
+  period              = 300
+  statistic           = "Sum"
+  threshold           = 10
+  treat_missing_data  = "notBreaching"
+  alarm_description   = "Ten or more outbox commands were deferred in five minutes; inspect sanitized provider/dispatcher error categories."
+  alarm_actions       = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  ok_actions          = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  tags                = local.common_tags
+}
+
+resource "aws_cloudwatch_metric_alarm" "worker_heartbeat_missing" {
+  count               = var.enable_live_twilio ? 1 : 0
+  alarm_name          = "${local.name}-worker-heartbeat-missing"
+  comparison_operator = "LessThanThreshold"
+  evaluation_periods  = 2
+  metric_name         = "WorkerHeartbeat"
+  namespace           = "${local.name}/Outbox"
+  period              = 60
+  statistic           = "Sum"
+  threshold           = 1
+  treat_missing_data  = "breaching"
+  alarm_description   = "No worker heartbeat was observed across two one-minute periods."
+  alarm_actions       = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  ok_actions          = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  tags                = local.common_tags
+}
+
+resource "aws_cloudwatch_metric_alarm" "worker_cycle_failed" {
+  count               = var.enable_live_twilio ? 1 : 0
+  alarm_name          = "${local.name}-worker-cycle-failed"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  evaluation_periods  = 1
+  metric_name         = "WorkerCycleFailures"
+  namespace           = "${local.name}/Outbox"
+  period              = 60
+  statistic           = "Sum"
+  threshold           = 1
+  treat_missing_data  = "notBreaching"
+  alarm_description   = "A supervised worker cycle raised an unexpected exception."
+  alarm_actions       = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  ok_actions          = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  tags                = local.common_tags
+}
+
+resource "aws_cloudwatch_dashboard" "operations" {
+  dashboard_name = "${local.name}-operations"
+  dashboard_body = jsonencode({
+    widgets = [
+      {
+        type   = "metric"
+        x      = 0
+        y      = 0
+        width  = 12
+        height = 6
+        properties = {
+          title  = "Outbox queue health"
+          region = var.region
+          period = 60
+          metrics = [
+            ["${local.name}/Outbox", "PendingCommands", { stat = "Maximum" }],
+            [".", "LeasedCommands", { stat = "Maximum" }],
+            [".", "DeadLetterCommands", { stat = "Maximum" }],
+          ]
+        }
+      },
+      {
+        type   = "metric"
+        x      = 12
+        y      = 0
+        width  = 12
+        height = 6
+        properties = {
+          title  = "Worker and provider dispatch health"
+          region = var.region
+          period = 60
+          metrics = [
+            ["${local.name}/Outbox", "DeferredCommands", { stat = "Sum" }],
+            [".", "WorkerCycleFailures", { stat = "Sum" }],
+            [".", "WorkerHeartbeat", { stat = "Sum" }],
+            ["${local.name}/ProviderWebhook", "WebhookAccepted", { stat = "Sum" }],
+            [".", "WebhookSignatureRejected", { stat = "Sum" }],
+            [".", "WebhookRateLimited", { stat = "Sum" }],
+            [".", "WebhookInternalErrors", { stat = "Sum" }],
+          ]
+        }
+      },
+      {
+        type   = "metric"
+        x      = 0
+        y      = 6
+        width  = 24
+        height = 6
+        properties = {
+          title  = "Oldest unfinished command age"
+          region = var.region
+          period = 60
+          metrics = [
+            ["${local.name}/Outbox", "OldestPendingAgeSeconds", { stat = "Maximum" }],
+          ]
+        }
+      }
+    ]
+  })
+}
+
+
+# Signed Twilio webhook ingress outcomes; patterns are stable, identifier-free
+# text events so logging format prefixes do not affect metric extraction.
+resource "aws_cloudwatch_log_metric_filter" "webhook_accepted" {
+  name           = "${local.name}-webhook-accepted"
+  log_group_name = aws_cloudwatch_log_group.api.name
+  pattern        = "outcome=accepted"
+
+  metric_transformation {
+    name          = "WebhookAccepted"
+    namespace     = "${local.name}/ProviderWebhook"
+    value         = "1"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_log_metric_filter" "webhook_signature_rejected" {
+  name           = "${local.name}-webhook-signature-rejected"
+  log_group_name = aws_cloudwatch_log_group.api.name
+  pattern        = "outcome=signature_rejected"
+
+  metric_transformation {
+    name          = "WebhookSignatureRejected"
+    namespace     = "${local.name}/ProviderWebhook"
+    value         = "1"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_log_metric_filter" "webhook_rate_limited" {
+  name           = "${local.name}-webhook-rate-limited"
+  log_group_name = aws_cloudwatch_log_group.api.name
+  pattern        = "outcome=rate_limited"
+
+  metric_transformation {
+    name          = "WebhookRateLimited"
+    namespace     = "${local.name}/ProviderWebhook"
+    value         = "1"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_log_metric_filter" "webhook_admission_unavailable" {
+  name           = "${local.name}-webhook-admission-unavailable"
+  log_group_name = aws_cloudwatch_log_group.api.name
+  pattern        = "outcome=admission_unavailable"
+
+  metric_transformation {
+    name          = "WebhookAdmissionUnavailable"
+    namespace     = "${local.name}/ProviderWebhook"
+    value         = "1"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_log_metric_filter" "webhook_internal_error" {
+  name           = "${local.name}-webhook-internal-error"
+  log_group_name = aws_cloudwatch_log_group.api.name
+  pattern        = "outcome=internal_error"
+
+  metric_transformation {
+    name          = "WebhookInternalErrors"
+    namespace     = "${local.name}/ProviderWebhook"
+    value         = "1"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "webhook_internal_errors" {
+  count               = var.enable_live_twilio ? 1 : 0
+  alarm_name          = "${local.name}-webhook-internal-errors"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  evaluation_periods  = 1
+  metric_name         = "WebhookInternalErrors"
+  namespace           = "${local.name}/ProviderWebhook"
+  period              = 60
+  statistic           = "Sum"
+  threshold           = 1
+  treat_missing_data  = "notBreaching"
+  alarm_description   = "A signed-provider webhook reached an internal error response."
+  alarm_actions       = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  ok_actions          = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  tags                = local.common_tags
+}
+
+resource "aws_cloudwatch_metric_alarm" "webhook_admission_unavailable" {
+  count               = var.enable_live_twilio ? 1 : 0
+  alarm_name          = "${local.name}-webhook-admission-unavailable"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  evaluation_periods  = 1
+  metric_name         = "WebhookAdmissionUnavailable"
+  namespace           = "${local.name}/ProviderWebhook"
+  period              = 60
+  statistic           = "Sum"
+  threshold           = 1
+  treat_missing_data  = "notBreaching"
+  alarm_description   = "Provider webhook admission failed closed because the rate-limit store was unavailable."
+  alarm_actions       = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  ok_actions          = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  tags                = local.common_tags
+}
+
+resource "aws_cloudwatch_metric_alarm" "webhook_signature_rejected" {
+  count               = var.enable_live_twilio ? 1 : 0
+  alarm_name          = "${local.name}-webhook-signature-rejected"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  evaluation_periods  = 1
+  metric_name         = "WebhookSignatureRejected"
+  namespace           = "${local.name}/ProviderWebhook"
+  period              = 300
+  statistic           = "Sum"
+  threshold           = 10
+  treat_missing_data  = "notBreaching"
+  alarm_description   = "Ten or more provider webhook signatures were rejected in five minutes."
+  alarm_actions       = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  ok_actions          = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  tags                = local.common_tags
+}
