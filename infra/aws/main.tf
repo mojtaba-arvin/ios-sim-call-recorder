@@ -202,6 +202,44 @@ resource "aws_budgets_budget" "staging_monthly" {
 }
 
 
+# Short test-window guardrail. This daily alert budget is not a hard spend cap;
+# keep live resources only for an explicitly approved, bounded test window.
+resource "aws_budgets_budget" "staging_test_window_daily" {
+  provider     = aws.cost_management
+  name         = "${local.name}-test-window-daily-cost"
+  budget_type  = "COST"
+  limit_amount = tostring(var.staging_test_window_daily_budget_usd)
+  limit_unit   = "USD"
+  time_unit    = "DAILY"
+
+  notification {
+    comparison_operator       = "GREATER_THAN"
+    threshold                 = 50
+    threshold_type            = "PERCENTAGE"
+    notification_type         = "ACTUAL"
+    subscriber_sns_topic_arns = [aws_sns_topic.staging_budget_alerts.arn]
+  }
+
+  notification {
+    comparison_operator       = "GREATER_THAN"
+    threshold                 = 80
+    threshold_type            = "PERCENTAGE"
+    notification_type         = "ACTUAL"
+    subscriber_sns_topic_arns = [aws_sns_topic.staging_budget_alerts.arn]
+  }
+
+  notification {
+    comparison_operator       = "GREATER_THAN"
+    threshold                 = 100
+    threshold_type            = "PERCENTAGE"
+    notification_type         = "ACTUAL"
+    subscriber_sns_topic_arns = [aws_sns_topic.staging_budget_alerts.arn]
+  }
+
+  depends_on = [aws_sns_topic_policy.staging_budget_alerts]
+}
+
+
 resource "aws_kms_key" "media" {
   description             = "${local.name} media encryption"
   deletion_window_in_days = 30
