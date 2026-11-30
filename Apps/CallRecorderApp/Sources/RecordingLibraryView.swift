@@ -614,13 +614,25 @@ struct RecordingLibraryView: View {
 
         switch recordingSortOrder {
         case "oldest":
-            return filtered.sorted { $0.importedAt < $1.importedAt }
+            return stableSorted(filtered) { $0.importedAt < $1.importedAt }
         case "longest":
-            return filtered.sorted { $0.durationSeconds > $1.durationSeconds }
+            return stableSorted(filtered) { $0.durationSeconds > $1.durationSeconds }
         case "largest":
-            return filtered.sorted { $0.byteCount > $1.byteCount }
+            return stableSorted(filtered) { $0.byteCount > $1.byteCount }
         default:
-            return filtered.sorted { $0.importedAt > $1.importedAt }
+            return stableSorted(filtered) { $0.importedAt > $1.importedAt }
+        }
+    }
+
+    /// Makes equal-key ordering independent of the sort implementation's stability.
+    private func stableSorted(
+        _ values: [ImportedRecording],
+        by areInIncreasingOrder: (ImportedRecording, ImportedRecording) -> Bool
+    ) -> [ImportedRecording] {
+        values.sorted { lhs, rhs in
+            if areInIncreasingOrder(lhs, rhs) { return true }
+            if areInIncreasingOrder(rhs, lhs) { return false }
+            return lhs.id.uuidString < rhs.id.uuidString
         }
     }
 
