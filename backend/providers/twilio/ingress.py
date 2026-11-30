@@ -1,11 +1,14 @@
 # ASGI ingress for provider-signed webhooks; business decoding is injected after verification.
 from __future__ import annotations
 
+import logging
 from typing import Any, Callable
 from urllib.parse import parse_qs, urlsplit
 
 from bridge_core.ports import SignedWebhookRequest
 from bridge_core.webhooks import InvalidWebhookSignature, UnknownSession
+
+LOGGER = logging.getLogger("twilio.webhook")
 
 
 class WebhookRateLimitExceeded(RuntimeError):
@@ -41,17 +44,17 @@ class TwilioWebhookASGI:
 
     async def __call__(self, scope: dict[str, Any], receive, send):
         if scope.get("type") != "http" or scope.get("method", "").upper() != "POST":
-            await self.respond(send, 405)
+            await self.respond(send, 405, outcome="invalid_method")
             return
         body = bytearray()
         while True:
             message = await receive()
             if message.get("type") == "http.disconnect":
-                await self.respond(send, 400)
+                await self.respond(send, 400, outcome="client_disconnected")
                 return
             body.extend(message.get("body", b""))
             if len(body) > self.MAX_BODY_BYTES:
-                await self.respond(send, 413)
+                await self.respond(send, 413, outcome="body_too_large")
                 return
             if not message.get("more_body", False):
                 break
@@ -77,7 +80,7 @@ class TwilioWebhookASGI:
                 )
                 form = {key: tuple(values) for key, values in parsed.items()}
             except (UnicodeDecodeError, ValueError):
-                await self.respond(send, 400)
+                await self.respond(send, 400, outcome="malformed_form")
                 return
         try:
             request = SignedWebhookRequest(
@@ -85,7 +88,7 @@ class TwilioWebhookASGI:
                 raw_body=bytes(body), headers=headers, form_parameters=form,
             )
         except ValueError:
-            await self.respond(send, 400)
+            await self.respond(send, 400, outcome="invalid_request")
             return
 
         def admit_verified_request(_request: SignedWebhookRequest) -> None:
@@ -103,34 +106,35 @@ class TwilioWebhookASGI:
             if self.after_process is not None:
                 self.after_process(request, accepted)
         except InvalidWebhookSignature:
-            await self.respond(send, 403)
+            await self.respond(send, 403, outcome="signature_rejected")
             return
         except WebhookRateLimitExceeded as limited:
             await self.respond(
-                send, 429, extra_headers=[(b"retry-after", str(limited.retry_after).encode("ascii"))],
+                send, 429, outcome="rate_limited", extra_headers=[(b"retry-after", str(limited.retry_after).encode("ascii"))],
             )
             return
         except WebhookRateLimitUnavailable:
-            await self.respond(send, 503)
+            await self.respond(send, 503, outcome="admission_unavailable")
             return
         except UnknownSession:
-            await self.respond(send, 404)
+            await self.respond(send, 404, outcome="unknown_session")
             return
         except (ValueError, KeyError):
-            await self.respond(send, 400)
+            await self.respond(send, 400, outcome="invalid_event")
             return
         except Exception:
-            await self.respond(send, 500)
+            await self.respond(send, 500, outcome="internal_error")
             return
 
         if urlsplit(public_url).path.rstrip("/").endswith("/consent"):
             body = b'<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>'
-            await self.respond(send, 200, body=body, content_type=b"application/xml; charset=utf-8")
+            await self.respond(send, 200, outcome="accepted", body=body, content_type=b"application/xml; charset=utf-8")
             return
-        await self.respond(send, 204)
+        await self.respond(send, 204, outcome="accepted")
 
     @staticmethod
-    async def respond(send, status, *, body=b"", content_type=None, extra_headers=()):
+    async def respond(send, status, *, outcome="unknown", body=b"", content_type=None, extra_headers=()):
+        LOGGER.info("provider_webhook_outcome outcome=%s status=%d", outcome, status)
         headers = [(b"cache-control", b"no-store"), (b"content-length", str(len(body)).encode("ascii"))]
         if content_type:
             headers.append((b"content-type", content_type))
