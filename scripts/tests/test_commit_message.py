@@ -81,7 +81,6 @@ class CommitMessagePolicyTests(unittest.TestCase):
         self.assertEqual(get_json.call_count, 2)
         self.assertIn("page=2", get_json.call_args_list[1].args[0])
 
-
     @patch("scripts.check_commit_message.get_json")
     def test_commit_api_fails_closed_on_empty_or_malformed_pages(self, get_json) -> None:
         get_json.return_value = []
@@ -90,7 +89,6 @@ class CommitMessagePolicyTests(unittest.TestCase):
         get_json.return_value = {"message": "rate limited"}
         with self.assertRaises(RuntimeError):
             fetch_pr_commits("owner/repo", 7, "token")
-
 
 if __name__ == "__main__":
     unittest.main()
