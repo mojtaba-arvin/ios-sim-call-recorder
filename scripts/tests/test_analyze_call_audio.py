@@ -91,7 +91,7 @@ class CallAudioAnalysisTests(unittest.TestCase):
 
             correlation = result["analysis"]["channel_pair_correlations"][0]["pearson_correlation"]
             self.assertAlmostEqual(correlation, -1.0, places=5)
-            self.assertIn("not speaker attribution", result["limitations"][-1])
+            self.assertIn("not speaker attribution", result["limitations"][2])
 
     def test_reports_low_correlation_for_orthogonal_channel_signals(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
