@@ -8,7 +8,7 @@ permissions:
 
 concurrency:
   group: ios-device-release-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   signed-ipa:
