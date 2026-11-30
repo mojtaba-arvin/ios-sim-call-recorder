@@ -40,6 +40,13 @@ def _required_env(name: str) -> str:
     return value
 
 
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Never forward authenticated API requests through an HTTP redirect."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def _json_request(base_url: str, token: str, method: str, path: str, payload=None):
     body = None if payload is None else json.dumps(payload).encode("utf-8")
     request = urllib.request.Request(
@@ -53,7 +60,8 @@ def _json_request(base_url: str, token: str, method: str, path: str, payload=Non
         },
     )
     try:
-        with urllib.request.urlopen(request, timeout=15) as response:
+        opener = urllib.request.build_opener(_NoRedirectHandler())
+        with opener.open(request, timeout=15) as response:
             raw = response.read(1024 * 1024 + 1)
             if len(raw) > 1024 * 1024:
                 raise HarnessError("API response exceeded 1 MiB")
@@ -63,6 +71,37 @@ def _json_request(base_url: str, token: str, method: str, path: str, payload=Non
         raise HarnessError(f"API request failed with HTTP {exc.code}: {method} {path}") from None
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
         raise HarnessError(f"API request failed: {type(exc).__name__}") from None
+
+
+def _validate_staging_base_url(base_url: str, expected_host: str) -> None:
+    """Bind the bearer-token API origin to one operator-approved staging host."""
+    try:
+        parsed = urlsplit(base_url)
+        port = parsed.port
+    except ValueError:
+        raise HarnessError("BRIDGE_BASE_URL is malformed") from None
+
+    hostname = (parsed.hostname or "").lower().rstrip(".")
+    allowed_host = expected_host.strip().lower().rstrip(".")
+    staging_label = re.compile(r"(^|-)staging($|-)")
+    if (
+        parsed.scheme != "https"
+        or not hostname
+        or not allowed_host
+        or hostname != allowed_host
+        or not any(staging_label.search(label) for label in hostname.split("."))
+        or any("prod" in label for label in hostname.split("."))
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.query
+        or parsed.fragment
+        or parsed.path not in ("", "/")
+        or port not in (None, 443)
+    ):
+        raise HarnessError(
+            "BRIDGE_BASE_URL must use HTTPS and exactly match the approved "
+            "BRIDGE_STAGING_HOST staging hostname"
+        )
 
 
 def _validate_media_url(url: str):
@@ -156,12 +195,7 @@ def run(args) -> dict:
         raise HarnessError("TWILIO_LIVE_TEST_APPROVED=true is required for real PSTN calls")
 
     base_url = _required_env("BRIDGE_BASE_URL").rstrip("/")
-    if not base_url.startswith("https://"):
-        raise HarnessError("BRIDGE_BASE_URL must use HTTPS")
-    from urllib.parse import urlsplit
-    hostname = (urlsplit(base_url).hostname or "").lower()
-    if "staging" not in hostname or "prod" in hostname:
-        raise HarnessError("BRIDGE_BASE_URL hostname must explicitly identify a non-production staging host")
+    _validate_staging_base_url(base_url, _required_env("BRIDGE_STAGING_HOST"))
     token = _required_env("BRIDGE_API_TOKEN")
     phone_a = _required_env("TWILIO_TEST_PARTICIPANT_A")
     phone_b = _required_env("TWILIO_TEST_PARTICIPANT_B")
