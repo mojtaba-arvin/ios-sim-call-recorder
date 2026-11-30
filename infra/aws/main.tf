@@ -1192,9 +1192,13 @@ resource "aws_cloudwatch_dashboard" "operations" {
           region = var.region
           period = 60
           metrics = [
-            ["${local.name}/Outbox", "DeferredCommands", { "stat" = "Sum" }],
-            [".", "WorkerCycleFailures", { "stat" = "Sum" }],
-            [".", "WorkerHeartbeat", { "stat" = "Sum" }],
+            ["${local.name}/Outbox", "DeferredCommands", { stat = "Sum" }],
+            [".", "WorkerCycleFailures", { stat = "Sum" }],
+            [".", "WorkerHeartbeat", { stat = "Sum" }],
+            ["${local.name}/ProviderWebhook", "WebhookAccepted", { stat = "Sum" }],
+            [".", "WebhookSignatureRejected", { stat = "Sum" }],
+            [".", "WebhookRateLimited", { stat = "Sum" }],
+            [".", "WebhookInternalErrors", { stat = "Sum" }],
           ]
         }
       },
@@ -1209,7 +1213,7 @@ resource "aws_cloudwatch_dashboard" "operations" {
           region = var.region
           period = 60
           metrics = [
-            ["${local.name}/Outbox", "OldestPendingAgeSeconds", { "stat" = "Maximum" }],
+            ["${local.name}/Outbox", "OldestPendingAgeSeconds", { stat = "Maximum" }],
           ]
         }
       }
@@ -1223,7 +1227,7 @@ resource "aws_cloudwatch_dashboard" "operations" {
 resource "aws_cloudwatch_log_metric_filter" "webhook_accepted" {
   name           = "${local.name}-webhook-accepted"
   log_group_name = aws_cloudwatch_log_group.api.name
-  pattern        = "provider_webhook_outcome outcome=accepted"
+  pattern        = "outcome=accepted"
 
   metric_transformation {
     name          = "WebhookAccepted"
@@ -1236,7 +1240,7 @@ resource "aws_cloudwatch_log_metric_filter" "webhook_accepted" {
 resource "aws_cloudwatch_log_metric_filter" "webhook_signature_rejected" {
   name           = "${local.name}-webhook-signature-rejected"
   log_group_name = aws_cloudwatch_log_group.api.name
-  pattern        = "provider_webhook_outcome outcome=signature_rejected"
+  pattern        = "outcome=signature_rejected"
 
   metric_transformation {
     name          = "WebhookSignatureRejected"
@@ -1249,7 +1253,7 @@ resource "aws_cloudwatch_log_metric_filter" "webhook_signature_rejected" {
 resource "aws_cloudwatch_log_metric_filter" "webhook_rate_limited" {
   name           = "${local.name}-webhook-rate-limited"
   log_group_name = aws_cloudwatch_log_group.api.name
-  pattern        = "provider_webhook_outcome outcome=rate_limited"
+  pattern        = "outcome=rate_limited"
 
   metric_transformation {
     name          = "WebhookRateLimited"
@@ -1262,7 +1266,7 @@ resource "aws_cloudwatch_log_metric_filter" "webhook_rate_limited" {
 resource "aws_cloudwatch_log_metric_filter" "webhook_admission_unavailable" {
   name           = "${local.name}-webhook-admission-unavailable"
   log_group_name = aws_cloudwatch_log_group.api.name
-  pattern        = "provider_webhook_outcome outcome=admission_unavailable"
+  pattern        = "outcome=admission_unavailable"
 
   metric_transformation {
     name          = "WebhookAdmissionUnavailable"
@@ -1275,7 +1279,7 @@ resource "aws_cloudwatch_log_metric_filter" "webhook_admission_unavailable" {
 resource "aws_cloudwatch_log_metric_filter" "webhook_internal_error" {
   name           = "${local.name}-webhook-internal-error"
   log_group_name = aws_cloudwatch_log_group.api.name
-  pattern        = "provider_webhook_outcome outcome=internal_error"
+  pattern        = "outcome=internal_error"
 
   metric_transformation {
     name          = "WebhookInternalErrors"
