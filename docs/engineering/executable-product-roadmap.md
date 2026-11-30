@@ -36,6 +36,8 @@ Open issues: **#2, #3, #18, #20, #48, #121, #122, #123, #127, #137, #149 and #15
 - **#3:** PR #146 is the current-main replacement for superseded PR #144; it adds ESP32 HFP platform-selection research only. No board, firmware or physical two-way capture evidence exists.
 - **#121:** PR #147 is the current-main replacement for superseded PR #141; it constrains the live acceptance harness to the exact approved staging origin and rejects authenticated API redirects. It is security-sensitive and requires independent human review before merge.
 - **#137:** this PR refreshes both roadmap documents and branch/issue status.
+- **#150:** PR #151 is the current-main implementation candidate for aggregate outbox/worker telemetry and CloudWatch alarms; callback-specific metrics and staging alert delivery remain unverified.
+- **#149:** provider credential rotation/revocation is newly tracked and must be coordinated with #122 before live acceptance.
 
 ### Delivery waves
 
