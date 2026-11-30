@@ -592,6 +592,12 @@ resource "aws_ecs_service" "api" {
   launch_type            = "FARGATE"
   enable_execute_command = false
 
+  # ECS task-definition revisions are promoted by the digest-pinned deploy
+  # workflow. Terraform owns the service configuration, not the active revision.
+  lifecycle {
+    ignore_changes = [task_definition]
+  }
+
   deployment_circuit_breaker {
     enable   = true
     rollback = true
@@ -617,6 +623,10 @@ resource "aws_ecs_service" "worker" {
   desired_count   = var.enable_live_twilio ? var.worker_desired_count : 0
   launch_type     = "FARGATE"
 
+  lifecycle {
+    ignore_changes = [task_definition]
+  }
+
   deployment_circuit_breaker {
     enable   = true
     rollback = true
@@ -635,6 +645,10 @@ resource "aws_ecs_service" "retention" {
   task_definition = aws_ecs_task_definition.retention.arn
   desired_count   = var.enable_live_twilio ? var.retention_desired_count : 0
   launch_type     = "FARGATE"
+
+  lifecycle {
+    ignore_changes = [task_definition]
+  }
 
   deployment_circuit_breaker {
     enable   = true
