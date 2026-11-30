@@ -3,6 +3,7 @@ name: Release preflight
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, edited]
   push:
     # Run the canonical gate after merges to main as well as on release branches.
     branches: [main, "release/**"]
@@ -10,12 +11,34 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: release-preflight-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
+  commit-message:
+    if: github.event_name == 'pull_request'
+    name: commit-message
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out PR head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Test commit message validator
+        run: python3 -m unittest discover -s scripts/tests -p 'test_commit_message.py' -v
+      - name: Validate PR title and every commit
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: python3 scripts/check_commit_message.py --check-pr
+
   backend-postgres:
     name: backend-postgres (PostgreSQL ${{ matrix.postgres }})
     runs-on: ubuntu-latest
@@ -235,6 +258,8 @@ jobs:
         run: docker run --rm -v "$PWD:/workspace" -w /workspace hashicorp/terraform:1.9.8 -chdir=infra/aws validate
 
   repository-policy:
+    needs: commit-message
+    if: always() && (github.event_name != 'pull_request' || needs.commit-message.result == 'success')
     name: repository-policy
     runs-on: ubuntu-latest
     timeout-minutes: 8
