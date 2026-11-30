@@ -10,7 +10,8 @@ The harness is inert by default. It places real PSTN calls only when all of the 
 - Invoke with `--execute`.
 - `BRIDGE_ENVIRONMENT=staging`.
 - `TWILIO_LIVE_TEST_APPROVED=true`.
-- `BRIDGE_BASE_URL` is an HTTPS staging endpoint.
+- `BRIDGE_BASE_URL` is an HTTPS staging endpoint whose hostname exactly matches the separately configured `BRIDGE_STAGING_HOST` allowlist. The allowlisted hostname must contain an explicit `staging` label and must not contain `prod`.
+- `BRIDGE_STAGING_HOST` is the exact operator-approved staging API hostname (hostname only, no scheme or path).
 - `BRIDGE_API_TOKEN` is a staging-only bearer token.
 - `TWILIO_TEST_PARTICIPANT_A` and `TWILIO_TEST_PARTICIPANT_B` are distinct, authorized E.164 test numbers.
 - Both participants have received the test notice and explicitly agree to the test.
