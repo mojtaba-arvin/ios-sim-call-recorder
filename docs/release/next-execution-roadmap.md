@@ -167,7 +167,7 @@ Do not invent historical branch names. The PR #55 branch is 12 commits ahead and
 - PR #153 is merged. Release Preflight on exact head c19da56bae748279b26e3de631f09ff268627012 passed all required checks, including both simulator XCTest targets; Backend staging image/HTTP lifecycle also passed.
 - PR #154 is the isolated Issue #149 credential-rotation change. Its commit-identity and repository-policy checks passed; Backend staging integration was running and Release Preflight was queued at this snapshot. Merge only after all required checks are green.
 - Issue #150 remains open: implementation is merged, but dashboard/alarms must still be deployed and SNS delivery plus controlled alert transitions verified in authorized staging after #122/#123 prerequisites.
-- Open issues: #2, #3, #18, #20, #48, #121, #122, #123, #127, #137, #149, #150. PR #154 is the only open PR.
+- Open issues: #2, #3, #18, #20, #48, #121, #122, #123, #127, #137, #149, #150. Open PRs at this refresh: #154 (credential rotation), #155 (this roadmap reconciliation) and #156 (staging acceptance harness hardening). PR #156 has backend staging integration, repository policy and Terraform checks passed; remaining Release Preflight checks are pending.
 - The 40-commit original Issue #149 branch and the earlier Issue #150 branches remain retained because they contain differing unmerged file content. PR #154 uses a clean isolated branch with an 11-file credential-only diff. Do not delete the older refs until all unique changes are classified.
 
 ## Next implementation waves
