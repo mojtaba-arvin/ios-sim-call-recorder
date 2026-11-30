@@ -53,17 +53,57 @@ jobs:
           docker push "$ECR_REPOSITORY:$GITHUB_SHA"
           docker push "$ECR_REPOSITORY:staging"
 
+      - name: Register digest-pinned task definitions
+        id: task-definitions
+        env:
+          ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+          GITHUB_SHA: ${{ github.sha }}
+          ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
+        run: |
+          set -euo pipefail
+          REPOSITORY_NAME="${ECR_REPOSITORY#*/}"
+          IMAGE_DIGEST="$(aws ecr describe-images --repository-name "$REPOSITORY_NAME" --image-ids imageTag="$GITHUB_SHA" --query 'imageDetails[0].imageDigest' --output text)"
+          if [[ ! "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::ECR did not return a valid image digest for this commit."
+            exit 1
+          fi
+          IMAGE_URI="$ECR_REPOSITORY@$IMAGE_DIGEST"
+
+          register_task_definition() {
+            local family="$1"
+            local source_definition
+            source_definition="$(aws ecs describe-task-definition --task-definition "$family" --query taskDefinition --output json)"
+            local deploy_definition
+            deploy_definition="$(jq --arg image "$IMAGE_URI" '
+              del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities, .registeredAt, .registeredBy, .deregisteredAt)
+              | .containerDefinitions |= map(.image = $image)
+            ' <<< "$source_definition")"
+            aws ecs register-task-definition --cli-input-json "$deploy_definition" --query 'taskDefinition.taskDefinitionArn' --output text
+          }
+
+          API_TASK_DEFINITION="$(register_task_definition "$ECS_CLUSTER-api")"
+          WORKER_TASK_DEFINITION="$(register_task_definition "$ECS_CLUSTER-worker")"
+          RETENTION_TASK_DEFINITION="$(register_task_definition "$ECS_CLUSTER-retention")"
+          {
+            echo "image_uri=$IMAGE_URI"
+            echo "api_task_definition=$API_TASK_DEFINITION"
+            echo "worker_task_definition=$WORKER_TASK_DEFINITION"
+            echo "retention_task_definition=$RETENTION_TASK_DEFINITION"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Run ordered database migrations
         env:
           ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
           ECS_API_SERVICE: ${{ vars.ECS_API_SERVICE }}
+          API_TASK_DEFINITION: ${{ steps.task-definitions.outputs.api_task_definition }}
         run: |
+          set -euo pipefail
           SERVICE="$(aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$ECS_API_SERVICE")"
-          TASK_DEFINITION="$(echo "$SERVICE" | jq -r '.services[0].taskDefinition')"
           NETWORK="$(echo "$SERVICE" | jq -c '.services[0].networkConfiguration')"
-          TASK="$(aws ecs run-task --cluster "$ECS_CLUSTER" --launch-type FARGATE --task-definition "$TASK_DEFINITION" --network-configuration "$NETWORK" --overrides '{"containerOverrides":[{"name":"api","command":["python","migrate.py"]}]}')"
+          TASK="$(aws ecs run-task --cluster "$ECS_CLUSTER" --launch-type FARGATE --task-definition "$API_TASK_DEFINITION" --network-configuration "$NETWORK" --overrides '{"containerOverrides":[{"name":"api","command":["python","migrate.py"]}]}')"
           test "$(echo "$TASK" | jq '.failures | length')" -eq 0
           TASK_ARN="$(echo "$TASK" | jq -r '.tasks[0].taskArn')"
+          test -n "$TASK_ARN" && test "$TASK_ARN" != "null"
           aws ecs wait tasks-stopped --cluster "$ECS_CLUSTER" --tasks "$TASK_ARN"
           EXIT_CODE="$(aws ecs describe-tasks --cluster "$ECS_CLUSTER" --tasks "$TASK_ARN" | jq -r '.tasks[0].containers[] | select(.name=="api") | .exitCode')"
           test "$EXIT_CODE" = "0"
@@ -74,13 +114,20 @@ jobs:
           ECS_API_SERVICE: ${{ vars.ECS_API_SERVICE }}
           ECS_WORKER_SERVICE: ${{ vars.ECS_WORKER_SERVICE }}
           ECS_RETENTION_SERVICE: ${{ vars.ECS_RETENTION_SERVICE }}
+          API_TASK_DEFINITION: ${{ steps.task-definitions.outputs.api_task_definition }}
+          WORKER_TASK_DEFINITION: ${{ steps.task-definitions.outputs.worker_task_definition }}
+          RETENTION_TASK_DEFINITION: ${{ steps.task-definitions.outputs.retention_task_definition }}
         run: |
-          aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_API_SERVICE" --force-new-deployment >/dev/null
+          set -euo pipefail
+          aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_API_SERVICE" --task-definition "$API_TASK_DEFINITION" >/dev/null
           aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "$ECS_API_SERVICE"
+
+          aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_WORKER_SERVICE" --task-definition "$WORKER_TASK_DEFINITION" >/dev/null
+          aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_RETENTION_SERVICE" --task-definition "$RETENTION_TASK_DEFINITION" >/dev/null
+
           for SERVICE in "$ECS_WORKER_SERVICE" "$ECS_RETENTION_SERVICE"; do
             DESIRED="$(aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$SERVICE" | jq -r '.services[0].desiredCount')"
             if [ "$DESIRED" -gt 0 ]; then
-              aws ecs update-service --cluster "$ECS_CLUSTER" --service "$SERVICE" --force-new-deployment >/dev/null
               aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "$SERVICE"
             fi
           done
