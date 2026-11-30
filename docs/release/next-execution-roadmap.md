@@ -1,3 +1,96 @@
+# Release Readiness Roadmap
+
+**Status date:** 2026-11-30  
+**Current main:** `a62354b5490c3c36fd4ba59ccd5902728334d4db`  
+**Release status:** BLOCKED — implementation and CI do not substitute for external product, legal, physical-device, cloud or live-provider acceptance.
+
+## Authoritative repository audit
+
+This section supersedes earlier dated status statements retained below.
+
+### Issues and pull requests
+
+**Open issues (10):** #2, #3, #18, #20, #48, #121, #122, #123, #127, #137.
+
+| PR | State / branch | Exact-head evidence and disposition |
+|---|---|---|
+| [#145](https://github.com/mojtaba-arvin/ios-sim-call-recorder/pull/145) | Merged; `docs/issue-20-non-hfp-accessory-validation` auto-deleted | Merge SHA `a62354b5`. Release Preflight run 46428879493 passed all 10 jobs; commit identity and repository policy runs 46428879481 and 46428879516 passed. Documentation only; #20 remains open for physical validation. |
+| [#144](https://github.com/mojtaba-arvin/ios-sim-call-recorder/pull/144) | Closed, superseded | Replaced by #146 after main advanced. Do not treat its earlier CI run as merge evidence. |
+| [#146](https://github.com/mojtaba-arvin/ios-sim-call-recorder/pull/146) | Open; `docs/issue-3-esp32-hfp-prototype-v2` | Fresh branch from current main; Release Preflight, commit identity and repository policy were queued at audit time. |
+| [#141](https://github.com/mojtaba-arvin/ios-sim-call-recorder/pull/141) | Closed, superseded | Its exact-head checks passed, but main advanced and it became stale. Replaced by #147. |
+| [#147](https://github.com/mojtaba-arvin/ios-sim-call-recorder/pull/147) | Open; `fix/issue-121-exact-staging-origin-allowlist-v2` | Fresh branch from current main; CI was queued at audit time. Security-sensitive; independent human review is mandatory before merge. |
+
+No independent human review submissions were recorded on #141, #144 or #145 at the audit. No self-review is represented as independent human review.
+
+### Branch inventory and hygiene
+
+The current branch search showed `main` plus the following non-main refs:
+
+| Branch | Association | Status / action |
+|---|---|---|
+| `docs/issue-3-esp32-hfp-prototype-v2` | #3 / PR #146 | Active current-main PR |
+| `fix/issue-121-exact-staging-origin-allowlist-v2` | #121 / PR #147 | Active current-main PR; independent security review required |
+| `docs/issue-3-esp32-hfp-prototype` | #3 / closed PR #144 | Superseded; retain historical tip until unique-commit audit |
+| `fix/issue-121-allowlist-staging-host-v2` | #121 / closed PR #141 | Superseded; retain historical tip |
+| `fix/issue-121-allowlist-staging-host` | #121 / earlier PR #140 | Superseded; retain historical tip |
+| `docs/issue-137-refresh-release-roadmap` | #137 / closed superseded PR #138 | Stale (8 ahead / 2 behind at comparison); this refresh is on a new current-main branch |
+| `research/issue-3-esp32-hfp-prototype` | #3 | Parallel research branch; preserve pending unique-commit review |
+| `research/issue-20-non-hfp-accessory-validation` | #20 | Parallel research branch; preserve pending unique-commit review |
+| `ci/issue-118-enforce-commit-message-required-gate` | #118 / merged PR #119 from replacement branch | Diverged historical branch; do not merge |
+| `feat/library-search-and-sorting-20261122` | #135 / merged PR #136 | Superseded historical branch; do not merge |
+| `feat/retention-cloudwatch-alerts-20261126-refresh` | #114 / merged PR #115 | Historical Terraform branch; do not merge |
+| `feat/retention-cloudwatch-alerts-20261126` | #114 / merged PR #115 | Historical duplicate; do not merge |
+| `feat/tenant-api-rate-limits-20261122` | #133 | Implementation is on main; historical branch, do not merge |
+| `feat/twilio-live-acceptance-harness-20261122` | #121 / earlier harness work | Historical branch; compare unique commits before any deletion |
+| `feat/twilio-webhook-rate-limits-20261122` | #134 | Implementation is on main; historical branch, do not merge |
+
+Branch comparisons are ancestry evidence, not proof that a branch is safe to merge or delete. No branch was force-pushed or deleted. The two superseded active PRs were closed only after their changes were carried forward to fresh current-main branches.
+
+### CI and merge policy
+
+- Latest completed exact-head Release Preflight evidence at this audit: merged PR #145 head, run **46428879493**, all 10 jobs successful.
+- Commit identity run **46428879481** and repository policy run **46428879516** also succeeded on #145's exact head.
+- PR #146 and PR #147 were queued; do not count them as passed until all required checks complete successfully on their exact current heads.
+- PR #147 changes credential-bearing staging request behavior. Require an actual independent human security review, resolved review threads, exact-head green checks and current branch freshness before merge.
+- The active `protect main` ruleset previously read back as ID `27591151` requires PRs, strict freshness, linear history, deletion/non-fast-forward protection, review-thread resolution and the eight stable required contexts: PostgreSQL 16/17, Swift core, XCTest iPhone 16/16 Pro, audio analyzer, Terraform validate and repository policy. Re-read the live ruleset before changing it; do not weaken or bypass it.
+- A green simulator run is not physical-device evidence. Terraform validation is not AWS deployment evidence.
+
+### Execution waves and dependencies
+
+| Wave | Issues | Parallelism / exit gate |
+|---|---|---|
+| A — product and capture feasibility | #48, #18, #3, #20 | Independent tracks. Require customer/legal evidence for #48; physical SIM topology evidence for #18; physical HFP evidence for #3; physical non-HFP/acoustic evidence for #20. |
+| B — selected-market carrier and bridge workflow | #127, #2 | #127 requires #48 market selection and #4 protocol. #2 requires #18's viable topology plus lawful consent basis. |
+| C1 — cost controls | #123 | Account-owner approved budgets/thresholds/recipients, Cost Explorer, confirmed SNS and verified delivery/teardown. |
+| C2 — staging deployment | #122 | Requires #123 and account/region/role/DNS/ACM/Twilio/data-residency approvals; then actual isolated deployment, synthetic smoke, monitoring, backup, rollback and teardown. |
+| C3 — live Twilio acceptance | #121 | Requires #122 operational staging, authorized test numbers/participants, counsel-approved disclosure and explicit paid-call approval. |
+| D — roadmap maintenance | #137 | This refresh PR; keep the two roadmap snapshots synchronized after merges. |
+
+### External acceptance ledger
+
+| Issue | What remains before closure |
+|---|---|
+| #2 | Physical end-to-end consent-first bridge workflow on a proven #18 topology; both-side intelligibility and sanitized evidence |
+| #3 | Physical HFP accessory tests, separate uplink/downlink proof, repeatability and device/firmware tuple |
+| #18 | Physical SIM merge topology, actual WAV channel/audio analysis and repeatable carrier/device matrix |
+| #20 | Three independent two-way calls for any positive non-HFP candidate, or evidence-backed rejection of candidates |
+| #48 | Selected jurisdiction/segment, 15–20 interviews, 10 observed prototype tests, five qualified commercial commitments, unit economics and written legal/privacy review |
+| #121 | Authorized live staging Twilio calls, consent/refusal/recovery, signed callbacks, two-channel media and deletion evidence |
+| #122 | Owner-approved account/region/budget and actual isolated AWS deployment plus operational/rollback/teardown evidence |
+| #123 | Approved monthly/test-window budgets, monitored recipients, Cost Explorer, confirmed SNS delivery, anomaly monitoring and teardown proof |
+| #127 | Market selected by #48, primary-source operator matrix and authorized forwarding tests with verified rollback |
+| #137 | Both roadmap documents synchronized to current main, open issues/PRs/branches and execution waves |
+
+**No release claim:** no certified native SIM capture path, no physical HFP/non-HFP compatibility, no paid-pilot demand, no legal sign-off, no AWS staging apply and no live Twilio acceptance are established by this audit.
+
+---
+
+## Historical roadmap material
+
+The previous roadmap snapshot is retained below for audit context. Any dates, branch counts, PR states, issue inventories or "current" claims in that historical material are superseded by the authoritative audit above.
+
+---
+
 # Release Readiness Roadmap — Post PR #52
 
 **Status date:** 2026-11-22  
