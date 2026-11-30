@@ -132,7 +132,7 @@ variable "budget_alert_emails" {
   type        = list(string)
   description = "Owner-controlled email addresses for AWS staging budget notifications. SNS subscriptions require recipient confirmation."
   validation {
-    condition     = length(var.budget_alert_emails) > 0 && alltrue([for address in var.budget_alert_emails : can(regex("@", address))])
+    condition     = length(var.budget_alert_emails) > 0 && length(distinct(var.budget_alert_emails)) == length(var.budget_alert_emails) && alltrue([for address in var.budget_alert_emails : can(regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$", address))])
     error_message = "Provide at least one valid owner-controlled budget alert email address."
   }
 }
