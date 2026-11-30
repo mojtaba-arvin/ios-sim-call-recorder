@@ -91,4 +91,4 @@ This ADR completes the technical product-boundary and architecture-definition po
 - written jurisdiction-specific legal/privacy review and App Store review;
 - physical-device, network and live-provider reliability evidence.
 
-The customer, commercial and legal go/no-go evidence belongs to Issue #48. Provider SDK selection and implementation should be opened as a new implementation issue only after that product gate selects app-owned VoIP as the validated proposition. Do not close Issue #5 until the linked PR is merged and its remaining release/legal gate is explicitly tracked by Issue #48.
+The customer, commercial and legal go/no-go evidence belongs to Issue #48. Provider SDK selection and implementation should be opened as a new implementation issue only after that product gate selects app-owned VoIP as the validated proposition. Issue #5 may close when this ADR is merged. Product selection, launch jurisdiction, legal/privacy review, App Store go/no-go and any provider SDK implementation remain independent follow-up work under Issue #48 (and a separately scoped implementation issue only if VoIP is selected).
