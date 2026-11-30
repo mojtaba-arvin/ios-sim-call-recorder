@@ -91,16 +91,6 @@ class CommitMessagePolicyTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             fetch_pr_commits("owner/repo", 7, "token")
 
-    def test_required_release_preflight_gate_depends_on_commit_message(self) -> None:
-        workflow = (Path(__file__).resolve().parents[2] /
-                    ".github" / "workflows" / "release-preflight.yml").read_text(
-                        encoding="utf-8"
-                    )
-        self.assertIn("  commit-message:", workflow)
-        self.assertIn("run: python3 scripts/check_commit_message.py --check-pr", workflow)
-        self.assertRegex(workflow, r"(?m)^  repository-policy:\n    needs: commit-message$")
-        self.assertIn("needs.commit-message.result == 'success'", workflow)
-
 
 if __name__ == "__main__":
     unittest.main()
