@@ -157,3 +157,29 @@ operator-controlled teardown procedure.
 The budget and anomaly resources are source configuration only until an
 approved plan is applied and notification delivery is verified. No AWS
 resources or charges are created by CI validation.
+
+
+
+## Outbox and provider operational telemetry
+
+The worker emits aggregate JSON events every cycle and an aggregate outbox
+health snapshot with its 30-second heartbeat. The snapshot contains only
+pending, leased and dead-letter counts plus the age of the oldest unfinished
+command. It intentionally excludes command/session/tenant IDs, phone numbers,
+provider SIDs, payloads and exception text.
+
+Terraform creates the staging operations dashboard, metric filters and alarms
+for dead letters, oldest pending age, deferred provider/dispatcher commands,
+worker-cycle failures and missing worker heartbeat. Alarm resources are gated
+by `enable_live_twilio`; an optional `alarm_sns_topic_arn` controls
+notification delivery. Confirm the SNS subscription and test delivery in the
+approved staging account before relying on notifications. The deferred-command
+metric is an aggregate operational signal, not a provider-specific error
+taxonomy or proof of successful remediation. No metrics or alarms are deployed
+until an approved Terraform apply.
+
+
+Signed Twilio webhook ingress emits identifier-free outcome events for accepted
+callbacks, rejected signatures, rate limits, admission-store failures and
+internal errors. CloudWatch filters and alarms track those categories without
+recording callback payloads, phone numbers, tenant IDs or provider SIDs.
