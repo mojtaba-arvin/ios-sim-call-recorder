@@ -112,3 +112,37 @@ When `enable_live_twilio = true`, Terraform creates metric filters and CloudWatc
 Set `alarm_sns_topic_arn` to an already-created, approved SNS topic ARN to route alarm and recovery notifications. If it is null, CloudWatch alarms still evaluate but send no notifications. The topic subscription and delivery must be verified by the operator. Thresholds are conservative staging defaults (one cycle failure in 60 seconds; three retries in 15 minutes; no successful cycle across two three-minute periods) and must be tuned against observed workload before production use.
 
 Terraform source is not deployed evidence: run a reviewed plan, apply only with explicit environment approval, then trigger controlled failure/retry/heartbeat tests and verify notifications.
+
+## Account-level staging cost guardrails
+
+The Terraform stack requires an explicit `staging_monthly_budget_usd`, a
+`cost_anomaly_threshold_usd` and at least one `budget_alert_emails` recipient.
+The example values are placeholders, not approved thresholds. Replace them
+only after the AWS account owner approves the monthly USD ceiling, anomaly
+impact threshold and recipients. Do not commit real email addresses or
+account-specific values; keep the populated tfvars file out of Git.
+
+Terraform creates an AWS Budget with actual-cost notifications at 50%, 80% and
+100%, plus a forecasted-cost notification at 100%. Notifications are delivered
+through an SNS topic with an account-scoped publish policy. Each email
+subscription must be confirmed by its recipient. Before applying the staging
+stack, send a controlled test notification and verify delivery to an actively
+monitored mailbox.
+
+The budget, SNS notifications and service-dimension AWS Cost Anomaly Detection
+monitor/subscription use a dedicated `us-east-1` provider because the billing
+APIs are region-constrained. The application stack remains in the selected
+`region`. Each recipient
+must confirm the subscription. Cost Explorer must be enabled in the account,
+and the anomaly impact threshold must be explicitly approved. The Terraform
+configuration is not proof that anomaly reports have been generated or delivered.
+
+AWS Budgets and Cost Anomaly Detection are delayed alerting controls, **not hard
+spending caps**. They do not automatically stop resources or guarantee
+prevention of overspend. Review AWS Cost Explorer and the AWS Pricing
+Calculator, set a short-lived test-window spend ceiling, and keep an
+operator-controlled teardown procedure.
+
+The budget and anomaly resources are source configuration only until an
+approved plan is applied and notification delivery is verified. No AWS
+resources or charges are created by CI validation.
