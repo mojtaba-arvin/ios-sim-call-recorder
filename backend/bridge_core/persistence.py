@@ -555,6 +555,32 @@ class PostgresBridgeRepository:
                     raise LeaseLost("outbox lease is no longer owned by this worker")
                 return row[0]
 
+    def outbox_health(self) -> dict[str, int | float]:
+        """Return aggregate queue health without exposing command or tenant identifiers."""
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """SELECT
+                        COUNT(*) FILTER (WHERE status = 'pending'),
+                        COUNT(*) FILTER (WHERE status = 'leased'),
+                        COUNT(*) FILTER (WHERE status = 'dead'),
+                        COALESCE(
+                            EXTRACT(EPOCH FROM (
+                                now() - MIN(created_at)
+                                FILTER (WHERE status IN ('pending', 'leased'))
+                            )),
+                            0
+                        )
+                    FROM outbox_commands"""
+                )
+                row = cur.fetchone()
+        return {
+            "pending": int(row[0] or 0),
+            "leased": int(row[1] or 0),
+            "dead": int(row[2] or 0),
+            "oldest_pending_age_seconds": float(row[3] or 0),
+        }
+
     def list_dead_letters(self, *, limit: int = 100) -> tuple[DeadLetterCommand, ...]:
         """Return redacted dead-letter metadata; payloads and provider data are omitted."""
         if not 1 <= limit <= 100:
