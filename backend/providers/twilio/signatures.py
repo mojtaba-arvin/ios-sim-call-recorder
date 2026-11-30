@@ -1,6 +1,7 @@
 """Twilio webhook signature verification using the official helper library."""
 from __future__ import annotations
 
+from collections.abc import Sequence
 from urllib.parse import parse_qs, urlsplit
 
 from twilio.request_validator import RequestValidator
@@ -17,20 +18,28 @@ class _FormParameterView(dict):
 
 
 class TwilioWebhookSignatureVerifier:
-    """Validates Twilio POST callbacks using its documented SDK semantics.
+    """Validate Twilio callbacks against one or two overlapping Auth Tokens.
 
-    Form callbacks are validated with all syntactically parsed form fields.
-    JSON callbacks are validated against the original UTF-8 body and the
-    bodySHA256 query parameter. Business event decoding must happen afterwards.
+    Multiple tokens allow a bounded provider-supported rotation window. Form
+    callbacks are validated with all parsed fields; JSON callbacks use the
+    original UTF-8 body and bodySHA256 query parameter.
     """
 
     _FORM = "application/x-www-form-urlencoded"
     _JSON = "application/json"
 
-    def __init__(self, auth_token: str) -> None:
-        if not auth_token or not auth_token.strip():
-            raise ValueError("Twilio Auth Token must be supplied from secret storage")
-        self._validator = RequestValidator(auth_token)
+    def __init__(self, auth_tokens: str | Sequence[str]) -> None:
+        tokens = (auth_tokens,) if isinstance(auth_tokens, str) else tuple(auth_tokens)
+        if (
+            not tokens
+            or len(tokens) > 2
+            or any(not isinstance(token, str) or not token.strip() for token in tokens)
+        ):
+            raise ValueError("Twilio Auth Tokens must contain one or two secret values")
+        normalized = tuple(token.strip() for token in tokens)
+        if len(set(normalized)) != len(normalized):
+            raise ValueError("Twilio Auth Tokens must be unique")
+        self._validators = tuple(RequestValidator(token) for token in normalized)
 
     def verify(self, request: SignedWebhookRequest) -> bool:
         if request.method.upper() != "POST":
@@ -57,12 +66,15 @@ class TwilioWebhookSignatureVerifier:
         else:
             return False
 
-        # The SDK owns Twilio's URL/parameter/body-hash/HMAC details. Malformed
-        # transport data fails closed and never reaches business decoding.
-        try:
-            return self._validator.validate(request.public_url, params, signature)
-        except (TypeError, ValueError, UnicodeError, KeyError):
-            return False
+        # Evaluate every active validator so token position does not leak through
+        # an early-return timing difference. The SDK owns the HMAC details.
+        valid = False
+        for validator in self._validators:
+            try:
+                valid = validator.validate(request.public_url, params, signature) or valid
+            except (TypeError, ValueError, UnicodeError, KeyError):
+                continue
+        return valid
 
     @staticmethod
     def _header(headers, expected_name: str) -> str | None:
