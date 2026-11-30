@@ -128,8 +128,10 @@ subscription must be confirmed by its recipient. Before applying the staging
 stack, send a controlled test notification and verify delivery to an actively
 monitored mailbox.
 
-A service-dimension AWS Cost Anomaly Detection monitor and daily email
-subscription are also configured in the Cost Explorer API region. Each recipient
+The budget, SNS notifications and service-dimension AWS Cost Anomaly Detection
+monitor/subscription use a dedicated `us-east-1` provider because the billing
+APIs are region-constrained. The application stack remains in the selected
+`region`. Each recipient
 must confirm the subscription. Cost Explorer must be enabled in the account,
 and the anomaly impact threshold must be explicitly approved. The Terraform
 configuration is not proof that anomaly reports have been generated or delivered.
