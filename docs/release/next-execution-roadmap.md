@@ -1,6 +1,6 @@
 # Release Readiness Roadmap — Post PR #52
 
-**Status date:** 2026-11-22  
+**Status date:** 2026-11-30  
 **Release status:** BLOCKED — software foundation and repository CI exist; external acceptance and governance are incomplete.  
 **Source of truth at last verified baseline:** `main` at `143b05017fb6eed610951c07e0e272f86d411835` after PR #59. PRs #57, #58 and #59 are merged. A follow-up CI correction is proposed in PR `fix/run-release-preflight-on-main-push-20261122`; it is not merged until its checks pass.
 
@@ -159,3 +159,26 @@ Do not invent historical branch names. The PR #55 branch is 12 commits ahead and
 - Release remains **BLOCKED**. Governance Ruleset #27591151 remains incomplete; physical iPhone/SIM/carrier acceptance, live Twilio staging acceptance, AWS deployment/rollback, legal/privacy approval and operational readiness remain unverified.
 
 **Product boundary:** the Twilio path is an app-owned outbound two-party Conference, not recording or merging an existing native SIM/Phone.app call. The companion/import mode remains distinct.
+
+## Verified execution snapshot — 2026-11-30 (after PR #154)
+
+**Current main:** `cfbe479af2010a6f53783242a6aec3729bceac60`.
+
+- PR #153 is merged at `7da99c6d34ec101058d06d50daccdb11b23845f9`; its application telemetry and outbox/provider observability code is on main. Issue #150 remains open for CloudWatch deployment, approved alert routing and synthetic staging alert-delivery evidence after #122/#123.
+- PR #154 is merged at `cfbe479af2010a6f53783242a6aec3729bceac60`; exact head `9e899faacbba5d2f4ab307958865f8996d646a7f` passed all reported CI checks. Issue #149 remains open for authorized credential cutover, task rollout, old-key revocation and rollback in staging.
+- PR #162 isolates Issue #121's live-harness hardening on current main. It does not execute calls. Issue #121 remains open for live acceptance after approved disclosure, dedicated account/test numbers, #123 budget/alert approval and #122 staging provisioning.
+- The HFP and non-HFP research/test plans for Issues #3 and #20 are already present on main; neither issue has physical-device acceptance evidence.
+- Open issues: #2, #3, #18, #20, #48, #121, #122, #123, #127, #137, #149 and #150. The active roadmap reconciliation is this PR; PR #162 is the current Issue #121 software PR.
+- Strict status-check freshness is enabled in Ruleset #27591151. PR branches must include current main before merge; do not merge a green but behind branch.
+- The legacy Issue #121 harness branches, the original mixed Issue #149 branch, and the older Issue #150 branches are retained rather than deleted because their unique commit/content relationships have not all been proven redundant. No force-push or branch deletion is authorized by this roadmap.
+
+## Next implementation waves
+
+1. **Finish current software integration:** complete PR #162's exact-head Release Preflight and backend lifecycle checks; merge only after all required checks are green. Keep #121 open for the separate live acceptance.
+2. **Cost and staging prerequisites:** complete #123 first (owner-approved budget, forecast/actual alerts and verified notification routing), then #122 (isolated staging deployment, least privilege, backups, monitoring and rollback). Do not apply paid infrastructure without account/region/budget approval.
+3. **Operational acceptance:** after #122/#123, execute #121's authorized Twilio staging test and #149's credential rotation/revocation test; deploy #150's dashboard/alarms and verify synthetic alert delivery. Keep production traffic out of scope.
+4. **Physical capture research:** #3 (Bluetooth HFP), #18 (native SIM conference merge topology) and #20 (non-HFP/acoustic accessories) are independent physical-device tracks. #2 depends on a positive, fully characterized result from #18.
+5. **Product and carrier validation:** #48 must select the launch jurisdiction/segment and lawful research basis; #127 depends on that decision and then performs operator/plan-specific capability and forwarding checks. No forwarding result is a recording claim.
+6. **Release governance and product readiness:** keep the roadmap, branch inventory and evidence levels synchronized; complete customer, legal/privacy, accessibility, signing and App Store gates before any production-readiness claim.
+
+Ruleset #27591151 was read back on 2026-11-30 as active on `refs/heads/main`, with no bypass actors, required PR and review-thread-resolution requirements, linear history, deletion/non-fast-forward restrictions, and all eight canonical Release Preflight checks. Strict required-status-check freshness is enabled. Physical-device/carrier, live provider, AWS deployment/rollback, customer, legal and App Store acceptance remain separate release gates. CI does not replace them.
