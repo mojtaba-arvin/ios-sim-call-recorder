@@ -90,5 +90,34 @@ class CommitMessagePolicyTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             fetch_pr_commits("owner/repo", 7, "token")
 
+    def test_release_preflight_uses_trusted_default_branch_validator(self) -> None:
+        workflow = (Path(__file__).resolve().parents[2] /
+                    ".github" / "workflows" / "release-preflight.yml").read_text(
+                        encoding="utf-8"
+                    )
+        self.assertIn("  commit-message:", workflow)
+        self.assertIn("ref: ${{ github.event.repository.default_branch }}", workflow)
+        self.assertNotIn("ref: ${{ github.event.pull_request.head.sha }}", workflow)
+        self.assertIn("run: python3 scripts/check_commit_message.py --check-pr", workflow)
+
+    def test_required_aggregate_gate_fails_closed_on_failed_or_skipped_dependency(self) -> None:
+        workflow = (Path(__file__).resolve().parents[2] /
+                    ".github" / "workflows" / "release-preflight.yml").read_text(
+                        encoding="utf-8"
+                    )
+        self.assertIn(
+            """  repository-policy:
+    needs: commit-message
+    if: always()""",
+            workflow,
+        )
+        self.assertIn(
+            "if: github.event_name == 'pull_request' && needs.commit-message.result != 'success'",
+            workflow,
+        )
+        self.assertIn("Commit message validation failed or was skipped", workflow)
+        self.assertIn("          exit 1", workflow)
+
+
 if __name__ == "__main__":
     unittest.main()
