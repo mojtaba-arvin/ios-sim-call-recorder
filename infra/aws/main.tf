@@ -69,7 +69,7 @@ locals {
       }
     ],
     var.enable_live_twilio ? [
-      for key in local.provider_secret_keys : {
+      for key in local.api_provider_secret_keys : {
         name      = key
         valueFrom = "${var.application_secret_arn}:${key}::"
       }
