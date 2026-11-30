@@ -13,3 +13,4 @@ enable_live_twilio     = false
 # Required cost guardrails. Uncomment and replace only after explicit account-owner approval.
 # staging_monthly_budget_usd = <approved-monthly-usd-amount>
 # budget_alert_emails       = ["owner-controlled-billing-alert@example.com"]
+# cost_anomaly_threshold_usd = <approved-anomaly-impact-usd>
