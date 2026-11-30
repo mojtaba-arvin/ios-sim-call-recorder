@@ -146,7 +146,7 @@ class TwilioSignatureTests(unittest.TestCase):
         self.assertTrue(verifier.verify(request))
 
     def test_rejects_empty_or_duplicate_auth_token_sets(self):
-        for tokens in ((), ("",), ("same", "same")):
+        for tokens in ((), ("",), ("same", "same"), ("one", "two", "three")):
             with self.subTest(tokens=tokens):
                 with self.assertRaises(ValueError):
                     TwilioWebhookSignatureVerifier(tokens)
