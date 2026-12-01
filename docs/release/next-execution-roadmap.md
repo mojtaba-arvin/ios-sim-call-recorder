@@ -1,8 +1,8 @@
 # Release Readiness Roadmap — Post PR #52
 
-**Status date:** 2026-11-22  
+**Status date:** 2026-12-01  
 **Release status:** BLOCKED — software foundation and repository CI exist; external acceptance and governance are incomplete.  
-**Source of truth at last verified baseline:** `main` at `143b05017fb6eed610951c07e0e272f86d411835` after PR #59. PRs #57, #58 and #59 are merged. A follow-up CI correction is proposed in PR `fix/run-release-preflight-on-main-push-20261122`; it is not merged until its checks pass.
+**Historical baseline (2026-11-22):** `main` at `143b05017fb6eed610951c07e0e272f86d411835` after PR #59. The verified 2026-12-01 mainline snapshot below supersedes this historical record.
 
 ## 0. Latest execution update — 2026-11-22
 
@@ -159,3 +159,20 @@ Do not invent historical branch names. The PR #55 branch is 12 commits ahead and
 - Release remains **BLOCKED**. Governance Ruleset #27591151 remains incomplete; physical iPhone/SIM/carrier acceptance, live Twilio staging acceptance, AWS deployment/rollback, legal/privacy approval and operational readiness remain unverified.
 
 **Product boundary:** the Twilio path is an app-owned outbound two-party Conference, not recording or merging an existing native SIM/Phone.app call. The companion/import mode remains distinct.
+
+## Verified execution snapshot — 2026-12-01
+
+**Current main:** `e8b85c241c23ffa2453bc528cc75840a51c36177` (PR #169 merged).
+
+- PR #169 merged the signed iPhone installation workflow and installation guide. Its exact-head Release Preflight, repository policy and commit identity checks passed. Issue #168 remains open until owner-supplied signing assets are used, a signed IPA is processed and a physical iPhone installation/smoke test is recorded.
+- PR #172 is the current-main replacement for Issue #121 harness hardening. PR #162 is closed as superseded. The harness remains inert by default; no live Twilio calls were made. Issue #121 remains open for authorized staging acceptance, consent/media evidence and provider/S3 deletion verification.
+- PR #173 is the current-main replacement for the marketplace archive implementation previously stacked in PR #171. PR #171 is closed as superseded. Issue #170 remains open for SibApp Export compatibility, confirmation of Sibche requirements, marketplace acceptance and real-device installation evidence.
+- PR #174 is the current-main replacement for Issue #123 daily staging test-window budget changes. PR #167 is closed as superseded. No AWS resources were provisioned; the budget amount and notification recipients remain unset pending account-owner approval.
+- PR #153 observability implementation and PR #154 credential-rotation implementation are on main. Issues #150 and #149 remain open for CloudWatch deployment/alert delivery and authorized credential cutover, revocation and rollback evidence.
+- Open issues: #2, #3, #18, #20, #48, #121, #122, #123, #127, #137, #149, #150, #168 and #170.
+- Current independent implementation wave: PRs #172 (Twilio harness hardening), #173 (unsigned marketplace archive) and #174 (daily budget guardrail). Each branch starts from current main. Merge only after exact-head required checks pass.
+- Dependencies: #2 requires a positive physical topology result from #18; #127 depends on #48 selecting the launch market/segment and lawful research basis; #121 depends on #123 budget/alert approval and #122 staging deployment, plus counsel-approved disclosure and authorized participants. Issues #3 and #20 remain independent physical accessory tracks.
+- Branches: active current-main branches are `fix/issue-121-staging-origin-allowlist-mainline`, `build/issue-170-marketplace-archive-mainline` and `build/issue-123-daily-test-window-budget-mainline`. Superseded PR branches #162/#167/#171 are closed but their refs, plus older #121/#137/#149/#150 refs, remain retained pending unique-commit/reference classification. Do not delete or force-update them merely to clean the inventory.
+- Product boundary: the current iOS app imports and manages audio files; the app-owned Twilio Conference service is a separate provider call flow. Neither proves native Phone.app/SIM call audio capture. CI does not establish physical-device, carrier, accessory, legal, customer, AWS deployment, live-provider or marketplace acceptance.
+
+**Execution order:** complete the exact-head CI/review/merge cycle for #172, #173 and #174; then pursue owner-approved #123 and #122 staging prerequisites before #121 live acceptance. Keep the physical capture and customer-validation tracks independent and evidence-gated.
