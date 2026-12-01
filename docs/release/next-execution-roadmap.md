@@ -1,8 +1,8 @@
 # Release Readiness Roadmap — Post PR #52
 
-**Status date:** 2026-11-22  
+**Status date:** 2026-12-01  
 **Release status:** BLOCKED — software foundation and repository CI exist; external acceptance and governance are incomplete.  
-**Source of truth at last verified baseline:** `main` at `143b05017fb6eed610951c07e0e272f86d411835` after PR #59. PRs #57, #58 and #59 are merged. A follow-up CI correction is proposed in PR `fix/run-release-preflight-on-main-push-20261122`; it is not merged until its checks pass.
+**Historical baseline (2026-11-22):** `main` at `143b05017fb6eed610951c07e0e272f86d411835` after PR #59. The verified 2026-12-01 mainline snapshot below supersedes this historical record.
 
 ## 0. Latest execution update — 2026-11-22
 
@@ -159,3 +159,22 @@ Do not invent historical branch names. The PR #55 branch is 12 commits ahead and
 - Release remains **BLOCKED**. Governance Ruleset #27591151 remains incomplete; physical iPhone/SIM/carrier acceptance, live Twilio staging acceptance, AWS deployment/rollback, legal/privacy approval and operational readiness remain unverified.
 
 **Product boundary:** the Twilio path is an app-owned outbound two-party Conference, not recording or merging an existing native SIM/Phone.app call. The companion/import mode remains distinct.
+
+## Verified execution snapshot — 2026-12-01 (after PR #177)
+
+**Current main:** `9421bd46352293e65d03c3f488ebbeb31e8e0ae7`.
+
+- PR #177 merged the current-main Twilio acceptance-harness origin allowlist. Its exact-head Release Preflight, repository policy, commit identity and backend staging integration checks passed. The live harness remains opt-in and disabled absent an approved staging host, account, consent and explicit owner authorization.
+- PR #179 refreshes product-validation evidence on current main without claiming interviews, paid commitments, legal approval or physical capture. Its Release Preflight is still running.
+- PR #180 is the current-main roadmap reconciliation. It refreshes both roadmap documents against the verified issue, PR and branch inventory. Its Release Preflight is still running; Issue #137 remains open until merge.
+- PR #181 reapplies the daily staging test-window budget alert changes on current main. Its Release Preflight is still running. Budget values and alert recipients remain unset pending account-owner approval; no AWS apply or paid resource is authorized by this change.
+- Superseded PRs #175, #176 and #178 are closed; their original refs remain retained. Current-main replacements are #180, #181 and #179 respectively.
+- PR #153 application-level outbox/provider observability and PR #154 provider credential-rotation software are merged. Issues #150 and #149 remain open for deployment and operational acceptance: CloudWatch alert routing/delivery, authorized credential cutover, old-key revocation and rollback.
+- PR #169 signed iPhone artifact workflow and PR #173 unsigned marketplace archive workflow are merged. Issues #168 and #170 remain open for owner-provided signing, physical-device installation, SibApp Export compatibility, Sibche's confirmed current requirements and marketplace acceptance.
+- Open issues: #2, #3, #18, #20, #48, #121, #122, #123, #127, #137, #149, #150, #168 and #170.
+- The eight required Release Preflight identities remain enforced by the active `protect main` ruleset, including strict up-to-date status checks. PR branches must be based on current main; a green check on a stale base is not merge evidence.
+- Dependencies: #2 requires a positive physical topology result from #18; #127 requires #48 to select the market/segment and lawful research basis; #121 requires approved budget/notifications (#123), isolated staging (#122), counsel-approved disclosure and authorized participants. Issues #3 and #20 remain independent physical accessory tracks.
+- Active current-main branches: `docs/issue-48-refresh-20261201-product-evidence-mainline`, `docs/issue-137-reconcile-20261201-current-mainline` and `build/issue-123-daily-test-window-budget-rebase-20261201`. The #177 branch was automatically deleted after merge. Other stale refs for #121/#123/#137/#149/#150 are retained pending unique-commit/reference classification; do not delete them without confirming they are no longer needed.
+- Product boundary: the companion app imports and manages audio files. The app-owned Twilio Conference path is separate and does not record or merge an existing native Phone.app/SIM call. No physical-device, carrier, accessory, customer, legal, AWS deployment, live-provider or marketplace acceptance is inferred from CI.
+
+**Execution order:** merge #179, #180 and #181 only after all eight required checks pass on their exact current heads. Then pursue the approved #123/#122 staging prerequisites before any #121 live acceptance.
