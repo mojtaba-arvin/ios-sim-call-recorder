@@ -18,6 +18,20 @@ CloudWatch logs/alarms, ECR and GitHub Actions OIDC deployment.
 - This stack is not free: ALB, RDS, ECS, NAT/egress, KMS, S3 and CloudWatch can
   incur charges. Review the AWS Pricing Calculator and budget alarms before apply.
 
+## Cost guardrails
+
+Terraform defines both an owner-approved monthly staging budget and a separate
+daily cost-alert budget for short test windows. Both amounts are required inputs
+with no defaults; do not invent values. Cost Anomaly Detection uses a separately
+approved absolute USD threshold. Budget and anomaly notifications share an
+owner-controlled SNS email topic. Each recipient must confirm the SNS
+subscription before it is treated as operational.
+
+AWS Budgets and Cost Anomaly Detection are delayed alerts, not hard spending
+caps. Keep any live test window bounded and supervised, and destroy temporary
+resources afterward. The daily budget recurs; it does not automatically expire
+or stop resources.
+
 ## Prerequisites
 
 1. An AWS account with a VPC, at least two public subnets and two private
@@ -41,6 +55,11 @@ CloudWatch logs/alarms, ECR and GitHub Actions OIDC deployment.
 
 Copy `terraform.tfvars.example` to `terraform.tfvars`, fill infrastructure
 identifiers, and leave `enable_live_twilio = false`.
+
+The monthly and daily budget amounts, anomaly threshold and alert recipients
+must be supplied from values approved by the AWS account owner. Keep the
+populated tfvars file private and out of Git; never substitute arbitrary
+example values merely to make a plan pass.
 
 ```sh
 terraform -chdir=infra/aws init
@@ -94,7 +113,6 @@ VPC, certificate, DNS, Secrets Manager secret or cloud resources were provisione
 from this session; no spend was incurred. The stack must pass `terraform
 validate` and an operator-reviewed plan before deployment.
 
-
 ## ALB edge protection
 
 The API ALB is associated with a regional AWS WAF web ACL. The ACL applies
@@ -116,7 +134,6 @@ WAF sampled requests and WAF logging are disabled in this baseline to avoid
 retaining request metadata by default. CloudWatch aggregate rule metrics remain
 enabled. AWS WAF incurs additional usage charges; review pricing before apply.
 
-
 ## Retention worker alarms
 
 When `enable_live_twilio = true`, Terraform creates metric filters and CloudWatch alarms for retention cycle failures, repeated deletion retries, and missing successful-cycle heartbeat. These resources are absent while the retention service is disabled.
@@ -128,25 +145,29 @@ Terraform source is not deployed evidence: run a reviewed plan, apply only with 
 ## Account-level staging cost guardrails
 
 The Terraform stack requires an explicit `staging_monthly_budget_usd`, a
-`cost_anomaly_threshold_usd` and at least one `budget_alert_emails` recipient.
-The example values are placeholders, not approved thresholds. Replace them
-only after the AWS account owner approves the monthly USD ceiling, anomaly
-impact threshold and recipients. Do not commit real email addresses or
-account-specific values; keep the populated tfvars file out of Git.
+`staging_test_window_daily_budget_usd`, a `cost_anomaly_threshold_usd` and at
+least one `budget_alert_emails` recipient. The example values are placeholders,
+not approved thresholds. Replace them only after the AWS account owner approves
+the monthly USD ceiling, daily test-window ceiling, anomaly impact threshold and
+recipients. Do not commit real email addresses or account-specific values; keep
+the populated tfvars file out of Git.
 
-Terraform creates an AWS Budget with actual-cost notifications at 50%, 80% and
-100%, plus a forecasted-cost notification at 100%. Notifications are delivered
-through an SNS topic with an account-scoped publish policy. Each email
-subscription must be confirmed by its recipient. Before applying the staging
-stack, send a controlled test notification and verify delivery to an actively
-monitored mailbox.
+Terraform creates monthly and daily AWS Budgets with actual-cost notifications
+at 50%, 80% and 100%, plus a forecasted-cost notification at 100%. Notifications
+are delivered through an SNS topic with an account-scoped publish policy. Each
+email subscription must be confirmed by its recipient. Before applying the
+staging stack, send a controlled test notification and verify delivery to an
+actively monitored mailbox.
 
-The budget, SNS notifications and service-dimension AWS Cost Anomaly Detection
-monitor/subscription use a dedicated `us-east-1` provider because the billing
-APIs are region-constrained. The application stack remains in the selected
-`region`. Each recipient
-must confirm the subscription. Cost Explorer must be enabled in the account,
-and the anomaly impact threshold must be explicitly approved. The Terraform
+The daily budget is a recurring alert threshold, not a one-time timer. It does
+not expire after a test window and does not stop or tear down resources. The
+operator must explicitly end the approved window and run the documented
+teardown procedure; the daily alert is only an additional cost signal.
+
+The budget and anomaly resources use a dedicated `us-east-1` provider because
+the billing APIs are region-constrained. The application stack remains in the
+selected `region`. Cost Explorer must be enabled in the account, and the
+anomaly impact threshold must be explicitly approved. The Terraform
 configuration is not proof that anomaly reports have been generated or delivered.
 
 AWS Budgets and Cost Anomaly Detection are delayed alerting controls, **not hard
@@ -158,8 +179,6 @@ operator-controlled teardown procedure.
 The budget and anomaly resources are source configuration only until an
 approved plan is applied and notification delivery is verified. No AWS
 resources or charges are created by CI validation.
-
-
 
 ## Outbox and provider operational telemetry
 
@@ -178,7 +197,6 @@ approved staging account before relying on notifications. The deferred-command
 metric is an aggregate operational signal, not a provider-specific error
 taxonomy or proof of successful remediation. No metrics or alarms are deployed
 until an approved Terraform apply.
-
 
 Signed Twilio webhook ingress emits identifier-free outcome events for accepted
 callbacks, rejected signatures, rate limits, admission-store failures and

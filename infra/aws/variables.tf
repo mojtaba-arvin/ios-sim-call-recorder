@@ -128,6 +128,15 @@ variable "staging_monthly_budget_usd" {
   }
 }
 
+variable "staging_test_window_daily_budget_usd" {
+  type        = number
+  description = "Owner-approved daily USD cost-alert ceiling for a short staging test window. This is an alert, not a hard cap."
+  validation {
+    condition     = var.staging_test_window_daily_budget_usd > 0
+    error_message = "staging_test_window_daily_budget_usd must be greater than zero and explicitly approved by the account owner."
+  }
+}
+
 variable "budget_alert_emails" {
   type        = list(string)
   description = "Owner-controlled email addresses for AWS staging budget notifications. SNS subscriptions require recipient confirmation."
