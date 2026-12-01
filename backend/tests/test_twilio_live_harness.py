@@ -8,8 +8,10 @@ from unittest.mock import patch
 from tools.twilio_live_acceptance import (
     HarnessError,
     _E164,
+    _NoRedirectHandler,
     _S3OnlyRedirectHandler,
     _validate_media_url,
+    _validate_staging_base_url,
     run,
 )
 
@@ -47,6 +49,13 @@ class TwilioLiveHarnessTests(unittest.TestCase):
             with self.subTest(url=url), self.assertRaises(HarnessError):
                 _validate_media_url(url)
 
+    def test_authenticated_api_redirects_are_never_followed(self):
+        handler = _NoRedirectHandler()
+        redirected = handler.redirect_request(
+            None, None, 302, "Found", {}, "https://attacker.example.test/collect"
+        )
+        self.assertIsNone(redirected)
+
     def test_media_redirect_rejects_non_s3_or_downgrade_targets(self):
         handler = _S3OnlyRedirectHandler()
         for target in (
@@ -59,6 +68,37 @@ class TwilioLiveHarnessTests(unittest.TestCase):
     def test_live_execution_requires_explicit_staging_approval(self):
         with patch.dict(os.environ, {"BRIDGE_ENVIRONMENT": "production"}, clear=True):
             with self.assertRaisesRegex(HarnessError, "staging"):
+                run(SimpleNamespace(execute=True, timeout_seconds=900, expect_state="completed"))
+
+    def test_staging_api_origin_must_exactly_match_approved_staging_host(self):
+        _validate_staging_base_url("https://bridge-staging.example.test", "bridge-staging.example.test")
+        _validate_staging_base_url("https://api.staging.example.test/", "api.staging.example.test")
+
+    def test_staging_api_origin_rejects_unapproved_hosts_and_url_components(self):
+        invalid = (
+            ("https://staging.attacker.example.test", "staging.example.test"),
+            ("https://staging.example.test.evil.example", "staging.example.test"),
+            ("https://production.example.test", "production.example.test"),
+            ("https://staging-prod.example.test", "staging-prod.example.test"),
+            ("http://staging.example.test", "staging.example.test"),
+            ("https://user:pass@staging.example.test", "staging.example.test"),
+            ("https://staging.example.test:8443", "staging.example.test"),
+            ("https://staging.example.test/path", "staging.example.test"),
+            ("https://staging.example.test?next=evil", "staging.example.test"),
+            ("https://staging.example.test#fragment", "staging.example.test"),
+        )
+        for base_url, expected_host in invalid:
+            with self.subTest(base_url=base_url), self.assertRaises(HarnessError):
+                _validate_staging_base_url(base_url, expected_host)
+
+    def test_live_execution_requires_approved_staging_hostname(self):
+        with patch.dict(os.environ, {
+            "BRIDGE_ENVIRONMENT": "staging",
+            "TWILIO_LIVE_TEST_APPROVED": "true",
+            "BRIDGE_BASE_URL": "https://staging.attacker.example.test",
+            "BRIDGE_STAGING_HOST": "staging.example.test",
+        }, clear=True):
+            with self.assertRaisesRegex(HarnessError, "exactly match"):
                 run(SimpleNamespace(execute=True, timeout_seconds=900, expect_state="completed"))
 
     def test_live_execution_requires_separate_approval_flag(self):
