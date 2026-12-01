@@ -202,3 +202,38 @@ Signed Twilio webhook ingress emits identifier-free outcome events for accepted
 callbacks, rejected signatures, rate limits, admission-store failures and
 internal errors. CloudWatch filters and alarms track those categories without
 recording callback payloads, phone numbers, tenant IDs or provider SIDs.
+
+
+## Provider credential rotation
+
+Live Twilio tasks require a dedicated API Key SID and API Key Secret for REST
+requests. The account Auth Token is used only for signed webhook verification.
+Do not fall back to the account Auth Token for REST API authentication.
+
+For an API key rotation:
+
+1. Create a replacement API key in the dedicated Twilio subaccount. Keep the
+   existing key active during the overlap.
+2. Update the application Secrets Manager JSON values `TWILIO_API_KEY` and
+   `TWILIO_API_SECRET` to the new pair.
+3. Deploy the same reviewed image digest to API and worker tasks. Wait for all
+   old tasks to drain and verify readiness plus a non-billable/read-only
+   provider API check.
+4. Revoke the old API key only after the new tasks are healthy and the new key
+   is confirmed in use. Record the secret version and deployment revision,
+   never the key values.
+
+For webhook Auth Token rotation, set `TWILIO_AUTH_TOKENS_JSON` to a JSON
+array containing the old and new valid tokens during the provider-supported
+overlap window, for example a JSON string value representing
+`["old-token", "new-token"]`. Deploy the API, verify signatures generated
+under both tokens with synthetic tests, then complete the provider's primary /
+secondary token cutover. Remove the retired token from the array and deploy
+again before revoking it. If the provider account cannot keep both tokens
+valid concurrently, use an approved maintenance window; do not assume overlap.
+
+Rollback: restore the previous Secrets Manager version and redeploy the
+previous task-definition revision before revoking the old credential. Never
+write secrets to Terraform variables/state, GitHub logs, issue comments or
+application telemetry. CI uses synthetic tokens only; live rotation requires
+explicit account-owner approval and a dedicated non-production account.
