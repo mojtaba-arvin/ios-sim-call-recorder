@@ -263,3 +263,26 @@ Executable substitutes for unavailable external evidence are prepared:
 - [Counsel-ready legal brief](../legal/counsel-brief.md): data flow, consent design and jurisdiction-specific questions.
 
 These documents reduce the work required to obtain external evidence. They are not evidence that interviews, hardware tests, paid commitments or legal review have occurred.
+
+
+## Verified implementation and acceptance update — 2026-12-01
+
+This update records repository implementation progress only. It does not change the product-validation decision or promote any external hypothesis to an observed result.
+
+### Software now present on main
+
+- The companion app's import/library foundation remains distinct from call capture.
+- The app-owned Twilio Conference implementation includes the consent-first provider flow, callback processing, media validation and retention/deletion software. The live-account harness is deliberately opt-in and inert by default.
+- PR #153 added application-level outbox/provider observability, dashboards and alert definitions. Issue #150 remains open for staging deployment and verified alert delivery.
+- PR #154 added provider credential-rotation/revocation support. Issue #149 remains open for authorized staging cutover, old-key revocation and rollback evidence.
+- PR #169 added the signed iPhone release workflow and installation documentation. Issue #168 remains open until owner-supplied signing assets produce an installable artifact and a physical-iPhone installation/smoke test is recorded.
+- PR #173 added an unsigned iPhoneOS Release archive workflow for marketplace-export evaluation. Issue #170 remains open until SibApp Export compatibility, Sibche's current requirements, marketplace acceptance and real-device installation are independently verified.
+
+### External gates remain unchanged
+
+- Issues #18, #3 and #20 still require physical iPhone/SIM/accessory signal-path evidence. Simulator CI cannot establish two-way call audio capture.
+- Issue #48 still has no completed target-segment interviews, validated willingness to pay, paid-pilot commitment or jurisdiction-specific legal approval.
+- Issue #121 still requires an authorized live Twilio staging test with consenting participants and private provider/media/deletion evidence. It depends on the approved cost controls (#123) and isolated staging environment (#122).
+- No AWS staging deployment, live PSTN call, physical SIM merge, accessory certification, customer interview, paid pilot or legal opinion is claimed by this update.
+
+**Product decision:** continue to describe the product as a companion audio-import/library app plus a separate app-owned VoIP/Conference implementation and bounded capture-pathway research. Do not claim native Phone.app/SIM call recording or general carrier compatibility.
