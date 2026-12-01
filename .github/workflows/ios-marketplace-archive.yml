@@ -1,0 +1,117 @@
+name: iOS marketplace archive
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/ios-marketplace-archive.yml"
+      - "Apps/**"
+      - "Packages/**"
+      - "project.yml"
+      - "CallRecorder.xcodeproj/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-marketplace-archive-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  archive:
+    name: Build unsigned iPhoneOS Release archive
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Report toolchain
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          sw_vers
+          brew install xcodegen
+          xcodegen version
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Validate privacy manifest
+        run: plutil -lint Apps/CallRecorderApp/Resources/PrivacyInfo.xcprivacy
+
+      - name: Resolve Swift packages
+        run: |
+          set -euo pipefail
+          xcodebuild -resolvePackageDependencies \
+            -project CallRecorder.xcodeproj \
+            -scheme CallRecorderApp
+
+      - name: Archive for physical iOS devices
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project CallRecorder.xcodeproj \
+            -scheme CallRecorderApp \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/CallRecorder-marketplace.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            MARKETING_VERSION=0.1.0 \
+            archive
+
+      - name: Validate archive identity and device platform
+        run: |
+          set -euo pipefail
+          ARCHIVE="$RUNNER_TEMP/CallRecorder-marketplace.xcarchive"
+          APP="$ARCHIVE/Products/Applications/CallRecorder.app"
+          INFO="$APP/Info.plist"
+          test -d "$ARCHIVE"
+          test -d "$APP"
+          test -f "$INFO"
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$INFO")
+          PLATFORM=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleSupportedPlatforms:0' "$INFO")
+          EXECUTABLE=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$INFO")
+          test "$BUNDLE_ID" = "com.mojtabaarvin.callrecorder"
+          test "$PLATFORM" = "iPhoneOS"
+          test -f "$APP/$EXECUTABLE"
+          ARCHS=$(lipo -archs "$APP/$EXECUTABLE")
+          case " $ARCHS " in
+            *" arm64 "*) ;;
+            *) echo "::error::Archive executable does not contain arm64: $ARCHS"; exit 1 ;;
+          esac
+          echo "Validated bundle=$BUNDLE_ID platform=$PLATFORM architectures=$ARCHS"
+
+      - name: Write artifact provenance
+        run: |
+          set -euo pipefail
+          ARCHIVE="$RUNNER_TEMP/CallRecorder-marketplace.xcarchive"
+          INFO="$ARCHIVE/Products/Applications/CallRecorder.app/Info.plist"
+          {
+            echo "Commit: $GITHUB_SHA"
+            echo "Workflow run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "Bundle identifier: $(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$INFO")"
+            echo "Marketing version: $(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$INFO")"
+            echo "Build number: $(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$INFO")"
+            echo "Platform: iPhoneOS"
+            echo "Architecture: arm64"
+            echo "Configuration: Release"
+            echo "Signing: intentionally disabled; intended for SibApp Export evaluation"
+            echo "Artifact type: Xcode .xcarchive, not an IPA"
+            echo "Important: SibApp Export compatibility and marketplace acceptance are not verified by this workflow"
+          } > "$RUNNER_TEMP/BUILD-INFO.txt"
+          ditto -c -k --sequesterRsrc --keepParent "$ARCHIVE" "$RUNNER_TEMP/CallRecorder-marketplace.xcarchive.zip"
+
+      - name: Upload archive and provenance
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: call-recorder-marketplace-archive-${{ github.run_number }}
+          path: |
+            ${{ runner.temp }}/CallRecorder-marketplace.xcarchive.zip
+            ${{ runner.temp }}/BUILD-INFO.txt
+          if-no-files-found: error
+          retention-days: 14
