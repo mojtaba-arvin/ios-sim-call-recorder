@@ -38,6 +38,14 @@ SibApp's official developer channel documents **SibApp Export** as its recommend
 
 For this repository, generate `CallRecorder.xcodeproj` with XcodeGen, open/build the **CallRecorderApp** scheme for **Any iOS Device (arm64)** (never an iOS Simulator destination), archive it, and use SibApp Export on the archive. Keep the bundle identifier `com.mojtabaarvin.callrecorder` and version/build metadata consistent. Upload the resulting IPA through the SibApp developer panel only after obtaining developer access and confirming its current review checklist with `dev@sibapp.com`.
 
+### Automated marketplace archive (new CI route)
+
+The `.github/workflows/ios-marketplace-archive.yml` workflow builds a Release `.xcarchive` for the generic physical iOS destination on GitHub's macOS runner. It intentionally disables code signing, requires no Apple signing secrets, validates the bundle ID, iPhoneOS platform and arm64 executable, and uploads a ZIP of the archive plus build provenance. It never creates a Simulator package.
+
+Run it from **Actions → iOS marketplace archive → Run workflow**, or let a pull-request change to app/project/workflow files trigger it. Download `call-recorder-marketplace-archive-<run number>` and extract the archive ZIP.
+
+**Important limitation:** this CI artifact is an unsigned Xcode archive, not an IPA. It is a candidate input for SibApp Export, not a proven compatible package. The repository has no SibApp Export CLI/API integration, and the proprietary macOS export tool cannot currently be run in GitHub Actions. Open the archive in Xcode Organizer and try it with the current SibApp Export desktop app on macOS 13+; record the tool version, export result and resulting IPA metadata before treating the path as verified. If it rejects the unsigned archive, create the archive locally from the Xcode project/workspace using **Any iOS Device (arm64)** and follow SibApp's documented export flow. Do not upload the unsigned archive itself as though it were an IPA.
+
 ### Sibche
 
 Sibche exposes a [developer panel](https://panel.sibche.com/) from its official website, but its public pages currently do not expose a complete, verifiable technical submission specification (accepted IPA signing state, metadata dimensions, review policy, or update rules). Obtain developer access and the current submission checklist from the panel or Sibche at `hi@sibche.com` before treating any IPA as accepted. Do not assume that SibApp Export's acceptance or packaging rules automatically apply to Sibche.
