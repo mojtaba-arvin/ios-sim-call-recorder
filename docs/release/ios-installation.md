@@ -28,6 +28,32 @@ This route does not require the repository's GitHub signing secrets or an App St
 
 This direct Xcode path installs the app on your phone; it does not produce a shareable, permanent IPA. A manually installable IPA for other devices requires device-specific Development/Ad Hoc provisioning and appropriate signing assets. TestFlight/App Store distribution uses the separate workflow below.
 
+## Iranian iOS marketplaces: SibApp and Sibche
+
+The existing GitHub workflow below exports an **App Store Connect distribution IPA**. Do not submit that artifact to SibApp or Sibche as though it were a marketplace-ready package: their developer distribution paths are separate and must be confirmed with each marketplace.
+
+### SibApp
+
+SibApp's official developer channel documents **SibApp Export** as its recommended project-to-IPA route. It accepts an Xcode project/workspace or an Xcode archive, lets the developer set the bundle identifier and version, and produces an IPA which is then uploaded through the SibApp developer panel. The documented workflow requires macOS 13+ and Xcode; the tool itself is advertised as not requiring the developer to supply an Apple Developer account. See the [official SibApp developer channel instructions](https://t.me/s/sibappdev).
+
+For this repository, generate `CallRecorder.xcodeproj` with XcodeGen, open/build the **CallRecorderApp** scheme for **Any iOS Device (arm64)** (never an iOS Simulator destination), archive it, and use SibApp Export on the archive. Keep the bundle identifier `com.mojtabaarvin.callrecorder` and version/build metadata consistent. Upload the resulting IPA through the SibApp developer panel only after obtaining developer access and confirming its current review checklist with `dev@sibapp.com`.
+
+### Sibche
+
+Sibche exposes a [developer panel](https://panel.sibche.com/) from its official website, but its public pages currently do not expose a complete, verifiable technical submission specification (accepted IPA signing state, metadata dimensions, review policy, or update rules). Obtain developer access and the current submission checklist from the panel or Sibche at `hi@sibche.com` before treating any IPA as accepted. Do not assume that SibApp Export's acceptance or packaging rules automatically apply to Sibche.
+
+### Release gate for both marketplaces
+
+- Produce a device archive from the Release configuration for **Any iOS Device (arm64)**; never package a Simulator build.
+- Confirm the exact IPA signing/re-signing process and required metadata with each marketplace before upload.
+- Preserve the bundle identifier `com.mojtabaarvin.callrecorder` across updates so the marketplace can treat later versions as updates to the same app.
+- Supply truthful product description, app icon, real-device screenshots, version/build number, privacy disclosures, support contact, and any review/test instructions requested by the marketplace.
+- Never hand over source code, backend access, or your private signing certificate/private key. Deliver only the artifact and review materials needed by the marketplace.
+- Require the marketplace to confirm whether it re-signs the IPA, which signing channel it uses, how revocation/re-signing affects users, and how app updates are delivered.
+- A successful IPA export or marketplace upload is not proof of marketplace approval or successful installation. Record a real-device installation and smoke-test result for each marketplace separately.
+
+**Important product-scope blocker:** this app currently imports and manages audio files; it does not capture native iPhone Phone/SIM call audio. Marketplace packaging cannot add that capability. Do not submit it with a call-recording claim until that feature is implemented and independently validated on a physical iPhone.
+
 ## Signed distribution build (TestFlight route)
 
 The repository's GitHub Actions workflow creates an App Store Connect-signed IPA. It requires an active Apple Developer Program team, the explicit App ID `com.mojtabaarvin.callrecorder`, an App Store distribution certificate exported as a password-protected `.p12`, an App Store provisioning profile for that App ID and team, and permission to add GitHub Actions repository secrets.
