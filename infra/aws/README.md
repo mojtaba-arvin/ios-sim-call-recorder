@@ -18,6 +18,20 @@ CloudWatch logs/alarms, ECR and GitHub Actions OIDC deployment.
 - This stack is not free: ALB, RDS, ECS, NAT/egress, KMS, S3 and CloudWatch can
   incur charges. Review the AWS Pricing Calculator and budget alarms before apply.
 
+## Cost guardrails
+
+Terraform defines both an owner-approved monthly staging budget and a separate
+daily cost-alert budget for short test windows. Both amounts are required inputs
+with no defaults; do not invent values. Cost Anomaly Detection uses a separately
+approved absolute USD threshold. Budget and anomaly notifications share an
+owner-controlled SNS email topic. Each recipient must confirm the SNS
+subscription before it is treated as operational.
+
+AWS Budgets and Cost Anomaly Detection are delayed alerts, not hard spending
+caps. Keep any live test window bounded and supervised, and destroy temporary
+resources afterward. The daily budget recurs; it does not automatically expire
+or stop resources.
+
 ## Prerequisites
 
 1. An AWS account with a VPC, at least two public subnets and two private
