@@ -1,6 +1,6 @@
 # Executable Product Roadmap
 
-**Snapshot:** 2026-11-30  
+**Snapshot:** 2026-12-01  
 **Purpose:** turn the repository's research and implementation into a sequenced, evidence-gated delivery plan. This is a living execution document, not a claim that hardware, carrier or production work has passed.
 
 > **Execution update (2026-11-22):** PR #54 is merged as `dac0d409388af1623bbebd51306537ad0f842d56`; its Release Preflight passed all nine matrix-expanded checks on final PR head `7938c89c7053eee2ec0cc9b799f36b489aa9b00f` (Run `44995777499`). PR #58 was squash-merged as `81b5d8c2cdfc947c2f3e2116831f519ab9035d6f`; its final head `6766e6113fa7a26aa47a12406e491a1aa7388341` passed all eight Release Preflight checks and the unique Backend Compose lifecycle check (Runs `45000340766` and `45000340755`). The harness is merged, but no live PSTN call was performed. PR #57 is merged as `fe9748b08c63a3170d33910666fb350b2e1fd6e5`; its final head `3edb5b6410ba716f02a54628911d7e6d6b2b531b` passed all eight Release Preflight checks and the unique Backend Compose lifecycle check (Runs `44998126275` and `44998126244`). The updated CI runs the two iOS simulator build/test jobs in parallel and makes duplicate standalone workflows manual-only. These CI results do not establish live Twilio, physical SIM/carrier, AWS staging, legal or App Store acceptance. PR #53 is closed but not merged; its former branch is no longer present in the live branch inventory. The detailed blockers and acceptance criteria are tracked in [Next execution roadmap](../release/next-execution-roadmap.md).
@@ -211,8 +211,6 @@ PR #45 (`fix/backend-consent-preflight`) was reviewed and squash-merged as `7bdf
 - Open execution issues: #2, #3, #18, #20, #48, #121, #122, #123, #127, #137, #149 and #150. Current independent software/research waves and external dependencies are listed in the release roadmap below.
 - Ruleset #27591151 is active on `refs/heads/main`, with no bypass actors, required PRs, review-thread resolution, linear history, deletion/non-fast-forward restrictions, and all eight canonical Release Preflight checks. Strict up-to-date status checks are enabled; branches must be based on current main before merge.
 - Physical iPhone/SIM/accessory capture, live Twilio staging, AWS apply/rollback, customer validation, jurisdiction-specific legal approval and App Store/distribution acceptance remain external gates. No such acceptance is inferred from CI.
-
-**Product boundary:** the provider path is an app-owned outbound two-party Conference; it does not capture or merge an existing native Phone.app/SIM call. The companion/import mode remains separate.
 
 **Product boundary:** the provider path is an app-owned outbound two-party Conference; it does not capture or merge an existing native Phone.app/SIM call. The companion/import mode remains separate.
 
