@@ -14,3 +14,4 @@ enable_live_twilio     = false
 # staging_monthly_budget_usd = <approved-monthly-usd-amount>
 # budget_alert_emails       = ["owner-controlled-billing-alert@example.com"]
 # cost_anomaly_threshold_usd = <approved-anomaly-impact-usd>
+# staging_test_window_daily_budget_usd = <approved-daily-test-window-usd>
