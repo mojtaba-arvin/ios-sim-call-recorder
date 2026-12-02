@@ -91,6 +91,12 @@ After the workflow is merged and independently reviewed:
 3. Download the `call-recorder-ios-<run number>` artifact from that workflow run.
 4. The ZIP contains the signed IPA and `BUILD-INFO.txt`.
 
+The workflow now fails closed unless all four secrets exist and the certificate/profile pass pre-archive verification. It checks certificate subject Team ID, Apple Distribution identity type, certificate validity dates and Apple code-signing trust chain; profile creation/expiration dates, Team ID, iOS platform, exact application identifier, App Store distribution flags and embedded developer-certificate fingerprint; and, after export, the IPA's iPhoneOS bundle identifier, arm64 executable, embedded profile, actual signer certificate, signed entitlements and `codesign --verify --deep --strict`. The signed entitlements must be permitted by the profile. It writes the exact IPA SHA-256 and verification result to build provenance and uploads the checksum with the IPA.
+
+A separate `iOS signing verifier fixtures` workflow runs deterministic standard-library tests without Apple credentials. The manual signing workflow runs the same fixture suite before checking secrets. Missing/invalid secrets fail the manual run before archive/export. Do not start that workflow until the owner has explicitly provisioned the four secrets and authorized the run.
+
+The verifier validates the App Store Connect distribution profile type; it is not a SibApp/Sibche packaging verifier. Marketplace requirements remain separate.
+
 The IPA uses App Store Connect distribution signing. Upload it to the app's App Store Connect record with Apple's Transporter app, then distribute it through TestFlight. TestFlight processing and installation on a real iPhone are separate acceptance steps; a successful archive alone does not prove installation.
 
 ## Simulator-only development
