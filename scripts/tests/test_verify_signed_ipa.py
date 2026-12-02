@@ -22,6 +22,7 @@ def valid_fixtures() -> tuple[dict, dict, dict]:
         "ExpirationDate": NOW + dt.timedelta(days=180),
         "TeamIdentifier": [TEAM],
         "ApplicationIdentifierPrefix": [TEAM],
+        "Platform": ["iOS"],
         "DeveloperCertificates": [FINGERPRINT],
         "Entitlements": {
             "application-identifier": f"{TEAM}.{BUNDLE}",
@@ -151,6 +152,31 @@ class SignedIPAVerifierFixtureTests(unittest.TestCase):
         certificate["common_name"] = "Apple Development: Example Developer"
         with self.assertRaisesRegex(VerificationError, "not an Apple Distribution"):
             self.verify(certificate=certificate)
+
+
+    def test_rejects_malformed_profile_validity_date(self) -> None:
+        profile, _, _ = valid_fixtures()
+        profile["ExpirationDate"] = "not-a-date"
+        with self.assertRaisesRegex(VerificationError, "validity date is malformed"):
+            self.verify(profile=profile)
+
+    def test_rejects_malformed_team_identifier_collection(self) -> None:
+        profile, _, _ = valid_fixtures()
+        profile["TeamIdentifier"] = TEAM
+        with self.assertRaisesRegex(VerificationError, "TeamIdentifier is malformed"):
+            self.verify(profile=profile)
+
+    def test_rejects_signed_app_identifier_mismatch(self) -> None:
+        _, _, entitlements = valid_fixtures()
+        entitlements["application-identifier"] = f"{TEAM}.com.other.app"
+        with self.assertRaisesRegex(VerificationError, "signed app application identifier mismatch"):
+            self.verify(entitlements=entitlements)
+
+    def test_rejects_non_ios_profile(self) -> None:
+        profile, _, _ = valid_fixtures()
+        profile["Platform"] = ["macOS"]
+        with self.assertRaisesRegex(VerificationError, "not for iOS"):
+            self.verify(profile=profile)
 
     def test_rejects_enterprise_or_ad_hoc_profile_for_app_store_connect(self) -> None:
         profile, _, _ = valid_fixtures()
