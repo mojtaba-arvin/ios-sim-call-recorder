@@ -80,3 +80,78 @@ Record device model, exact iOS version/build, app commit/build, test date, outco
 | Marketplace | The named marketplace accepted the exact submitted package and the installed build passed its smoke test | Acceptance by another marketplace or native Phone.app capture |
 
 No acceptance stage may be inferred from an earlier stage.
+
+
+## Physical-device execution record (complete per device/build)
+
+Do not mark this section complete from simulator results. Run on a real iPhone with a build whose commit SHA is recorded. Use synthetic/public test audio only; do not capture or attach private calls, caller data or personal recordings.
+
+Record one row per scenario:
+
+| Field | Required value |
+|---|---|
+| Test run ID | Unique local identifier, e.g. `iphone-2026-12-02-01` |
+| Device | Exact iPhone model and hardware generation |
+| OS | Exact iOS version and build number |
+| App | Installed app version, build number and full source commit SHA |
+| Install route | Xcode development / verified signed IPA / TestFlight / marketplace (name it) |
+| Network state | Airplane Mode on/off; Wi-Fi and cellular data state recorded separately |
+| Test data | Synthetic fixture name, codec/container, duration and byte size |
+| Scenario | Checklist item ID below |
+| Result | PASS / FAIL / BLOCKED / NOT RUN |
+| Evidence | Sanitized screenshot/log filename and exact observation; never attach private audio |
+| Follow-up | Reproduction steps and linked issue for any failure |
+
+### Offline mode — device-only
+
+- [ ] **OFF-01:** Install/launch the recorded build, enable Airplane Mode, then explicitly disable Wi-Fi and Bluetooth if the test requires no radio connectivity; confirm Wi-Fi and cellular data are unavailable in Control Center/Settings.
+- [ ] **OFF-02:** With networking unavailable, import a local file, browse/search the library, play/seek, export to an on-device Files location and delete. Expected: each operation completes without login, backend request, network prompt or cloud dependency.
+- [ ] **OFF-03:** Relaunch while still offline. Expected: catalog and retained files remain available; no sign-in gate or remote refresh is required.
+
+### Files and File Provider — device-only
+
+- [ ] **FILES-01:** Import a supported audio file from **On My iPhone**. Expected: exactly one new library entry, correct duration/size, source file unchanged.
+- [ ] **FILES-02:** Import a downloaded iCloud Drive file. Expected: provider access completes and one managed private copy is committed.
+- [ ] **FILES-03:** Import a cloud-only iCloud Drive file. Record whether iOS downloads it, progress/latency and any provider prompt. Expected: success only after coordinated access completes; otherwise a clear per-file failure with no partial catalog item.
+- [ ] **FILES-04:** Multi-select valid, duplicate, unsupported and unavailable files together. Expected: each input has an individual outcome; successful imports remain usable; duplicates do not create a second entry.
+- [ ] **FILES-05:** Cancel the picker before selecting. Expected: no error state, no staging residue and no catalog mutation.
+- [ ] **FILES-06:** If safely reproducible, move/revoke/unmount a provider source during access. Expected: a clear per-file error, source preserved and no visible partial library record. Record the provider and exact reproduction; do not simulate by deleting unrelated user files.
+
+### AVPlayer playback and audio routes — device-only
+
+- [ ] **AUDIO-01:** Play a known-good fixture through the built-in speaker. Confirm audible output, correct recording selection, pause/resume, seek and end-of-file reset.
+- [ ] **AUDIO-02:** Repeat with wired/USB-C headphones and Bluetooth output where available. Record route and whether both channels are audible; do not infer carrier or call-audio capture.
+- [ ] **AUDIO-03:** Disconnect headphones during playback. Expected: playback pauses and does not unexpectedly route private audio to the speaker.
+- [ ] **AUDIO-04:** Trigger a system audio interruption (for example, an allowed alarm or another media app). Expected: playback pauses and does not automatically resume when the interruption ends.
+- [ ] **AUDIO-05:** Delete the currently selected/playing item. Expected: playback stops, stale lookup cannot reopen the deleted file, and the library no longer lists it.
+- [ ] **AUDIO-06:** Test silent/corrupt/unsupported media. Expected: an actionable failure; no false playing state or persistent partial library record.
+
+### Outgoing Share Sheet — device-only
+
+- [ ] **SHARE-01:** Open the outgoing system Share Sheet for a known-good item. Expected: the selected private media URL is offered; the library item remains unchanged.
+- [ ] **SHARE-02:** Save/export to an on-device Files destination. Expected: exported file exists and can be reopened independently; compare byte size and, where appropriate, SHA-256 with the managed source.
+- [ ] **SHARE-03:** Cancel/dismiss the Share Sheet. Expected: no deletion, catalog mutation or partial export in the library.
+- [ ] **SHARE-04:** Delete the selected item while the share sheet is active if iOS permits the interaction. Expected: app invalidates the stale share request and does not present/reopen a deleted item.
+- [ ] **SHARE-05:** Verify no upload/account is required for local Files export. Any third-party destination that requires a network is recorded separately from local app capability.
+
+Incoming Share Sheet import remains **unsupported / N/A**: there is no Share Extension target. Do not mark it as a failed outgoing-share test or describe it as implemented.
+
+### VoiceOver and accessibility — device-only
+
+- [ ] **AX-01:** Enable VoiceOver before launch. Verify screen title, import action, progress/status, each library item and its date/duration/size are announced in a meaningful order.
+- [ ] **AX-02:** Import a valid file, a duplicate and a malformed file. Expected: completion, duplicate and error outcomes are announced, not communicated only by color or animation.
+- [ ] **AX-03:** Verify play/pause, seek position/time, share, retention and delete labels/hints; operate all without sight.
+- [ ] **AX-04:** Repeat at the largest accessibility Dynamic Type size. Verify controls/status are not clipped and the list remains navigable.
+- [ ] **AX-05:** Check Switch Control, Voice Control and Reduce Motion where available. Record unavailable features as BLOCKED, not PASS.
+
+### Force-quit, background and recovery — device-only
+
+- [ ] **REC-01:** Start importing a large synthetic fixture, then force-quit the app from the app switcher during the copy if the timing is reproducible. Relaunch. Expected: completed catalog entries remain valid; abandoned staging is removed; no partial library entry appears; original source remains intact.
+- [ ] **REC-02:** Repeat with the app backgrounded and allow its background execution lease to expire. Record whether iOS suspends/terminates the process. Expected after relaunch: the same completed/incomplete distinction as REC-01.
+- [ ] **REC-03:** Force-quit after a successful import and relaunch. Expected: the completed item remains playable and shareable.
+- [ ] **REC-04:** Lock the device during an import/playback, then unlock. Record first-unlock/file-protection behavior; do not mark as passed if the test never exercised the locked state.
+- [ ] **REC-05:** Repeat delete/retention followed by relaunch. Expected: expired/deleted items do not reappear and catalog/media remain consistent.
+
+### Device-run sign-off
+
+For every PASS, include the exact device/OS/build tuple, full commit SHA, scenario ID, date and sanitized evidence. A failed or blocked scenario stays open with a reproduction or blocker. Do not combine multiple device models or builds into one evidence row. Do not use a simulator, source inspection or fixture-only XCTest as a substitute for any item marked device-only.
