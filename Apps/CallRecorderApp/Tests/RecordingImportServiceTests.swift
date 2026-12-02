@@ -110,18 +110,16 @@ final class RecordingImportServiceTests: XCTestCase {
         let service = RecordingImportService(
             storageRootURL: temporaryRoot,
             copyOperation: { _, destinationURL in
-                try Data("complete staged copy".utf8).write(to: destinationURL)
-                withUnsafeCurrentTask { currentTask in
-                    currentTask?.cancel()
-                }
+                try Data("partial copy before provider cancellation".utf8).write(to: destinationURL)
+                throw CancellationError()
             }
         )
 
         do {
             _ = try await service.importRecording(from: sourceURL, source: .filesApp)
-            XCTFail("Cancellation after the coordinated copy must discard staging")
+            XCTFail("Cancellation during the coordinated copy must discard staging")
         } catch is CancellationError {
-            // Expected: the post-coordination cancellation check prevents commit.
+            // Expected: provider cancellation after a partial write prevents commit.
         }
 
         XCTAssertEqual(try Data(contentsOf: sourceURL), originalSource)
