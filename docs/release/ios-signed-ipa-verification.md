@@ -1,6 +1,6 @@
 # Signed iOS IPA verification
 
-This repository's manual App Store Connect signing workflow is fail-closed. It does not create signing material and must not be run until the owner configures all four repository secrets and authorizes the run.
+This repository's manual App Store Connect signing workflow is fail-closed and its job runs only when manually dispatched against `main`. It does not create signing material and must not be run until the owner configures all four repository secrets and authorizes the run.
 
 ## Required owner-provisioned secrets
 
