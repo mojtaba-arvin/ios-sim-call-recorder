@@ -102,7 +102,7 @@ final class RecordingImportServiceTests: XCTestCase {
         ))
     }
 
-    func testCancellationAfterCopyDiscardsStagingAndPreservesSource() async throws {
+    func testProviderCancellationDuringCopyDiscardsStagingAndPreservesSource() async throws {
         let sourceURL = temporaryRoot.appendingPathComponent("cancel-after-copy.wav")
         try writeValidWAV(to: sourceURL)
         let originalSource = try Data(contentsOf: sourceURL)
