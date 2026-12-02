@@ -9,7 +9,7 @@ The app-owned XCTest target is `CallRecorderAppTests`, currently backed by `Apps
 | Capability / failure | Automated evidence | Current status / boundary |
 |---|---|---|
 | Files import | `testFirstImportSeedsKnownGoodBackup`, `testLongAudioIsDecodedInBoundedChunks` | Service-level local file import covered; real Files/File Provider security-scoped behavior still requires iPhone testing |
-| Multi-select / per-file reporting | Sequential per-URL loop in `RecordingLibraryView.handleImportSelection` | Implementation inspected; UI-level multi-selection and per-file status need manual device verification |
+| Multi-select / per-file reporting | `testImportBatchReportListsEveryFailureSeparately`; `ImportBatchReport` is used by the sequential per-URL loop | All file failures are listed separately in the transient status message; UI-level multi-selection still needs manual device verification |
 | Incoming Share Sheet import | No Share Extension target or share-extension entry point in `project.yml` | Not implemented; do not claim support. Outgoing share/export is implemented separately |
 | Duplicate detection | `testIdenticalAudioIsNotImportedTwiceEvenWhenFilenameDiffers`, `testConcurrentImportsOfIdenticalAudioCommitExactlyOneItem` | Deterministic SHA-256 deduplication covered |
 | Library / catalog | `testFirstImportSeedsKnownGoodBackup`, `testCorruptPrimaryRestoresValidatedBackup`, `testMissingCatalogCopiesFailClosedWhenManagedMediaExists`, `testInvalidPrimaryAndBackupFailClosedWithoutDeletingMedia`, `testInvalidCatalogExtensionFailsClosedBeforePathConstruction` | Local catalog and fail-closed recovery covered |
@@ -18,11 +18,11 @@ The app-owned XCTest target is `CallRecorderAppTests`, currently backed by `Apps
 | Delete | `testDeleteRemovesManagedMediaAndCatalogEntry` | Media and catalog removal covered |
 | Retention | `testRetentionRemovesExpiredMediaAndCatalogEntry` | Deterministic expiry and deletion covered |
 | Interrupted operation recovery | `testMaintenanceRemovesOnlyKnownOrphansAndAbandonedStaging`, `testPartialCopyFailureRemovesStagedBytesAndDoesNotCommit` | Simulated partial copy cleanup and next-maintenance reconciliation covered; process kill/OS lease expiry require device testing |
-| Cancellation | `testCancelledImportCreatesNoStagingOrLibraryRecord` | Pre-copy cancellation is deterministic; cancellation during a synchronous File Provider copy cannot be forcibly interrupted by this API |
+| Cancellation | `testCancelledImportCreatesNoStagingOrLibraryRecord`, `testFilesPickerCancellationIsNotReportedAsAnImportError` | Pre-copy cancellation is deterministic and picker cancellation is not marked as an error; cancellation during a synchronous File Provider copy is observed after the copy returns and the staged file is discarded |
 | Malformed / corrupt audio | `testTruncatedAudioPayloadIsRejectedAndStagingIsCleaned`, `testUnknownContainerIsRejectedAndStagingIsCleaned`, `testFilenameContainerMismatchIsRejectedBeforeCommit`, `testWAVDeclaredDataChunkBeyondPhysicalFileIsRejected`, `testEmptySourceIsRejectedBeforeStaging` | Rejected inputs do not become visible library records |
 | Files-provider failure | `testUnavailableFilesProviderSourceLeavesNoPartialRecord` | Missing/unavailable source is simulated; actual iCloud/File Provider extension errors require device testing |
 | Insufficient storage | `testLowStorageIsReportedBeforeCopyAndStagingRemainsEmpty` | Available-space provider is injected; actual device free-space behavior needs device testing |
-| Import provenance | `testImportPersistsUserSelectedSourceWithoutInventingCallMetadata` | Persists only user-selected source category; legacy records remain unknown (`nil`) rather than receiving fabricated origin data |
+| Import provenance | `testImportPersistsUserSelectedSourceWithoutInventingCallMetadata`, `testInvalidCatalogImportSourceFailsClosed` | Persists and validates only user-selected source category; legacy records remain unknown (`nil`) rather than receiving fabricated origin data |
 
 ## Offline boundary
 
