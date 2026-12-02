@@ -88,3 +88,8 @@ There is no production release or universal cellular recording guarantee. Releas
 Release numbering and first-release gates are defined in [the versioning policy](docs/release/versioning.md); the [changelog](CHANGELOG.md) records the current unreleased state. No version tag is created until the release gates are met.
 
 See the repository [license](LICENSE) for reuse terms.
+
+
+## Current product direction (2026-12)
+
+The current separation between the local companion app, optional Twilio service backend, deferred native SIM/accessory research and optional provider-neutral Remote Vault sync is documented in [iOS product direction and delivery plan](docs/PRODUCT_DIRECTION_2026-12.md). The local companion's IPA path is independent of AWS/Twilio; no native SIM-call recording capability is claimed.
