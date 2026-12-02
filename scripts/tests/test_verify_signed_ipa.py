@@ -190,6 +190,64 @@ class SignedIPAVerifierFixtureTests(unittest.TestCase):
                 {"bundle_identifier": BUNDLE, "verified": True},
             )
 
+
+    def test_signed_release_workflow_is_manual_only(self) -> None:
+        root = Path(__file__).resolve().parents[2]
+        workflow = (root / ".github/workflows/ios-device-release.yml").read_text(encoding="utf-8")
+        self.assertIn("workflow_dispatch:", workflow)
+        self.assertNotIn("pull_request:", workflow)
+        self.assertNotIn("push:", workflow)
+
+    def test_release_workflow_requires_all_owner_secrets_before_archive(self) -> None:
+        root = Path(__file__).resolve().parents[2]
+        workflow = (root / ".github/workflows/ios-device-release.yml").read_text(encoding="utf-8")
+        for secret in (
+            "IOS_DISTRIBUTION_CERTIFICATE_BASE64",
+            "IOS_DISTRIBUTION_CERTIFICATE_PASSWORD",
+            "IOS_APP_STORE_PROFILE_BASE64",
+            "IOS_TEAM_ID",
+        ):
+            self.assertIn(secret, workflow)
+        self.assertLess(workflow.index("Validate signing inputs"), workflow.index("Archive for physical iOS devices"))
+        self.assertIn("Configure IOS_DISTRIBUTION_CERTIFICATE_BASE64", workflow)
+
+    def test_release_workflow_runs_preflight_and_post_export_verifier(self) -> None:
+        root = Path(__file__).resolve().parents[2]
+        workflow = (root / ".github/workflows/ios-device-release.yml").read_text(encoding="utf-8")
+        verifier = (root / "scripts/ios/verify_signed_ipa.py").read_text(encoding="utf-8")
+        self.assertIn("--profile", workflow)
+        self.assertIn("--app", workflow)
+        self.assertIn("--report-path", workflow)
+        self.assertIn("security", verifier)
+        self.assertIn("verify-cert", verifier)
+        self.assertIn("codesign", verifier)
+        self.assertIn("--deep", verifier)
+        self.assertIn("--strict", verifier)
+        self.assertIn("DeveloperCertificates", verifier)
+        self.assertIn("ExpirationDate", verifier)
+
+    def test_signed_artifact_contains_verification_report_and_checksum(self) -> None:
+        root = Path(__file__).resolve().parents[2]
+        workflow = (root / ".github/workflows/ios-device-release.yml").read_text(encoding="utf-8")
+        self.assertIn("SIGNING-VERIFICATION.json", workflow)
+        self.assertIn("BUILD-INFO.txt", workflow)
+        self.assertIn("*.sha256", workflow)
+        self.assertIn("*.ipa", workflow)
+
+    def test_signing_material_cleanup_runs_even_after_failure(self) -> None:
+        root = Path(__file__).resolve().parents[2]
+        workflow = (root / ".github/workflows/ios-device-release.yml").read_text(encoding="utf-8")
+        cleanup = workflow[workflow.index("      - name: Remove signing material"):]
+        self.assertIn("if: always()", cleanup)
+        for path in (
+            "distribution.p12",
+            "app-store.mobileprovision",
+            "profile.plist",
+            "apple-distribution.pem",
+            "ios-release.keychain-db",
+        ):
+            self.assertIn(path, cleanup)
+
     def test_rejects_enterprise_or_ad_hoc_profile_for_app_store_connect(self) -> None:
         profile, _, _ = valid_fixtures()
         profile["ProvisionedDevices"] = ["device-udid"]
