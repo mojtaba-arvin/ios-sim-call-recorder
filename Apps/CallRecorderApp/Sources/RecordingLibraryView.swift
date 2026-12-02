@@ -332,8 +332,15 @@ struct RecordingLibraryView: View {
     private func handleImportSelection(_ result: Result<[URL], Error>) {
         switch result {
         case .failure(let error):
-            statusMessage = error.localizedDescription
-            isError = true
+            if isImportPickerCancellation(error) {
+                statusMessage = "Import cancelled."
+                isError = false
+                announceStatus(statusMessage)
+            } else {
+                statusMessage = error.localizedDescription
+                isError = true
+                announceStatus(statusMessage, isError: true)
+            }
         case .success(let urls):
             guard !urls.isEmpty else { return }
             isImporting = true
@@ -348,8 +355,7 @@ struct RecordingLibraryView: View {
 
                 var importedCount = 0
                 var duplicateCount = 0
-                var failedCount = 0
-                var firstFailure: String?
+                var failures: [ImportFileFailure] = []
 
                 for (index, url) in urls.enumerated() {
                     announceStatus("Validating file \(index + 1) of \(urls.count).")
@@ -363,29 +369,21 @@ struct RecordingLibraryView: View {
                     } catch RecordingImportServiceError.duplicateRecording {
                         duplicateCount += 1
                     } catch {
-                        failedCount += 1
-                        if firstFailure == nil {
-                            firstFailure = error.localizedDescription
-                        }
+                        failures.append(ImportFileFailure(
+                            fileName: url.lastPathComponent,
+                            message: error.localizedDescription
+                        ))
                     }
                 }
 
-                var summary = "Imported \(importedCount) recording(s)."
-                if duplicateCount > 0 {
-                    summary += " Skipped \(duplicateCount) duplicate(s)."
-                }
-                if failedCount > 0 {
-                    summary += " \(failedCount) file(s) could not be imported."
-                    if let firstFailure {
-                        summary += " First error: \(firstFailure)"
-                    }
-                } else if importedCount == 0 && duplicateCount > 0 {
-                    summary = "No new recordings imported. All selected files were already in your library."
-                }
-
-                statusMessage = summary
-                isError = failedCount > 0
-                announceStatus(summary, isError: isError)
+                let report = ImportBatchReport(
+                    importedCount: importedCount,
+                    duplicateCount: duplicateCount,
+                    failures: failures
+                )
+                statusMessage = report.statusMessage
+                isError = report.isError
+                announceStatus(statusMessage, isError: isError)
             }
         }
     }
