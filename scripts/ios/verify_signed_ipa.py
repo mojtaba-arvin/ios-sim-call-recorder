@@ -26,6 +26,8 @@ class VerificationError(ValueError):
 
 
 def _utc(value: dt.datetime) -> dt.datetime:
+    if not isinstance(value, dt.datetime):
+        raise VerificationError("certificate/profile validity date is malformed")
     if value.tzinfo is None:
         return value.replace(tzinfo=dt.timezone.utc)
     return value.astimezone(dt.timezone.utc)
@@ -77,13 +79,16 @@ def validate_signing_metadata(
     fingerprint = str(certificate["sha256_fingerprint"]).replace(":", "").lower()
     _require(bool(re.fullmatch(r"[0-9a-f]{64}", fingerprint)), "malformed certificate SHA-256 fingerprint")
 
-    for key in ("CreationDate", "ExpirationDate", "TeamIdentifier", "ApplicationIdentifierPrefix", "Entitlements", "DeveloperCertificates"):
+    for key in ("CreationDate", "ExpirationDate", "TeamIdentifier", "ApplicationIdentifierPrefix", "Platform", "Entitlements", "DeveloperCertificates"):
         _require(key in profile, f"provisioning profile missing {key}")
     created = _utc(profile["CreationDate"])
     expires = _utc(profile["ExpirationDate"])
     _require(created <= instant < expires, "provisioning profile is not currently valid")
+    _require(isinstance(profile["TeamIdentifier"], list), "provisioning profile TeamIdentifier is malformed")
+    _require(isinstance(profile["ApplicationIdentifierPrefix"], list), "provisioning profile ApplicationIdentifierPrefix is malformed")
     _require(team_id in profile["TeamIdentifier"], "provisioning profile Team ID mismatch")
     _require(team_id in profile["ApplicationIdentifierPrefix"], "provisioning profile application prefix mismatch")
+    _require(isinstance(profile["Platform"], list) and "iOS" in profile["Platform"], "provisioning profile is not for iOS")
     expected_app_id = f"{team_id}.{bundle_id}"
     profile_entitlements = profile["Entitlements"]
     _require(isinstance(profile_entitlements, dict), "provisioning profile entitlements are malformed")
@@ -216,6 +221,12 @@ def _verify_app(app_path: Path, certificate_der: bytes, team_id: str, bundle_id:
     except (OSError, plistlib.InvalidFileException) as error:
         raise VerificationError(f"app Info.plist is malformed: {error}") from error
     _require(info.get("CFBundleIdentifier") == bundle_id, "IPA bundle identifier mismatch")
+    _require("iPhoneOS" in info.get("CFBundleSupportedPlatforms", []), "IPA is not an iPhoneOS app")
+    executable_name = info.get("CFBundleExecutable")
+    _require(isinstance(executable_name, str) and bool(executable_name), "IPA app executable metadata is missing")
+    executable_path = app_path / executable_name
+    _require(executable_path.is_file(), "IPA app executable is missing")
+    _run(["lipo", "-verify_arch", "arm64", str(executable_path)])
 
     _run(["codesign", "--verify", "--deep", "--strict", "--verbose=2", str(app_path)], capture=False)
     signed_entitlements = _extract_signed_entitlements(app_path)
