@@ -27,6 +27,29 @@ final class RecordingImportServiceTests: XCTestCase {
         try super.tearDownWithError()
     }
 
+    func testImportBatchReportListsEveryFailureSeparately() {
+        let report = ImportBatchReport(
+            importedCount: 1,
+            duplicateCount: 1,
+            failures: [
+                ImportFileFailure(fileName: "broken.wav", message: "Audio data is unreadable."),
+                ImportFileFailure(fileName: "provider.m4a", message: "The file provider is unavailable.")
+            ]
+        )
+
+        XCTAssertTrue(report.isError)
+        XCTAssertTrue(report.statusMessage.contains("Imported 1 recording(s)."))
+        XCTAssertTrue(report.statusMessage.contains("Skipped 1 duplicate(s)."))
+        XCTAssertTrue(report.statusMessage.contains("broken.wav: Audio data is unreadable."))
+        XCTAssertTrue(report.statusMessage.contains("provider.m4a: The file provider is unavailable."))
+    }
+
+    func testFilesPickerCancellationIsNotReportedAsAnImportError() {
+        XCTAssertTrue(isImportPickerCancellation(CancellationError()))
+        XCTAssertTrue(isImportPickerCancellation(CocoaError(.userCancelled)))
+        XCTAssertFalse(isImportPickerCancellation(CocoaError(.fileReadNoSuchFile)))
+    }
+
     func testImportPersistsUserSelectedSourceWithoutInventingCallMetadata() async throws {
         let sourceURL = temporaryRoot.appendingPathComponent("source-provenance.wav")
         try writeValidWAV(to: sourceURL)
@@ -465,6 +488,21 @@ final class RecordingImportServiceTests: XCTestCase {
         }
     }
 
+    func testInvalidCatalogImportSourceFailsClosed() async throws {
+        let entry = makeEntry(source: "phone-app-capture")
+        try writeCatalog([entry], named: "recordings.json")
+        let service = RecordingImportService(storageRootURL: temporaryRoot)
+
+        do {
+            _ = try await service.recordings()
+            XCTFail("Unknown provenance must not be accepted as an imported-media source")
+        } catch let error as RecordingImportServiceError {
+            guard case .catalogCorrupted = error else {
+                return XCTFail("Expected catalogCorrupted, got \\(error)")
+            }
+        }
+    }
+
     func testInvalidCatalogExtensionFailsClosedBeforePathConstruction() async throws {
         let entry = ImportedRecording(
             id: UUID(),
@@ -612,14 +650,15 @@ final class RecordingImportServiceTests: XCTestCase {
         )
     }
 
-    private func makeEntry(importedAt: Date = Date()) -> ImportedRecording {
+    private func makeEntry(importedAt: Date = Date(), source: String? = nil) -> ImportedRecording {
         ImportedRecording(
             id: UUID(),
             fileExtension: "m4a",
             byteCount: 5,
             durationSeconds: 1,
             importedAt: importedAt,
-            contentSHA256: nil
+            contentSHA256: nil,
+            source: source
         )
     }
 
