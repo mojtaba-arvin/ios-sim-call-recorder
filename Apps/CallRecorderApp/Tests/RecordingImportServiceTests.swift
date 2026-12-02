@@ -27,6 +27,134 @@ final class RecordingImportServiceTests: XCTestCase {
         try super.tearDownWithError()
     }
 
+    func testImportPersistsUserSelectedSourceWithoutInventingCallMetadata() async throws {
+        let sourceURL = temporaryRoot.appendingPathComponent("source-provenance.wav")
+        try writeValidWAV(to: sourceURL)
+
+        let service = RecordingImportService(storageRootURL: temporaryRoot)
+        let imported = try await service.importRecording(from: sourceURL, source: .filesApp)
+        XCTAssertEqual(imported.source, RecordingImportSource.filesApp.rawValue)
+
+        let catalogData = try Data(contentsOf: catalogDirectory.appendingPathComponent("recordings.json"))
+        let catalog = try JSONDecoder().decode([ImportedRecording].self, from: catalogData)
+        XCTAssertEqual(catalog.first?.source, RecordingImportSource.filesApp.rawValue)
+
+        let serialized = String(decoding: catalogData, as: UTF8.self).lowercased()
+        XCTAssertFalse(serialized.contains("caller"))
+        XCTAssertFalse(serialized.contains("phonenumber"))
+        XCTAssertFalse(serialized.contains("consent"))
+        XCTAssertFalse(serialized.contains("sim"))
+        XCTAssertFalse(serialized.contains("capture"))
+    }
+
+    func testCancelledImportCreatesNoStagingOrLibraryRecord() async throws {
+        let sourceURL = temporaryRoot.appendingPathComponent("cancelled.wav")
+        try writeValidWAV(to: sourceURL)
+        let service = RecordingImportService(storageRootURL: temporaryRoot)
+
+        let task = Task<ImportedRecording, Error> {
+            withUnsafeCurrentTask { currentTask in
+                currentTask?.cancel()
+            }
+            return try await service.importRecording(from: sourceURL, source: .filesApp)
+        }
+
+        do {
+            _ = try await task.value
+            XCTFail("A cancelled import must not begin copying")
+        } catch is CancellationError {
+            // Expected: cancellation is checked before staging or catalog mutation.
+        }
+
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(
+            at: stagingDirectory,
+            includingPropertiesForKeys: nil
+        ).isEmpty)
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(
+            at: recordingsDirectory,
+            includingPropertiesForKeys: nil
+        ).isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(
+            atPath: catalogDirectory.appendingPathComponent("recordings.json").path
+        ))
+    }
+
+    func testPartialCopyFailureRemovesStagedBytesAndDoesNotCommit() async throws {
+        let sourceURL = temporaryRoot.appendingPathComponent("interrupted-copy.wav")
+        try writeValidWAV(to: sourceURL)
+
+        let service = RecordingImportService(
+            storageRootURL: temporaryRoot,
+            copyOperation: { _, destinationURL in
+                try Data("partial-copy".utf8).write(to: destinationURL)
+                throw CocoaError(.fileWriteOutOfSpace)
+            }
+        )
+
+        do {
+            _ = try await service.importRecording(from: sourceURL, source: .filesApp)
+            XCTFail("A copy that fails after writing partial bytes must not commit")
+        } catch let error as CocoaError {
+            XCTAssertEqual(error.code, .fileWriteOutOfSpace)
+        }
+
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(
+            at: stagingDirectory,
+            includingPropertiesForKeys: nil
+        ).isEmpty)
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(
+            at: recordingsDirectory,
+            includingPropertiesForKeys: nil
+        ).isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(
+            atPath: catalogDirectory.appendingPathComponent("recordings.json").path
+        ))
+    }
+
+    func testUnavailableFilesProviderSourceLeavesNoPartialRecord() async throws {
+        let missingURL = temporaryRoot.appendingPathComponent("provider-unavailable.wav")
+        let service = RecordingImportService(storageRootURL: temporaryRoot)
+
+        do {
+            _ = try await service.importRecording(from: missingURL, source: .filesApp)
+            XCTFail("A missing Files-provider URL must be reported")
+        } catch {
+            // File-provider and NSFileCoordinator error domains vary by OS version.
+            XCTAssertFalse(error is CancellationError)
+        }
+
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(
+            at: stagingDirectory,
+            includingPropertiesForKeys: nil
+        ).isEmpty)
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(
+            at: recordingsDirectory,
+            includingPropertiesForKeys: nil
+        ).isEmpty)
+    }
+
+    func testDeleteRemovesManagedMediaAndCatalogEntry() async throws {
+        let sourceURL = temporaryRoot.appendingPathComponent("delete-me.wav")
+        try writeValidWAV(to: sourceURL)
+        let service = RecordingImportService(storageRootURL: temporaryRoot)
+        let imported = try await service.importRecording(from: sourceURL, source: .filesApp)
+        let managedURL = try await service.playbackURL(for: imported.id)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: managedURL.path))
+
+        try await service.deleteRecording(id: imported.id)
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: managedURL.path))
+        XCTAssertTrue(try await service.recordings().isEmpty)
+        do {
+            _ = try await service.playbackURL(for: imported.id)
+            XCTFail("Deleted recordings must no longer resolve for playback or export")
+        } catch let error as RecordingImportServiceError {
+            guard case .recordingNotFound = error else {
+                return XCTFail("Expected recordingNotFound, got \\(error)")
+            }
+        }
+    }
+
     func testFirstImportSeedsKnownGoodBackup() async throws {
         let sourceURL = temporaryRoot.appendingPathComponent("sample.wav")
         try writeValidWAV(to: sourceURL)
@@ -67,6 +195,7 @@ final class RecordingImportServiceTests: XCTestCase {
             JSONSerialization.jsonObject(with: Data(contentsOf: catalogURL)) as? [[String: Any]]
         )
         legacyCatalog[0].removeValue(forKey: "contentSHA256")
+        legacyCatalog[0].removeValue(forKey: "source")
         let legacyData = try JSONSerialization.data(withJSONObject: legacyCatalog)
         try legacyData.write(to: catalogURL, options: .atomic)
 
@@ -83,6 +212,7 @@ final class RecordingImportServiceTests: XCTestCase {
         XCTAssertEqual(library.count, 1)
         XCTAssertEqual(library.first?.id, first.id)
         XCTAssertEqual(library.first?.contentSHA256?.count, 64)
+        XCTAssertNil(library.first?.source, "Legacy imports must remain unknown rather than receiving fabricated provenance")
         let storedFiles = try FileManager.default.contentsOfDirectory(
             at: recordingsDirectory,
             includingPropertiesForKeys: nil
