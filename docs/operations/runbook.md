@@ -16,7 +16,7 @@
 1. Create a VPC with two public and two private subnets across availability zones.
 2. Request an ACM certificate and configure DNS for the chosen staging hostname.
 3. Register the GitHub Actions OIDC provider in IAM.
-4. Create a Secrets Manager JSON secret with BRIDGE_API_TOKEN_HASHES. For live Twilio, also inject TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_PROVIDER_ACCOUNT_ID, TWILIO_FROM_NUMBER, TWILIO_CONSENT_POLICY_VERSION, TWILIO_CONSENT_DISCLOSURE and PARTICIPANT_ADDRESS_KEY_HEX.
+4. Create a Secrets Manager JSON secret with BRIDGE_API_TOKEN_HASHES. For live Twilio, also inject TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKENS_JSON, TWILIO_API_KEY, TWILIO_API_SECRET, TWILIO_PROVIDER_ACCOUNT_ID, TWILIO_FROM_NUMBER, TWILIO_CONSENT_POLICY_VERSION, TWILIO_CONSENT_DISCLOSURE and PARTICIPANT_ADDRESS_KEY_HEX.
 5. Copy infra/aws/terraform.tfvars.example to terraform.tfvars, set infrastructure identifiers, keep enable_live_twilio=false, and review estimated monthly cost.
 6. Run terraform fmt -check, terraform init -backend=false, terraform validate and terraform plan. Use encrypted remote state for any shared environment.
 7. Apply only after the owner approves the plan. Add the Terraform outputs as GitHub Actions secrets/variables and run the manual Deploy staging workflow.
