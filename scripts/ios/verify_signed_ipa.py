@@ -12,6 +12,7 @@ import argparse
 import datetime as dt
 import fnmatch
 import hashlib
+import json
 import plistlib
 import re
 import subprocess
@@ -210,7 +211,7 @@ def _certificate_metadata_from_der(certificate_der_path: Path, temporary_path: P
     return _certificate_metadata(pem_path)
 
 
-def _verify_app(app_path: Path, certificate_der: bytes, team_id: str, bundle_id: str) -> None:
+def _verify_app(app_path: Path, certificate_der: bytes, team_id: str, bundle_id: str) -> dict[str, Any]:
     info_path = app_path / "Info.plist"
     profile_path = app_path / "embedded.mobileprovision"
     _require(info_path.is_file(), "IPA app is missing Info.plist")
@@ -247,15 +248,59 @@ def _verify_app(app_path: Path, certificate_der: bytes, team_id: str, bundle_id:
             team_id=team_id,
             bundle_id=bundle_id,
         )
+        return {
+            "verified_at_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+            "bundle_identifier": bundle_id,
+            "platform": "iPhoneOS",
+            "architecture": "arm64",
+            "code_signature": "codesign --verify --deep --strict: passed",
+            "certificate": {
+                "common_name": certificate_metadata["common_name"],
+                "team_id": certificate_metadata["team_id"],
+                "sha256_fingerprint": certificate_metadata["sha256_fingerprint"],
+                "not_before_utc": _utc(certificate_metadata["not_before"]).isoformat(),
+                "not_after_utc": _utc(certificate_metadata["not_after"]).isoformat(),
+                "chain_valid": certificate_metadata["chain_valid"],
+                "matches_imported_identity": True,
+            },
+            "provisioning_profile": {
+                "uuid": profile.get("UUID"),
+                "name": profile.get("Name"),
+                "team_identifiers": profile["TeamIdentifier"],
+                "application_identifier": profile["Entitlements"]["application-identifier"],
+                "platform": profile["Platform"],
+                "created_utc": _utc(profile["CreationDate"]).isoformat(),
+                "expires_utc": _utc(profile["ExpirationDate"]).isoformat(),
+                "developer_certificate_matches": True,
+                "entitlement_keys": sorted(profile["Entitlements"]),
+            },
+            "signed_entitlement_keys": sorted(signed_entitlements),
+        }
 
 
-def verify_app(app_path: Path, certificate_pem: Path, *, team_id: str, bundle_id: str) -> None:
+def _write_report(report_path: Path | None, report: dict[str, Any]) -> None:
+    if report_path is None:
+        return
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+
+
+def verify_app(
+    app_path: Path,
+    certificate_pem: Path,
+    *,
+    team_id: str,
+    bundle_id: str,
+    report_path: Path | None = None,
+) -> None:
     certificate_metadata, certificate_der = _certificate_metadata(certificate_pem)
-    _verify_app(app_path, certificate_der, team_id, bundle_id)
+    report = _verify_app(app_path, certificate_der, team_id, bundle_id)
+    _write_report(report_path, report)
     print(
         "Signed IPA verification passed: "
         f"bundle={bundle_id} team={team_id} "
-        f"certificate_sha256={certificate_metadata['sha256_fingerprint']}"
+        f"certificate_sha256={certificate_metadata['sha256_fingerprint']} "
+        f"certificate_expires={_utc(certificate_metadata['not_after']).isoformat()}"
     )
 
 
@@ -265,6 +310,7 @@ def verify_profile_preflight(
     *,
     team_id: str,
     bundle_id: str,
+    report_path: Path | None = None,
 ) -> None:
     certificate_metadata, _ = _certificate_metadata(certificate_pem)
     with tempfile.TemporaryDirectory(prefix="ios-profile-preflight-") as temporary:
@@ -276,10 +322,35 @@ def verify_profile_preflight(
             team_id=team_id,
             bundle_id=bundle_id,
         )
+    _write_report(report_path, {
+        "verified_at_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+        "stage": "pre-archive-signing-inputs",
+        "bundle_identifier": bundle_id,
+        "certificate": {
+            "common_name": certificate_metadata["common_name"],
+            "team_id": certificate_metadata["team_id"],
+            "sha256_fingerprint": certificate_metadata["sha256_fingerprint"],
+            "not_before_utc": _utc(certificate_metadata["not_before"]).isoformat(),
+            "not_after_utc": _utc(certificate_metadata["not_after"]).isoformat(),
+            "chain_valid": certificate_metadata["chain_valid"],
+        },
+        "provisioning_profile": {
+            "uuid": profile.get("UUID"),
+            "name": profile.get("Name"),
+            "team_identifiers": profile["TeamIdentifier"],
+            "application_identifier": profile["Entitlements"]["application-identifier"],
+            "platform": profile["Platform"],
+            "created_utc": _utc(profile["CreationDate"]).isoformat(),
+            "expires_utc": _utc(profile["ExpirationDate"]).isoformat(),
+            "developer_certificate_matches": True,
+            "entitlement_keys": sorted(profile["Entitlements"]),
+        },
+    })
     print(
         "Signing inputs passed preflight: "
         f"bundle={bundle_id} team={team_id} "
-        f"certificate_sha256={certificate_metadata['sha256_fingerprint']}"
+        f"certificate_sha256={certificate_metadata['sha256_fingerprint']} "
+        f"profile_expires={_utc(profile['ExpirationDate']).isoformat()}"
     )
 
 
@@ -290,13 +361,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--certificate-pem", type=Path, required=True, help="Leaf Apple Distribution certificate in PEM format")
     parser.add_argument("--team-id", required=True)
     parser.add_argument("--bundle-id", default="com.mojtabaarvin.callrecorder")
+    parser.add_argument("--report-path", type=Path, help="Write a sanitized JSON verification report")
     args = parser.parse_args(argv)
     try:
         _require(args.app is not None or args.profile is not None, "provide --app or --profile")
         if args.profile is not None:
-            verify_profile_preflight(args.profile, args.certificate_pem, team_id=args.team_id, bundle_id=args.bundle_id)
+            verify_profile_preflight(
+                args.profile, args.certificate_pem, team_id=args.team_id,
+                bundle_id=args.bundle_id, report_path=args.report_path,
+            )
         if args.app is not None:
-            verify_app(args.app, args.certificate_pem, team_id=args.team_id, bundle_id=args.bundle_id)
+            verify_app(
+                args.app, args.certificate_pem, team_id=args.team_id,
+                bundle_id=args.bundle_id, report_path=args.report_path,
+            )
     except (VerificationError, KeyError, TypeError, ValueError) as error:
         print(f"::error::{error}", file=sys.stderr)
         return 1
