@@ -524,7 +524,8 @@ actor RecordingImportService {
                   entry.durationSeconds > 0,
                   entry.durationSeconds <= RecordingImportValidator.maximumDurationSeconds,
                   entry.importedAt.timeIntervalSince1970.isFinite,
-                  entry.contentSHA256 == nil || (entry.contentSHA256?.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil) else {
+                  entry.contentSHA256 == nil || (entry.contentSHA256?.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil),
+                  entry.source == nil || RecordingImportSource(rawValue: entry.source ?? "") != nil else {
                 throw RecordingImportServiceError.catalogCorrupted
             }
         }
