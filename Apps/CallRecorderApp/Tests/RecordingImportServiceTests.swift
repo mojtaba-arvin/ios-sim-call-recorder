@@ -144,7 +144,8 @@ final class RecordingImportServiceTests: XCTestCase {
         try await service.deleteRecording(id: imported.id)
 
         XCTAssertFalse(FileManager.default.fileExists(atPath: managedURL.path))
-        XCTAssertTrue(try await service.recordings().isEmpty)
+        let remainingRecordings = try await service.recordings()
+        XCTAssertTrue(remainingRecordings.isEmpty)
         do {
             _ = try await service.playbackURL(for: imported.id)
             XCTFail("Deleted recordings must no longer resolve for playback or export")
