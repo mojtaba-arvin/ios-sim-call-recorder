@@ -12,6 +12,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/ios-signing-verifier.yml"
+      - ".github/workflows/ios-device-release.yml"
       - "scripts/ios/verify_signed_ipa.py"
       - "scripts/tests/test_verify_signed_ipa.py"
 
