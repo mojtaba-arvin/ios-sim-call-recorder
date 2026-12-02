@@ -1,6 +1,6 @@
 # iOS product direction and delivery plan (2026-12)
 
-**Status:** the repository contains a local SwiftUI audio-import/library companion and a separately implemented app-owned Twilio Conference backend. It is not a production-ready universal SIM-call recorder. This document is a current decision addendum to the [executable engineering roadmap](../engineering/executable-product-roadmap.md) and [release blockers roadmap](../release/next-execution-roadmap.md).
+**Status:** the repository contains a local SwiftUI audio-import/library companion and a separately implemented app-owned Twilio Conference backend. It is not a production-ready universal SIM-call recorder. This document is a current decision addendum to the [executable engineering roadmap](engineering/executable-product-roadmap.md) and [release blockers roadmap](release/next-execution-roadmap.md).
 
 ## Product separation
 
