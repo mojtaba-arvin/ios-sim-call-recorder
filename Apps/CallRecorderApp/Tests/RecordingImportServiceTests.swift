@@ -102,6 +102,39 @@ final class RecordingImportServiceTests: XCTestCase {
         ))
     }
 
+    func testCancellationAfterCopyDiscardsStagingAndPreservesSource() async throws {
+        let sourceURL = temporaryRoot.appendingPathComponent("cancel-after-copy.wav")
+        try writeValidWAV(to: sourceURL)
+        let originalSource = try Data(contentsOf: sourceURL)
+
+        let service = RecordingImportService(
+            storageRootURL: temporaryRoot,
+            copyOperation: { _, destinationURL in
+                try Data("complete staged copy".utf8).write(to: destinationURL)
+                withUnsafeCurrentTask { currentTask in
+                    currentTask?.cancel()
+                }
+            }
+        )
+
+        do {
+            _ = try await service.importRecording(from: sourceURL, source: .filesApp)
+            XCTFail("Cancellation after the coordinated copy must discard staging")
+        } catch is CancellationError {
+            // Expected: the post-coordination cancellation check prevents commit.
+        }
+
+        XCTAssertEqual(try Data(contentsOf: sourceURL), originalSource)
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(
+            at: stagingDirectory,
+            includingPropertiesForKeys: nil
+        ).isEmpty)
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(
+            at: recordingsDirectory,
+            includingPropertiesForKeys: nil
+        ).isEmpty)
+    }
+
     func testPartialCopyFailureRemovesStagedBytesAndDoesNotCommit() async throws {
         let sourceURL = temporaryRoot.appendingPathComponent("interrupted-copy.wav")
         try writeValidWAV(to: sourceURL)
@@ -114,6 +147,7 @@ final class RecordingImportServiceTests: XCTestCase {
             }
         )
 
+        let originalSource = try Data(contentsOf: sourceURL)
         do {
             _ = try await service.importRecording(from: sourceURL, source: .filesApp)
             XCTFail("A copy that fails after writing partial bytes must not commit")
@@ -121,6 +155,7 @@ final class RecordingImportServiceTests: XCTestCase {
             XCTAssertEqual(error.code, .fileWriteOutOfSpace)
         }
 
+        XCTAssertEqual(try Data(contentsOf: sourceURL), originalSource)
         XCTAssertTrue(try FileManager.default.contentsOfDirectory(
             at: stagingDirectory,
             includingPropertiesForKeys: nil
