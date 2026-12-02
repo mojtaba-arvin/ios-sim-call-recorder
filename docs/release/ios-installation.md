@@ -1,5 +1,16 @@
 # Install the iOS app on a physical iPhone
 
+## Choose the installation or distribution route
+
+| Goal | Use this route | Apple signing secrets | What you receive |
+|---|---|---|---|
+| Install on your own iPhone for development/testing | Xcode + Personal Team (steps below) | No | App installed directly from your Mac; free provisioning is temporary |
+| Share a beta through TestFlight | GitHub Actions **iOS signed device build** after configuring the four owner-controlled secrets below | Yes | App Store Connect-signed IPA; TestFlight processing is a separate step |
+| Prepare a candidate for SibApp | **iOS marketplace archive** workflow, then evaluate the unsigned archive with SibApp Export on macOS | No for the CI archive; marketplace export requirements apply separately | Unsigned `.xcarchive` ZIP, not an IPA; compatibility with SibApp Export is not yet proven |
+| Submit to Sibche | Confirm the current requirements with Sibche, then produce the exact requested package | Unknown until Sibche confirms | No submission-ready artifact is claimed until its signing/package rules are confirmed |
+
+These routes are intentionally separate. A successful simulator test, unsigned archive, signed IPA, TestFlight upload, marketplace submission and physical-device smoke test are different evidence stages. Do not treat one as proof of another.
+
 ## What this build does
 
 The current app is a local audio-import and library utility. You can select audio files from Files or another app, validate and copy them into private app storage, browse/search/sort them, play and seek, share/export, delete, and choose a local retention period.
