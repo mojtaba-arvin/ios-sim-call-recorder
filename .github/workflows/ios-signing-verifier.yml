@@ -1,0 +1,82 @@
+name: iOS signing verifier fixtures
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/ios-signing-verifier.yml"
+      - ".github/workflows/ios-device-release.yml"
+      - "scripts/ios/verify_signed_ipa.py"
+      - "scripts/tests/test_verify_signed_ipa.py"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/ios-signing-verifier.yml"
+      - ".github/workflows/ios-device-release.yml"
+      - "scripts/ios/verify_signed_ipa.py"
+      - "scripts/tests/test_verify_signed_ipa.py"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-signing-verifier-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  signing-verifier-fixtures:
+    name: signing-verifier-fixtures
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.13"
+      - name: Run deterministic signing verifier fixtures
+        run: python3 -m unittest discover -s scripts/tests -p 'test_verify_signed_ipa.py' -v
+
+  macos-signing-workflow-contract:
+    name: macos-signing-workflow-contract
+    runs-on: macos-15
+    timeout-minutes: 8
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.13"
+      - name: Run deterministic signing verifier fixtures
+        run: python3 -m unittest discover -s scripts/tests -p 'test_verify_signed_ipa.py' -v
+      - name: Verify native signing toolchain is present
+        shell: bash
+        run: |
+          set -euo pipefail
+          for tool in security codesign openssl ditto lipo shasum base64 xcodebuild ruby; do
+            command -v "$tool" >/dev/null
+          done
+          test "$(printf 'Zm9v' | base64 -D)" = "foo"
+      - name: Syntax-check every signed-release shell step without secrets
+        shell: ruby {0}
+        run: |
+          require "yaml"
+          require "tempfile"
+          workflow = YAML.load_file(".github/workflows/ios-device-release.yml")
+          steps = workflow.dig("jobs", "signed-ipa", "steps")
+          abort "signed release steps were not found" unless steps.is_a?(Array) && !steps.empty?
+          steps.each_with_index do |step, index|
+            script = step["run"]
+            next unless script
+            Tempfile.create(["ios-signed-release-step-", ".sh"]) do |file|
+              file.write(script)
+              file.flush
+              abort "bash syntax failed for release step #{index + 1}: #{step["name"]}" unless system("bash", "-n", file.path)
+            end
+          end

@@ -12,6 +12,7 @@ concurrency:
 
 jobs:
   signed-ipa:
+    if: github.ref == 'refs/heads/main'
     name: Archive and export signed iPhone app
     runs-on: macos-15
     timeout-minutes: 30
@@ -20,6 +21,13 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Set up Python for signing verifier
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.13"
+      - name: Run deterministic signing verifier fixtures
+        run: python3 -m unittest discover -s scripts/tests -p 'test_verify_signed_ipa.py' -v
 
       - name: Validate signing inputs
         env:
@@ -52,9 +60,12 @@ jobs:
           CERTIFICATE_PATH="$RUNNER_TEMP/distribution.p12"
           PROFILE_PATH="$RUNNER_TEMP/app-store.mobileprovision"
           PROFILE_PLIST="$RUNNER_TEMP/profile.plist"
+          CERTIFICATE_PEM="$RUNNER_TEMP/apple-distribution.pem"
 
           printf '%s' "$CERTIFICATE_BASE64" | base64 -D > "$CERTIFICATE_PATH"
           printf '%s' "$PROFILE_BASE64" | base64 -D > "$PROFILE_PATH"
+          test -s "$CERTIFICATE_PATH"
+          test -s "$PROFILE_PATH"
 
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
@@ -63,7 +74,15 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security list-keychains -d user -s "$KEYCHAIN_PATH"
 
+          openssl pkcs12 -in "$CERTIFICATE_PATH" -clcerts -nokeys -passin env:CERTIFICATE_PASSWORD -out "$CERTIFICATE_PEM"
+          chmod 600 "$CERTIFICATE_PEM"
           security cms -D -i "$PROFILE_PATH" > "$PROFILE_PLIST"
+          python3 scripts/ios/verify_signed_ipa.py \
+            --profile "$PROFILE_PATH" \
+            --certificate-pem "$CERTIFICATE_PEM" \
+            --team-id "$TEAM_ID" \
+            --bundle-id com.mojtabaarvin.callrecorder \
+            --report-path "$RUNNER_TEMP/signing-preflight.json"
           PROFILE_UUID=$(/usr/libexec/PlistBuddy -c 'Print UUID' "$PROFILE_PLIST")
           PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print Name' "$PROFILE_PLIST")
           PROFILE_TEAM=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$PROFILE_PLIST")
@@ -76,6 +95,7 @@ jobs:
           echo "profile_name=$PROFILE_NAME" >> "$GITHUB_OUTPUT"
           echo "keychain_path=$KEYCHAIN_PATH" >> "$GITHUB_OUTPUT"
           echo "profile_path=$PROFILE_PATH" >> "$GITHUB_OUTPUT"
+          echo "certificate_pem=$CERTIFICATE_PEM" >> "$GITHUB_OUTPUT"
 
       - name: Generate Xcode project
         run: |
@@ -133,8 +153,43 @@ jobs:
             -exportPath "$RUNNER_TEMP/export" \
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
 
-      - name: Write build provenance
+      - name: Verify exported IPA signature, identity, profile and entitlements
+        shell: bash
+        env:
+          CERTIFICATE_PEM: ${{ steps.signing.outputs.certificate_pem }}
+          TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
         run: |
+          set -euo pipefail
+          shopt -s nullglob
+          IPA_FILES=("$RUNNER_TEMP"/export/*.ipa)
+          if [ "${#IPA_FILES[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one exported IPA; found ${#IPA_FILES[@]}."
+            exit 1
+          fi
+          IPA_PATH="${IPA_FILES[0]}"
+          IPA_ROOT="$RUNNER_TEMP/ipa-unpacked"
+          mkdir -p "$IPA_ROOT"
+          ditto -x -k "$IPA_PATH" "$IPA_ROOT"
+          APP_PATHS=()
+          while IFS= read -r -d '' candidate; do APP_PATHS+=("$candidate"); done < <(find "$IPA_ROOT/Payload" -type d -name '*.app' -prune -print0)
+          if [ "${#APP_PATHS[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one signed .app in IPA Payload; found ${#APP_PATHS[@]}."
+            exit 1
+          fi
+          python3 scripts/ios/verify_signed_ipa.py \
+            --app "${APP_PATHS[0]}" \
+            --certificate-pem "$CERTIFICATE_PEM" \
+            --team-id "$TEAM_ID" \
+            --bundle-id com.mojtabaarvin.callrecorder \
+            --report-path "$RUNNER_TEMP/export/SIGNING-VERIFICATION.json"
+          shasum -a 256 "$IPA_PATH" > "$IPA_PATH.sha256"
+
+      - name: Write build provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          IPA_PATH="$(find "$RUNNER_TEMP/export" -type f -name '*.ipa' -print -quit)"
+          test -n "$IPA_PATH"
           {
             echo "Commit: $GITHUB_SHA"
             echo "Workflow run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
@@ -142,6 +197,9 @@ jobs:
             echo "Marketing version: 0.1.0"
             echo "Build number: $GITHUB_RUN_NUMBER"
             echo "Distribution: App Store Connect signed IPA"
+            echo "IPA SHA-256: $(shasum -a 256 "$IPA_PATH" | awk '{print $1}')"
+            echo "Signing verification: passed by scripts/ios/verify_signed_ipa.py"
+            echo "Verification report: SIGNING-VERIFICATION.json"
           } > "$RUNNER_TEMP/export/BUILD-INFO.txt"
 
       - name: Upload signed IPA
@@ -151,19 +209,21 @@ jobs:
           path: |
             ${{ runner.temp }}/export/*.ipa
             ${{ runner.temp }}/export/BUILD-INFO.txt
+            ${{ runner.temp }}/export/SIGNING-VERIFICATION.json
+            ${{ runner.temp }}/export/*.sha256
           if-no-files-found: error
           retention-days: 14
 
       - name: Remove signing material
         if: always()
         env:
-          KEYCHAIN_PATH: ${{ steps.signing.outputs.keychain_path }}
-          PROFILE_PATH: ${{ steps.signing.outputs.profile_path }}
+          KEYCHAIN_PATH: ${{ runner.temp }}/ios-release.keychain-db
+          CERTIFICATE_PATH: ${{ runner.temp }}/distribution.p12
+          PROFILE_PATH: ${{ runner.temp }}/app-store.mobileprovision
+          PROFILE_PLIST: ${{ runner.temp }}/profile.plist
+          PREFLIGHT_REPORT: ${{ runner.temp }}/signing-preflight.json
+          CERTIFICATE_PEM: ${{ runner.temp }}/apple-distribution.pem
         run: |
           set +e
-          if [ -n "$KEYCHAIN_PATH" ]; then
-            security delete-keychain "$KEYCHAIN_PATH"
-          fi
-          if [ -n "$PROFILE_PATH" ]; then
-            rm -f "$PROFILE_PATH"
-          fi
+          security delete-keychain "$KEYCHAIN_PATH"
+          rm -f "$CERTIFICATE_PATH" "$PROFILE_PATH" "$PROFILE_PLIST" "$PREFLIGHT_REPORT" "$CERTIFICATE_PEM"
