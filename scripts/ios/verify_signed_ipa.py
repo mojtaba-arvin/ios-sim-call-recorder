@@ -282,7 +282,7 @@ def _write_report(report_path: Path | None, report: dict[str, Any]) -> None:
     if report_path is None:
         return
     report_path.parent.mkdir(parents=True, exist_ok=True)
-    report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+    report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def verify_app(
