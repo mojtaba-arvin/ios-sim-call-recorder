@@ -36,5 +36,5 @@ struct ImportBatchReport: Equatable, Sendable {
 func isImportPickerCancellation(_ error: Error) -> Bool {
     if error is CancellationError { return true }
     let value = error as NSError
-    return value.domain == NSCocoaErrorDomain && value.code == CocoaError.userCancelled.rawValue
+    return value.domain == NSCocoaErrorDomain && value.code == CocoaError.Code.userCancelled.rawValue
 }
