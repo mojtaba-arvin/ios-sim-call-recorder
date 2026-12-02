@@ -707,3 +707,73 @@ final class RecordingImportServiceTests: XCTestCase {
         try data.write(to: catalogDirectory.appendingPathComponent(name))
     }
 }
+
+
+final class PlaybackRequestGateTests: XCTestCase {
+    func testNewPlaybackRequestInvalidatesEarlierLookup() {
+        var gate = PlaybackRequestGate()
+        let firstRecording = UUID()
+        let secondRecording = UUID()
+        let first = gate.begin(recordingID: firstRecording)
+        let second = gate.begin(recordingID: secondRecording)
+
+        XCTAssertFalse(gate.accepts(first, availableRecordingIDs: [firstRecording, secondRecording]))
+        XCTAssertTrue(gate.accepts(second, availableRecordingIDs: [firstRecording, secondRecording]))
+    }
+
+    func testStaleLookupCompletionCannotClearNewerPlaybackRequest() {
+        var gate = PlaybackRequestGate()
+        let first = gate.begin(recordingID: UUID())
+        let secondRecording = UUID()
+        let second = gate.begin(recordingID: secondRecording)
+
+        gate.finish(first)
+
+        XCTAssertTrue(gate.isCurrent(second))
+        XCTAssertTrue(gate.accepts(second, availableRecordingIDs: [secondRecording]))
+    }
+
+    func testDeleteInvalidatesOnlyTheMatchingInFlightPlaybackRequest() {
+        var gate = PlaybackRequestGate()
+        let recordingID = UUID()
+        let otherRecordingID = UUID()
+        let request = gate.begin(recordingID: recordingID)
+
+        gate.invalidate(recordingIDs: [otherRecordingID])
+        XCTAssertTrue(gate.isCurrent(request))
+
+        gate.invalidate(recordingIDs: [recordingID])
+        XCTAssertFalse(gate.isCurrent(request))
+        XCTAssertFalse(gate.accepts(request, availableRecordingIDs: [recordingID]))
+    }
+
+    func testRetentionReconciliationInvalidatesOnlyMissingRecording() {
+        var gate = PlaybackRequestGate()
+        let recordingID = UUID()
+        let request = gate.begin(recordingID: recordingID)
+
+        gate.invalidateMissing(from: [recordingID])
+        XCTAssertTrue(gate.isCurrent(request))
+
+        gate.invalidateMissing(from: [])
+        XCTAssertFalse(gate.isCurrent(request))
+    }
+
+    func testViewTeardownInvalidatesAllPlaybackRequests() {
+        var gate = PlaybackRequestGate()
+        let request = gate.begin(recordingID: UUID())
+
+        gate.invalidateAll()
+
+        XCTAssertFalse(gate.isCurrent(request))
+    }
+
+    func testFinishingCurrentPlaybackRequestClearsGate() {
+        var gate = PlaybackRequestGate()
+        let request = gate.begin(recordingID: UUID())
+
+        gate.finish(request)
+
+        XCTAssertFalse(gate.isCurrent(request))
+    }
+}
