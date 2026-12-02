@@ -195,3 +195,10 @@ Do not invent historical branch names. The PR #55 branch is 12 commits ahead and
 - Product boundary remains unchanged: the iOS app is a local audio-import/library utility; the Twilio service is an app-owned two-party Conference. Neither proves native Phone.app/SIM call-audio capture. Simulator CI, Terraform validation and unsigned archives do not establish physical-device, carrier, AWS deployment, live-provider, legal, customer or marketplace acceptance.
 
 **Next execution order:** (1) run the independent #3/#18/#20 hardware feasibility tracks and #48 customer/legal validation in parallel; (2) perform #127 only after #48 selects the launch market and lawful basis; (3) obtain owner approvals and verified alerts in #123, then provision and verify #122; (4) complete deployed #149/#150 operational acceptance and only then #121 live Twilio acceptance; (5) complete the separate Apple signing/device and marketplace acceptance tasks in #168/#170.
+
+
+---
+
+## Product-direction refresh — 2026-12-02
+
+The current product separation, issue lanes, branch disposition, local companion release path and deferred service/research gates are documented in [iOS product direction and delivery plan](../PRODUCT_DIRECTION_2026-12.md). This addendum is the current cross-track decision record: local import/library distribution is the primary app path; Twilio/AWS is a separate optional service lane; native SIM/accessory capture remains research-only until exact physical evidence exists; Remote Vault is optional and contract-first.
