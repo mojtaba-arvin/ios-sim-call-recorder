@@ -27,7 +27,7 @@ After export, the workflow extracts exactly one `.app` from the IPA and validate
 - The embedded provisioning profile passes the same date, Team ID, app ID, platform, distribution and certificate checks.
 - Every signed entitlement is present and allowed by the embedded profile, including exact app ID/team identity and `get-task-allow=false`.
 
-The artifact contains the IPA, `BUILD-INFO.txt`, and SHA-256 checksum. The provenance records commit, workflow run, bundle ID, version/build and verifier pass. The workflow never emits private key material or decoded provisioning profile contents to logs/artifacts.
+The artifact contains the IPA, `BUILD-INFO.txt`, `SIGNING-VERIFICATION.json`, and SHA-256 checksum. The sanitized JSON report records the certificate subject/team/fingerprint/validity/chain result, provisioning profile UUID/name/team/app ID/platform/creation/expiry and entitlement-key names, the signer-to-imported-certificate match, app bundle/platform/architecture, and the successful strict codesign verification. It deliberately omits private keys, passwords, full certificate blobs and decoded profile contents. The provenance records commit, workflow run, bundle ID, version/build, IPA hash and verifier pass.
 
 ## Deterministic fixture suite
 
