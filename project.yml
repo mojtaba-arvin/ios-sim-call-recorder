@@ -44,6 +44,8 @@ targets:
       - path: Apps/CallRecorderApp/Tests
     dependencies:
       - target: CallRecorderApp
+      - package: CallRecorderCore
+        product: CallRecorderCore
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mojtabaarvin.callrecorder.tests
