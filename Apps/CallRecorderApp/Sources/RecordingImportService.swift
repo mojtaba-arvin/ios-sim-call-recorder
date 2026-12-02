@@ -70,6 +70,26 @@ struct ImportedRecording: Codable, Identifiable, Equatable, Sendable {
     let durationSeconds: Double
     let importedAt: Date
     let contentSHA256: String?
+    /// User-selected import origin only; nil for legacy catalog entries whose origin is unknown.
+    let source: String?
+
+    init(
+        id: UUID,
+        fileExtension: String,
+        byteCount: Int64,
+        durationSeconds: Double,
+        importedAt: Date,
+        contentSHA256: String?,
+        source: String? = nil
+    ) {
+        self.id = id
+        self.fileExtension = fileExtension
+        self.byteCount = byteCount
+        self.durationSeconds = durationSeconds
+        self.importedAt = importedAt
+        self.contentSHA256 = contentSHA256
+        self.source = source
+    }
 }
 
 /// Owns user-mediated imports, app-private storage, catalog recovery and retention.
@@ -78,21 +98,25 @@ actor RecordingImportService {
     private let storageRootURL: URL?
     private let availableStorageProvider: (() throws -> Int64)?
     private let minimumFreeStorageBytes: Int64
+    private let copyOperation: ((URL, URL) throws -> Void)?
 
     init(
         storageRootURL: URL? = nil,
         minimumFreeStorageBytes: Int64 = 64 * 1_048_576,
-        availableStorageProvider: (() throws -> Int64)? = nil
+        availableStorageProvider: (() throws -> Int64)? = nil,
+        copyOperation: ((URL, URL) throws -> Void)? = nil
     ) {
         self.storageRootURL = storageRootURL
         self.minimumFreeStorageBytes = max(0, minimumFreeStorageBytes)
         self.availableStorageProvider = availableStorageProvider
+        self.copyOperation = copyOperation
     }
 
     func importRecording(
         from sourceURL: URL,
         source: RecordingImportSource
     ) async throws -> ImportedRecording {
+        try Task.checkCancellation()
         let didStartAccess = sourceURL.startAccessingSecurityScopedResource()
         defer {
             if didStartAccess {
@@ -140,7 +164,12 @@ actor RecordingImportService {
                 }
                 sourceByteCount = byteCount
                 try ensureAvailableStorage(for: byteCount)
-                try fileManager.copyItem(at: coordinatedURL, to: stagedURL)
+                try Task.checkCancellation()
+                if let copyOperation {
+                    try copyOperation(coordinatedURL, stagedURL)
+                } else {
+                    try fileManager.copyItem(at: coordinatedURL, to: stagedURL)
+                }
                 stagedFileExists = true
             } catch {
                 copyError = error
@@ -149,6 +178,7 @@ actor RecordingImportService {
 
         if let coordinationError { throw coordinationError }
         if let copyError { throw copyError }
+        try Task.checkCancellation()
         guard stagedFileExists else {
             throw RecordingImportServiceError.storageUnavailable
         }
@@ -215,7 +245,8 @@ actor RecordingImportService {
                 byteCount: entries[index].byteCount,
                 durationSeconds: entries[index].durationSeconds,
                 importedAt: entries[index].importedAt,
-                contentSHA256: existingDigest
+                contentSHA256: existingDigest,
+                source: entries[index].source
             )
             catalogNeedsSave = true
         }
@@ -229,7 +260,8 @@ actor RecordingImportService {
             byteCount: size,
             durationSeconds: duration,
             importedAt: Date(),
-            contentSHA256: contentDigest
+            contentSHA256: contentDigest,
+            source: source.rawValue
         )
         let finalURL = try recordingURL(for: entry)
 
