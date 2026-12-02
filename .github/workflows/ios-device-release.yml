@@ -165,7 +165,7 @@ jobs:
           mkdir -p "$IPA_ROOT"
           ditto -x -k "$IPA_PATH" "$IPA_ROOT"
           APP_PATHS=()
-          while IFS= read -r -d '' candidate; do APP_PATHS+=("$candidate"); done < <(find "$IPA_ROOT/Payload" -maxdepth 2 -type d -name '*.app' -print0)
+          while IFS= read -r -d '' candidate; do APP_PATHS+=("$candidate"); done < <(find "$IPA_ROOT/Payload" -type d -name '*.app' -prune -print0)
           if [ "${#APP_PATHS[@]}" -ne 1 ]; then
             echo "::error::Expected exactly one signed .app in IPA Payload; found ${#APP_PATHS[@]}."
             exit 1
@@ -181,7 +181,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          IPA_PATH="$(find "$RUNNER_TEMP/export" -maxdepth 1 -type f -name '*.ipa' -print -quit)"
+          IPA_PATH="$(find "$RUNNER_TEMP/export" -type f -name '*.ipa' -print -quit)"
           test -n "$IPA_PATH"
           {
             echo "Commit: $GITHUB_SHA"
@@ -208,17 +208,12 @@ jobs:
       - name: Remove signing material
         if: always()
         env:
-          KEYCHAIN_PATH: ${{ steps.signing.outputs.keychain_path }}
-          PROFILE_PATH: ${{ steps.signing.outputs.profile_path }}
-          CERTIFICATE_PEM: ${{ steps.signing.outputs.certificate_pem }}
+          KEYCHAIN_PATH: ${{ runner.temp }}/ios-release.keychain-db
+          CERTIFICATE_PATH: ${{ runner.temp }}/distribution.p12
+          PROFILE_PATH: ${{ runner.temp }}/app-store.mobileprovision
+          PROFILE_PLIST: ${{ runner.temp }}/profile.plist
+          CERTIFICATE_PEM: ${{ runner.temp }}/apple-distribution.pem
         run: |
           set +e
-          if [ -n "$KEYCHAIN_PATH" ]; then
-            security delete-keychain "$KEYCHAIN_PATH"
-          fi
-          if [ -n "$PROFILE_PATH" ]; then
-            rm -f "$PROFILE_PATH"
-          fi
-          if [ -n "$CERTIFICATE_PEM" ]; then
-            rm -f "$CERTIFICATE_PEM"
-          fi
+          security delete-keychain "$KEYCHAIN_PATH"
+          rm -f "$CERTIFICATE_PATH" "$PROFILE_PATH" "$PROFILE_PLIST" "$CERTIFICATE_PEM"
