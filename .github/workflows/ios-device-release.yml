@@ -76,10 +76,10 @@ jobs:
           openssl pkcs12 -in "$CERTIFICATE_PATH" -clcerts -nokeys -passin env:CERTIFICATE_PASSWORD -out "$CERTIFICATE_PEM"
           chmod 600 "$CERTIFICATE_PEM"
           security cms -D -i "$PROFILE_PATH" > "$PROFILE_PLIST"
-          python3 scripts/ios/verify_signed_ipa.py \\
-            --profile "$PROFILE_PATH" \\
-            --certificate-pem "$CERTIFICATE_PEM" \\
-            --team-id "$TEAM_ID" \\
+          python3 scripts/ios/verify_signed_ipa.py \
+            --profile "$PROFILE_PATH" \
+            --certificate-pem "$CERTIFICATE_PEM" \
+            --team-id "$TEAM_ID" \
             --bundle-id com.mojtabaarvin.callrecorder
           PROFILE_UUID=$(/usr/libexec/PlistBuddy -c 'Print UUID' "$PROFILE_PLIST")
           PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print Name' "$PROFILE_PLIST")
@@ -174,10 +174,10 @@ jobs:
             echo "::error::Expected exactly one signed .app in IPA Payload; found ${#APP_PATHS[@]}."
             exit 1
           fi
-          python3 scripts/ios/verify_signed_ipa.py \\
-            --app "${APP_PATHS[0]}" \\
-            --certificate-pem "$CERTIFICATE_PEM" \\
-            --team-id "$TEAM_ID" \\
+          python3 scripts/ios/verify_signed_ipa.py \
+            --app "${APP_PATHS[0]}" \
+            --certificate-pem "$CERTIFICATE_PEM" \
+            --team-id "$TEAM_ID" \
             --bundle-id com.mojtabaarvin.callrecorder
           shasum -a 256 "$IPA_PATH" > "$IPA_PATH.sha256"
 
