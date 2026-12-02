@@ -12,6 +12,7 @@ concurrency:
 
 jobs:
   signed-ipa:
+    if: github.ref == 'refs/heads/main'
     name: Archive and export signed iPhone app
     runs-on: macos-15
     timeout-minutes: 30
