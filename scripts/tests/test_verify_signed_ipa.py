@@ -1,13 +1,15 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
+import tempfile
 import sys
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ios"))
 
-from verify_signed_ipa import VerificationError, validate_signing_metadata
+from verify_signed_ipa import VerificationError, _write_report, validate_signing_metadata
 
 
 NOW = dt.datetime(2026, 12, 2, 12, 0, tzinfo=dt.timezone.utc)
@@ -177,6 +179,16 @@ class SignedIPAVerifierFixtureTests(unittest.TestCase):
         profile["Platform"] = ["macOS"]
         with self.assertRaisesRegex(VerificationError, "not for iOS"):
             self.verify(profile=profile)
+
+
+    def test_writes_parseable_sanitized_verification_report(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "report.json"
+            _write_report(path, {"bundle_identifier": BUNDLE, "verified": True})
+            self.assertEqual(
+                json.loads(path.read_text(encoding="utf-8")),
+                {"bundle_identifier": BUNDLE, "verified": True},
+            )
 
     def test_rejects_enterprise_or_ad_hoc_profile_for_app_store_connect(self) -> None:
         profile, _, _ = valid_fixtures()
