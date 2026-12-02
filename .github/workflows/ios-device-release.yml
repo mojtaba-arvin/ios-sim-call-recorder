@@ -80,7 +80,8 @@ jobs:
             --profile "$PROFILE_PATH" \
             --certificate-pem "$CERTIFICATE_PEM" \
             --team-id "$TEAM_ID" \
-            --bundle-id com.mojtabaarvin.callrecorder
+            --bundle-id com.mojtabaarvin.callrecorder \
+            --report-path "$RUNNER_TEMP/signing-preflight.json"
           PROFILE_UUID=$(/usr/libexec/PlistBuddy -c 'Print UUID' "$PROFILE_PLIST")
           PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print Name' "$PROFILE_PLIST")
           PROFILE_TEAM=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$PROFILE_PLIST")
@@ -178,7 +179,8 @@ jobs:
             --app "${APP_PATHS[0]}" \
             --certificate-pem "$CERTIFICATE_PEM" \
             --team-id "$TEAM_ID" \
-            --bundle-id com.mojtabaarvin.callrecorder
+            --bundle-id com.mojtabaarvin.callrecorder \
+            --report-path "$RUNNER_TEMP/export/SIGNING-VERIFICATION.json"
           shasum -a 256 "$IPA_PATH" > "$IPA_PATH.sha256"
 
       - name: Write build provenance
@@ -196,6 +198,7 @@ jobs:
             echo "Distribution: App Store Connect signed IPA"
             echo "IPA SHA-256: $(shasum -a 256 "$IPA_PATH" | awk '{print $1}')"
             echo "Signing verification: passed by scripts/ios/verify_signed_ipa.py"
+            echo "Verification report: SIGNING-VERIFICATION.json"
           } > "$RUNNER_TEMP/export/BUILD-INFO.txt"
 
       - name: Upload signed IPA
@@ -205,6 +208,7 @@ jobs:
           path: |
             ${{ runner.temp }}/export/*.ipa
             ${{ runner.temp }}/export/BUILD-INFO.txt
+            ${{ runner.temp }}/export/SIGNING-VERIFICATION.json
             ${{ runner.temp }}/export/*.sha256
           if-no-files-found: error
           retention-days: 14
@@ -216,8 +220,9 @@ jobs:
           CERTIFICATE_PATH: ${{ runner.temp }}/distribution.p12
           PROFILE_PATH: ${{ runner.temp }}/app-store.mobileprovision
           PROFILE_PLIST: ${{ runner.temp }}/profile.plist
+          PREFLIGHT_REPORT: ${{ runner.temp }}/signing-preflight.json
           CERTIFICATE_PEM: ${{ runner.temp }}/apple-distribution.pem
         run: |
           set +e
           security delete-keychain "$KEYCHAIN_PATH"
-          rm -f "$CERTIFICATE_PATH" "$PROFILE_PATH" "$PROFILE_PLIST" "$CERTIFICATE_PEM"
+          rm -f "$CERTIFICATE_PATH" "$PROFILE_PATH" "$PROFILE_PLIST" "$PREFLIGHT_REPORT" "$CERTIFICATE_PEM"
