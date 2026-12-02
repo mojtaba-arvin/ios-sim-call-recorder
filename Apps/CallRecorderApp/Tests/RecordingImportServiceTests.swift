@@ -1,4 +1,5 @@
 import AVFoundation
+import CallRecorderCore
 import XCTest
 @testable import CallRecorder
 
