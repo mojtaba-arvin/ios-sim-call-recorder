@@ -14,11 +14,14 @@ targets:
     platform: iOS
     sources:
       - path: Apps/CallRecorderApp/Sources
+      - path: Apps/Shared
     resources:
       - path: Apps/CallRecorderApp/Resources/PrivacyInfo.xcprivacy
     dependencies:
       - package: CallRecorderCore
         product: CallRecorderCore
+      - target: CallRecorderShareExtension
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mojtabaarvin.callrecorder
@@ -32,10 +35,39 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIUserInterfaceStyle: Automatic
         CODE_SIGNING_ALLOWED: NO
+        CODE_SIGN_ENTITLEMENTS: Apps/CallRecorderApp/Resources/CallRecorderApp.entitlements
     scheme:
       testTargets:
         - CallRecorderAppTests
       gatherCoverageData: false
+
+  CallRecorderShareExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Apps/ShareExtension/Sources
+      - path: Apps/Shared
+    dependencies:
+      - package: CallRecorderCore
+        product: CallRecorderCore
+    info:
+      properties:
+        NSExtension:
+          NSExtensionAttributes:
+            NSExtensionActivationRule: 'SUBQUERY(extensionItems, $item, SUBQUERY($item.attachments, $attachment, ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.audio").@count > 0).@count > 0'
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mojtabaarvin.callrecorder.share
+        PRODUCT_NAME: CallRecorderShareExtension
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGN_ENTITLEMENTS: Apps/ShareExtension/Resources/ShareExtension.entitlements
 
   CallRecorderAppTests:
     type: bundle.unit-test
