@@ -310,6 +310,37 @@ final class RecordingImportServiceTests: XCTestCase {
         XCTAssertEqual(Set(library.map(\.fileExtension)), Set(["m4a", "wav", "caf", "aiff"]))
     }
 
+    func testTruncatedM4APayloadIsRejectedWithoutPartialCatalogOrMedia() async throws {
+        let validURL = temporaryRoot.appendingPathComponent("valid.m4a")
+        try writeValidAudio(to: validURL, container: .m4a)
+        let validData = try Data(contentsOf: validURL)
+        XCTAssertGreaterThan(validData.count, 128)
+        let truncatedURL = temporaryRoot.appendingPathComponent("truncated.m4a")
+        try Data(validData.prefix(validData.count * 3 / 4)).write(to: truncatedURL)
+
+        let service = RecordingImportService(storageRootURL: temporaryRoot)
+        do {
+            _ = try await service.importRecording(from: truncatedURL, source: .filesApp)
+            XCTFail("A truncated compressed M4A payload must not be committed")
+        } catch let error as RecordingImportServiceError {
+            guard case .unreadableAudio = error else {
+                return XCTFail("Expected unreadableAudio, got \(error)")
+            }
+        }
+
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(
+            at: stagingDirectory,
+            includingPropertiesForKeys: nil
+        ).isEmpty)
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(
+            at: recordingsDirectory,
+            includingPropertiesForKeys: nil
+        ).isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(
+            atPath: catalogDirectory.appendingPathComponent("recordings.json").path
+        ))
+    }
+
     func testTruncatedAudioPayloadIsRejectedAndStagingIsCleaned() async throws {
         let validURL = temporaryRoot.appendingPathComponent("valid.wav")
         try writeValidWAV(to: validURL)
