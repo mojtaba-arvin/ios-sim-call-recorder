@@ -38,33 +38,39 @@ final class AudioVaultAcceptanceUITests: XCTestCase {
         let search = app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
-        search.typeText("0:02")
+        search.typeText("0:12")
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(rows.firstMatch.label.contains("duration 0:02"))
+        XCTAssertTrue(rows.firstMatch.label.contains("duration 0:12"))
 
         search.buttons["Clear text"].tap()
         search.typeText("0:01")
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(rows.firstMatch.label.contains("duration 0:01"))
         search.buttons["Clear text"].tap()
+        let cancelSearch = app.buttons["Cancel"]
+        XCTAssertTrue(cancelSearch.waitForExistence(timeout: 5))
+        cancelSearch.tap()
 
-        app.buttons["Recording retention settings"].tap()
+        let retentionSettings = app.buttons["library.retentionSettingsButton"]
+        XCTAssertTrue(retentionSettings.waitForExistence(timeout: 5))
+        XCTAssertTrue(retentionSettings.isHittable)
+        retentionSettings.tap()
         let sortPicker = app.buttons["Sort recordings"]
         XCTAssertTrue(sortPicker.waitForExistence(timeout: 5))
         sortPicker.tap()
         let oldest = app.buttons["Oldest first"]
         XCTAssertTrue(oldest.waitForExistence(timeout: 5))
         oldest.tap()
-        XCTAssertTrue(rows.firstMatch.label.contains("duration 0:02"))
+        XCTAssertTrue(rows.firstMatch.label.contains("duration 0:12"))
 
-        app.buttons["Recording retention settings"].tap()
+        retentionSettings.tap()
         sortPicker.tap()
         let longest = app.buttons["Longest first"]
         XCTAssertTrue(longest.waitForExistence(timeout: 5))
         longest.tap()
-        XCTAssertTrue(rows.firstMatch.label.contains("duration 0:02"))
+        XCTAssertTrue(rows.firstMatch.label.contains("duration 0:12"))
 
-        app.buttons["Recording retention settings"].tap()
+        retentionSettings.tap()
         let retentionPicker = app.buttons["Automatically delete recordings"]
         XCTAssertTrue(retentionPicker.waitForExistence(timeout: 5))
         retentionPicker.tap()
@@ -78,30 +84,31 @@ final class AudioVaultAcceptanceUITests: XCTestCase {
         let search = app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
-        search.typeText("0:02")
+        search.typeText("0:12")
 
         let row = app.descendants(matching: .any)
             .matching(identifier: "library.recordingSummary").firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
-        XCTAssertTrue(row.label.contains("duration 0:02"))
+        XCTAssertTrue(row.label.contains("duration 0:12"))
 
-        let play = app.buttons.matching(
-            NSPredicate(format: "label BEGINSWITH %@", "Play ")
-        ).firstMatch
+        let play = app.buttons["library.recordingPlaybackButton"]
         XCTAssertTrue(play.waitForExistence(timeout: 5))
         play.tap()
 
-        let pause = app.buttons["Pause playback"]
-        XCTAssertTrue(pause.waitForExistence(timeout: 5))
+        let playbackToggle = app.buttons["library.playbackToggleButton"]
+        XCTAssertTrue(playbackToggle.waitForExistence(timeout: 5))
+        XCTAssertEqual(playbackToggle.label, "Pause playback")
         let status = app.descendants(matching: .any)
             .matching(identifier: "library.status").firstMatch
         XCTAssertTrue(status.label.contains("Playing selected recording"))
 
-        pause.tap()
-        let resume = app.buttons["Resume playback"]
-        XCTAssertTrue(resume.waitForExistence(timeout: 5))
-        resume.tap()
-        XCTAssertTrue(pause.waitForExistence(timeout: 5))
+        playbackToggle.tap()
+        XCTAssertEqual(playbackToggle.label, "Resume playback")
+        playbackToggle.tap()
+        let pauseAgain = app.buttons.matching(
+            NSPredicate(format: "identifier == %@ AND label == %@", "library.playbackToggleButton", "Pause playback")
+        ).firstMatch
+        XCTAssertTrue(pauseAgain.waitForExistence(timeout: 5))
     }
 
     func testOutgoingShareSheetCanBeOpenedAndDismissedWithoutDeletingRecording() {
