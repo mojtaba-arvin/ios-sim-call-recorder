@@ -777,3 +777,68 @@ final class PlaybackRequestGateTests: XCTestCase {
         XCTAssertFalse(gate.isCurrent(request))
     }
 }
+
+
+final class RecordingLibraryQueryTests: XCTestCase {
+    func testSearchMatchesFileExtensionWithoutCaseSensitivity() {
+        let wav = entry(fileExtension: "wav")
+        let m4a = entry(fileExtension: "m4a")
+
+        let result = RecordingLibraryQuery.filterAndSort([wav, m4a], query: " WAV ", sortOrder: "newest")
+
+        XCTAssertEqual(result.map(\.id), [wav.id])
+    }
+
+    func testSearchMatchesFormattedDurationAndSize() {
+        let long = entry(byteCount: 3 * 1_048_576, durationSeconds: 150)
+        let short = entry(byteCount: 512_000, durationSeconds: 30)
+
+        XCTAssertEqual(
+            RecordingLibraryQuery.filterAndSort([long, short], query: "2:30", sortOrder: "newest").map(\.id),
+            [long.id]
+        )
+        XCTAssertEqual(
+            RecordingLibraryQuery.filterAndSort([long, short], query: "3.0 MB", sortOrder: "newest").map(\.id),
+            [long.id]
+        )
+    }
+
+    func testSortOrdersNewestOldestLongestAndLargest() {
+        let older = entry(importedAt: Date(timeIntervalSince1970: 100), byteCount: 1_000, durationSeconds: 20)
+        let newer = entry(importedAt: Date(timeIntervalSince1970: 200), byteCount: 3_000, durationSeconds: 10)
+        let longer = entry(importedAt: Date(timeIntervalSince1970: 150), byteCount: 2_000, durationSeconds: 40)
+        let recordings = [older, newer, longer]
+
+        XCTAssertEqual(RecordingLibraryQuery.filterAndSort(recordings, query: "", sortOrder: "newest").map(\.id), [newer.id, longer.id, older.id])
+        XCTAssertEqual(RecordingLibraryQuery.filterAndSort(recordings, query: "", sortOrder: "oldest").map(\.id), [older.id, longer.id, newer.id])
+        XCTAssertEqual(RecordingLibraryQuery.filterAndSort(recordings, query: "", sortOrder: "longest").map(\.id), [longer.id, older.id, newer.id])
+        XCTAssertEqual(RecordingLibraryQuery.filterAndSort(recordings, query: "", sortOrder: "largest").map(\.id), [newer.id, longer.id, older.id])
+    }
+
+    func testEqualSortKeysUseStableIdentifierTieBreak() {
+        let first = entry(id: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!)
+        let second = entry(id: UUID(uuidString: "00000000-0000-0000-0000-000000000002")!)
+
+        let result = RecordingLibraryQuery.filterAndSort([second, first], query: "", sortOrder: "newest")
+
+        XCTAssertEqual(result.map(\.id), [first.id, second.id])
+    }
+
+    private func entry(
+        id: UUID = UUID(),
+        fileExtension: String = "m4a",
+        importedAt: Date = Date(timeIntervalSince1970: 100),
+        byteCount: Int64 = 1_000,
+        durationSeconds: Double = 60
+    ) -> ImportedRecording {
+        ImportedRecording(
+            id: id,
+            fileExtension: fileExtension,
+            byteCount: byteCount,
+            durationSeconds: durationSeconds,
+            importedAt: importedAt,
+            contentSHA256: nil,
+            source: "filesApp"
+        )
+    }
+}
