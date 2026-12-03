@@ -14,10 +14,7 @@ final class AudioVaultAcceptanceUITests: XCTestCase {
             app.launchArguments.append("--ui-testing-seed-recording")
         }
         if accessibilitySize {
-            app.launchArguments += [
-                "-UIPreferredContentSizeCategoryName",
-                "UICTContentSizeCategoryAccessibilityXXXL"
-            ]
+            app.launchArguments.append("--ui-testing-accessibility-size")
         }
         app.launch()
     }
