@@ -117,12 +117,12 @@ class WorkerTests(unittest.TestCase):
             Result("deferred", "twilio_temporarily_unavailable"),
             Result("deferred", "twilio_temporarily_unavailable"),
             Result("reconciliation_required", "provider_outcome_unknown"),
-            Result("deferred", "invalid code\nwith injected text"),
+            Result("deferred", "invalid code\\nwith injected text"),
         ])
         worker = SupervisedOutboxWorker(
             dispatcher=dispatcher,
             worker_id="worker-private-hostname",
-            batch_size=3,
+            batch_size=4,
         )
         with self.assertLogs("bridge.worker", level="INFO") as captured:
             worker.run_once()
@@ -133,9 +133,11 @@ class WorkerTests(unittest.TestCase):
             {"event": "worker_error_category", "error_code": "provider_outcome_unknown", "count": 1},
             {"event": "worker_error_category", "error_code": "twilio_temporarily_unavailable", "count": 2},
         ])
-        self.assertNotIn("worker-private-hostname", captured.output[0])
-        self.assertNotIn("command_id", " ".join(captured.output))
-        self.assertNotIn("session_id", " ".join(captured.output))
+        joined_logs = " ".join(captured.output)
+        self.assertNotIn("worker-private-hostname", joined_logs)
+        self.assertNotIn("injected text", joined_logs)
+        self.assertNotIn("command_id", joined_logs)
+        self.assertNotIn("session_id", joined_logs)
 
     def test_invalid_poll_interval_is_rejected(self):
         with self.assertRaises(ValueError):
