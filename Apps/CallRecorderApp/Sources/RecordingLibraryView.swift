@@ -293,6 +293,9 @@ struct RecordingLibraryView: View {
                 stopPlayback()
             }
         }
+        .modifier(AccessibilityUITestDynamicType(
+            enabled: ProcessInfo.processInfo.arguments.contains("--ui-testing-accessibility-size")
+        ))
     }
 
     private var playbackControls: some View {
@@ -725,6 +728,19 @@ struct RecordingLibraryView: View {
 
     private func formattedSize(_ byteCount: Int64) -> String {
         String(format: "%.1f MB", Double(byteCount) / 1_048_576)
+    }
+}
+
+private struct AccessibilityUITestDynamicType: ViewModifier {
+    let enabled: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if enabled {
+            content.environment(\\.dynamicTypeSize, .accessibility5)
+        } else {
+            content
+        }
     }
 }
 
