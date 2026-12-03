@@ -1341,7 +1341,7 @@ resource "aws_cloudwatch_dashboard" "operations" {
             [".", "WorkerHeartbeat", { stat = "Sum" }],
             [".", "WorkerCycleDurationMs", { stat = "Maximum" }],
             {
-              expression = "SEARCH('{ ${local.name}/Outbox,ErrorCode } MetricName=\"ProviderCommandFailures\"', 'Sum', 300)"
+              expression = "SEARCH('{${local.name}/Outbox,ErrorCode} MetricName=\"ProviderCommandFailures\"', 'Sum', 300)"
               id         = "e1"
               label      = "Provider command failures by category"
             },
