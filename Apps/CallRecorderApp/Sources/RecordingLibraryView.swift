@@ -675,14 +675,17 @@ struct RecordingLibraryView: View {
     }
 
     private func processSharedImports() async {
+        // App activation and the initial task can overlap. Serialize inbox
+        // consumption so one manifest cannot be imported/removed twice.
+        guard !isImporting else { return }
+        isImporting = true
+        defer { isImporting = false }
+
         guard let inbox = try? ShareImportInbox.appGroup() else { return }
 
         do {
             let pendingItems = try inbox.pendingItems()
             guard !pendingItems.isEmpty else { return }
-
-            isImporting = true
-            defer { isImporting = false }
 
             var importedCount = 0
             var duplicateCount = 0
@@ -701,11 +704,12 @@ struct RecordingLibraryView: View {
                     duplicateCount += 1
                     inbox.remove(item)
                 } catch {
+                    // Preserve the staged original on storage/provider/transient
+                    // failures; the next activation can retry without data loss.
                     failures.append(ImportFileFailure(
                         fileName: "Shared audio file (\(item.fileExtension.uppercased()))",
                         message: error.localizedDescription
                     ))
-                    inbox.remove(item)
                 }
             }
 
@@ -715,6 +719,9 @@ struct RecordingLibraryView: View {
                 failures: failures
             )
             statusMessage = report.statusMessage
+            if !failures.isEmpty {
+                statusMessage += " Failed shared items were kept in the private inbox for retry."
+            }
             isError = report.isError
             announceStatus(statusMessage, isError: isError)
         } catch {
