@@ -1,0 +1,93 @@
+import XCTest
+
+final class AudioVaultAcceptanceUITests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        app = XCUIApplication()
+    }
+
+    private func launch(seedRecording: Bool = false, accessibilitySize: Bool = false) {
+        app.launchArguments = ["--ui-testing"]
+        if seedRecording {
+            app.launchArguments.append("--ui-testing-seed-recording")
+        }
+        if accessibilitySize {
+            app.launchArguments += [
+                "-UIPreferredContentSizeCategoryName",
+                "UICTContentSizeCategoryAccessibilityXXXL"
+            ]
+        }
+        app.launch()
+    }
+
+    func testInitialLibraryExposesAccessibleImportAndStatus() {
+        launch()
+
+        let importButton = app.buttons["library.importButton"]
+        XCTAssertTrue(importButton.waitForExistence(timeout: 10))
+        XCTAssertEqual(importButton.label, "Import Audio File")
+        XCTAssertTrue(importButton.isHittable)
+        XCTAssertTrue(app.staticTexts["library.status"].exists)
+        XCTAssertTrue(app.staticTexts["No recordings yet"].exists)
+    }
+
+    func testSearchAndSortControlsAreAvailableForImportedRecording() {
+        launch(seedRecording: true)
+
+        let summary = app.descendants(matching: .any)
+            .matching(identifier: "library.recordingSummary").firstMatch
+        XCTAssertTrue(summary.waitForExistence(timeout: 10))
+
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("wav")
+        XCTAssertTrue(summary.waitForExistence(timeout: 5))
+        search.buttons["Clear text"].tap()
+
+        app.buttons["Recording retention settings"].tap()
+        let oldest = app.buttons["Oldest first"]
+        XCTAssertTrue(oldest.waitForExistence(timeout: 5))
+        oldest.tap()
+        app.buttons["Recording retention settings"].tap()
+        let never = app.buttons["Never"]
+        XCTAssertTrue(never.waitForExistence(timeout: 5))
+        never.tap()
+        XCTAssertTrue(summary.exists)
+    }
+
+    func testOutgoingShareSheetCanBeOpenedAndDismissedWithoutDeletingRecording() {
+        launch(seedRecording: true)
+
+        let summary = app.descendants(matching: .any)
+            .matching(identifier: "library.recordingSummary").firstMatch
+        XCTAssertTrue(summary.waitForExistence(timeout: 10))
+
+        let share = app.buttons["library.shareButton"].firstMatch
+        XCTAssertTrue(share.waitForExistence(timeout: 5))
+        share.tap()
+
+        let activityList = app.otherElements["ActivityListView"]
+        XCTAssertTrue(activityList.waitForExistence(timeout: 10))
+        activityList.swipeDown()
+
+        XCTAssertTrue(summary.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["library.shareButton"].firstMatch.exists)
+    }
+
+    func testAccessibilityDynamicTypeKeepsPrimaryImportActionReachable() {
+        launch(seedRecording: true, accessibilitySize: true)
+
+        let importButton = app.buttons["library.importButton"]
+        XCTAssertTrue(importButton.waitForExistence(timeout: 10))
+        XCTAssertTrue(importButton.isHittable)
+
+        let summary = app.descendants(matching: .any)
+            .matching(identifier: "library.recordingSummary").firstMatch
+        XCTAssertTrue(summary.waitForExistence(timeout: 5))
+        XCTAssertTrue(summary.label.contains("duration"))
+        XCTAssertTrue(summary.label.contains("size"))
+    }
+}
