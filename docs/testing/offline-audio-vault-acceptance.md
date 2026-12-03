@@ -4,7 +4,7 @@
 
 ## Automated acceptance matrix
 
-The app-owned XCTest target is `CallRecorderAppTests`, currently backed by `Apps/CallRecorderApp/Tests/RecordingImportServiceTests.swift`. Tests use generated local WAV fixtures and isolated temporary directories; no private audio, credentials, network service, or live provider is used.
+The app has two automated test targets: `CallRecorderAppTests` (service/unit tests in `Apps/CallRecorderApp/Tests/RecordingImportServiceTests.swift`) and `CallRecorderAppUITests` (simulator UI acceptance in `Apps/CallRecorderApp/UITests/AudioVaultAcceptanceUITests.swift`). Both use generated synthetic WAV fixtures and local app storage; no private audio, credentials, network service, or live provider is used.
 
 | Capability / failure | Automated evidence | Current status / boundary |
 |---|---|---|
@@ -15,7 +15,7 @@ The app-owned XCTest target is `CallRecorderAppTests`, currently backed by `Apps
 | Library / catalog | `testFirstImportSeedsKnownGoodBackup`, `testCorruptPrimaryRestoresValidatedBackup`, `testMissingCatalogCopiesFailClosedWhenManagedMediaExists`, `testInvalidPrimaryAndBackupFailClosedWithoutDeletingMedia`, `testInvalidCatalogExtensionFailsClosedBeforePathConstruction` | Local catalog and fail-closed recovery covered |
 | Playback lookup | `testLongAudioIsDecodedInBoundedChunks` | Decoding and private playback URL covered; audible playback/audio routes need physical-device verification |
 | Playback request lifecycle | `testNewPlaybackRequestInvalidatesEarlierLookup`, `testStaleLookupCompletionCannotClearNewerPlaybackRequest`, `testDeleteInvalidatesOnlyTheMatchingInFlightPlaybackRequest`, `testRetentionReconciliationInvalidatesOnlyMissingRecording`, `testViewTeardownInvalidatesAllPlaybackRequests`, `testFinishingCurrentPlaybackRequestClearsGate` | Stale asynchronous AVPlayer file lookups are rejected after a newer request, delete, retention reconciliation or teardown; does not prove audible output, route changes or interruption behavior |
-| Outgoing share/export | App presents `UIActivityViewController` for the selected private media URL | Implementation inspected; actual destination-provider behavior and cancellation require device testing |
+| Outgoing share/export | `testOutgoingShareSheetCanBeOpenedAndDismissedWithoutDeletingRecording` exercises the system share sheet with a generated fixture | Simulator verifies presentation/dismissal and library preservation; actual destination-provider write/read remains device-only |
 | Delete | `testDeleteRemovesManagedMediaAndCatalogEntry` | Media and catalog removal covered |
 | Retention | `testRetentionRemovesExpiredMediaAndCatalogEntry` | Deterministic expiry and deletion covered |
 | Interrupted operation recovery | `testMaintenanceRemovesOnlyKnownOrphansAndAbandonedStaging`, `testPartialCopyFailureRemovesStagedBytesAndDoesNotCommit` | Simulated partial copy cleanup and next-maintenance reconciliation covered; process kill/OS lease expiry require device testing |
@@ -25,9 +25,15 @@ The app-owned XCTest target is `CallRecorderAppTests`, currently backed by `Apps
 | Insufficient storage | `testLowStorageIsReportedBeforeCopyAndStagingRemainsEmpty` | Available-space provider is injected; actual device free-space behavior needs device testing |
 | Import provenance | `testImportPersistsUserSelectedSourceWithoutInventingCallMetadata`, `testInvalidCatalogImportSourceFailsClosed` | Persists and validates only user-selected source category; legacy records remain unknown (`nil`) rather than receiving fabricated origin data |
 
+## Simulator UI acceptance
+
+`CallRecorderAppUITests` is included in the `CallRecorderApp` scheme alongside the app-hosted unit tests. The Debug-only `--ui-testing` launch hook clears only the app's own Application Support vault; `--ui-testing-seed-recording` creates and imports ordered one- and two-second silent synthetic WAV fixtures. These arguments are not used in Release builds and never access user-selected or private audio.
+
+The UI suite verifies initial import/status accessibility, search filtering, deterministic newest/oldest/longest ordering and retention controls, outgoing share-sheet presentation/dismissal without deleting the item, and primary-action reachability at an accessibility Dynamic Type size. This is simulator accessibility-tree evidence, not a substitute for VoiceOver interaction on a physical iPhone.
+
 ## Offline boundary
 
-- `project.yml` defines only the iOS app target, app-hosted XCTest target and local `CallRecorderCore` package dependency.
+- `project.yml` defines the iOS app target, app-hosted unit-test target, dedicated UI-test target and local `CallRecorderCore` package dependency.
 - `Packages/CallRecorderCore/Package.swift` has no external package dependencies.
 - The app source search found no `URLSession` references. The local import, catalog, playback, delete and export path does not call backend endpoints.
 - `.github/workflows/release-preflight.yml` is the canonical automatic PR/main gate for app-hosted XCTest on named iPhone 16 and iPhone 16 Pro simulator destinations. `.github/workflows/ios-app.yml` remains available through manual dispatch for focused app-only diagnostics; it is not an automatic duplicate. Neither path installs or invokes Python/Twilio/AWS/Terraform/backend services in the app runtime or requires their secrets.
