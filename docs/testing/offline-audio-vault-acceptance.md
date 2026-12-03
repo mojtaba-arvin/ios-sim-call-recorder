@@ -4,11 +4,12 @@
 
 ## Automated acceptance matrix
 
-The app has two automated test targets: `CallRecorderAppTests` (service/unit tests in `Apps/CallRecorderApp/Tests/RecordingImportServiceTests.swift`) and `CallRecorderAppUITests` (simulator UI acceptance in `Apps/CallRecorderApp/UITests/AudioVaultAcceptanceUITests.swift`). Both use generated synthetic WAV fixtures and local app storage; no private audio, credentials, network service, or live provider is used.
+The app has two automated test targets: `CallRecorderAppTests` (service/unit tests in `Apps/CallRecorderApp/Tests/RecordingImportServiceTests.swift`) and `CallRecorderAppUITests` (simulator UI acceptance in `Apps/CallRecorderApp/UITests/AudioVaultAcceptanceUITests.swift`). Current service and UI fixtures use generated synthetic WAV and local app storage; no private audio, credentials, network service, or live provider is used. Broader real-container decoding is tracked independently in [#217](https://github.com/mojtaba-arvin/ios-sim-call-recorder/issues/217) and must not be inferred from WAV-only coverage.
 
 | Capability / failure | Automated evidence | Current status / boundary |
 |---|---|---|
 | Files import | `testFirstImportSeedsKnownGoodBackup`, `testLongAudioIsDecodedInBoundedChunks` | Service-level local file import covered; real Files/File Provider security-scoped behavior still requires iPhone testing |
+| Actual container decoding | Existing service coverage exercises WAV; [#217 / PR #220](https://github.com/mojtaba-arvin/ios-sim-call-recorder/pull/220) is adding full-import AVFoundation fixtures for M4A, WAV, CAF and AIFF plus truncated M4A rejection | In progress; MP3 valid-payload decode and final exact-head CI remain outstanding; do not claim all advertised containers are verified |
 | Multi-select / per-file reporting | `testImportBatchReportListsEveryFailureSeparately`; `ImportBatchReport` is used by the sequential per-URL loop | All file failures are listed separately in the transient status message; UI-level multi-selection still needs manual device verification |
 | Incoming Share Sheet import | No Share Extension target or share-extension entry point in `project.yml` | Not implemented; do not claim support. Outgoing share/export is implemented separately |
 | Duplicate detection | `testIdenticalAudioIsNotImportedTwiceEvenWhenFilenameDiffers`, `testConcurrentImportsOfIdenticalAudioCommitExactlyOneItem` | Deterministic SHA-256 deduplication covered |
