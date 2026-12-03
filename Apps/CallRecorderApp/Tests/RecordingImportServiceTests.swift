@@ -208,7 +208,7 @@ final class RecordingImportServiceTests: XCTestCase {
             XCTFail("Deleted recordings must no longer resolve for playback or export")
         } catch let error as RecordingImportServiceError {
             guard case .recordingNotFound = error else {
-                return XCTFail("Expected recordingNotFound, got \\(error)")
+                return XCTFail("Expected recordingNotFound, got \(error)")
             }
         }
     }
@@ -281,6 +281,67 @@ final class RecordingImportServiceTests: XCTestCase {
             includingPropertiesForKeys: nil
         )
         XCTAssertTrue(stagedFiles.isEmpty)
+    }
+
+    func testImportDecodesDeterministicM4AWAVCAFAndAIFFFixtures() async throws {
+        // Synthetic AAC/PCM fixtures are generated with AVFoundation. MP3 uses a tiny
+        // embedded synthetic 440 Hz tone because AVFoundation has no portable MP3 encoder.
+        for container in RecordingAudioContainer.allCases {
+            let sourceURL = temporaryRoot.appendingPathComponent("fixture.\(container.rawValue)")
+            if container == .mp3 {
+                try writeValidMP3(to: sourceURL)
+            } else {
+                try writeValidAudio(to: sourceURL, container: container)
+            }
+
+            let service = RecordingImportService(storageRootURL: temporaryRoot)
+            let imported = try await service.importRecording(from: sourceURL, source: .filesApp)
+            XCTAssertEqual(imported.fileExtension, container.rawValue)
+            XCTAssertGreaterThan(imported.durationSeconds, 0)
+
+            let managedURL = try await service.playbackURL(for: imported.id)
+            let decoded = try AVAudioFile(forReading: managedURL)
+            let buffer = try XCTUnwrap(AVAudioPCMBuffer(
+                pcmFormat: decoded.processingFormat,
+                frameCapacity: AVAudioFrameCount(min(decoded.length, 4_096))
+            ))
+            try decoded.read(into: buffer)
+            XCTAssertGreaterThan(buffer.frameLength, 0, "Imported \(container.rawValue) must decode actual frames")
+        }
+
+        let library = try await RecordingImportService(storageRootURL: temporaryRoot).recordings()
+        XCTAssertEqual(Set(library.map(\.fileExtension)), Set(["m4a", "mp3", "wav", "caf", "aiff"]))
+    }
+
+    func testTruncatedM4APayloadIsRejectedWithoutPartialCatalogOrMedia() async throws {
+        let validURL = temporaryRoot.appendingPathComponent("valid.m4a")
+        try writeValidAudio(to: validURL, container: .m4a)
+        let validData = try Data(contentsOf: validURL)
+        XCTAssertGreaterThan(validData.count, 128)
+        let truncatedURL = temporaryRoot.appendingPathComponent("truncated.m4a")
+        try Data(validData.prefix(validData.count * 3 / 4)).write(to: truncatedURL)
+
+        let service = RecordingImportService(storageRootURL: temporaryRoot)
+        do {
+            _ = try await service.importRecording(from: truncatedURL, source: .filesApp)
+            XCTFail("A truncated compressed M4A payload must not be committed")
+        } catch let error as RecordingImportServiceError {
+            guard case .unreadableAudio = error else {
+                return XCTFail("Expected unreadableAudio, got \(error)")
+            }
+        }
+
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(
+            at: stagingDirectory,
+            includingPropertiesForKeys: nil
+        ).isEmpty)
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(
+            at: recordingsDirectory,
+            includingPropertiesForKeys: nil
+        ).isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(
+            atPath: catalogDirectory.appendingPathComponent("recordings.json").path
+        ))
     }
 
     func testTruncatedAudioPayloadIsRejectedAndStagingIsCleaned() async throws {
@@ -532,7 +593,7 @@ final class RecordingImportServiceTests: XCTestCase {
             XCTFail("Unknown provenance must not be accepted as an imported-media source")
         } catch let error as RecordingImportServiceError {
             guard case .catalogCorrupted = error else {
-                return XCTFail("Expected catalogCorrupted, got \\(error)")
+                return XCTFail("Expected catalogCorrupted, got \(error)")
             }
         }
     }
@@ -612,7 +673,7 @@ final class RecordingImportServiceTests: XCTestCase {
                 } catch RecordingImportServiceError.duplicateRecording {
                     return "duplicate"
                 } catch {
-                    return "error: \\(error)"
+                    return "error: \(error)"
                 }
             }
             group.addTask {
@@ -622,7 +683,7 @@ final class RecordingImportServiceTests: XCTestCase {
                 } catch RecordingImportServiceError.duplicateRecording {
                     return "duplicate"
                 } catch {
-                    return "error: \\(error)"
+                    return "error: \(error)"
                 }
             }
 
@@ -649,6 +710,70 @@ final class RecordingImportServiceTests: XCTestCase {
         )
         XCTAssertEqual(storedFiles.count, 1)
         XCTAssertTrue(stagedFiles.isEmpty)
+    }
+
+    private func writeValidMP3(to url: URL) throws {
+        // Generated offline with FFmpeg/libmp3lame: 440 Hz sine, 0.5 s, mono,
+        // 8 kHz, 16 kbit/s. This is synthetic test media, not a third-party recording.
+        let fixture = """
+        /+MoxAAdKKqIX08AAAubclAAfv379+/f3vSA8ePHjylLv379+/34bJBL+F+A7gLYEMMM463o8ePAQrB8/lDnygf6PfrBw5iAH31g4GMgD76wIc0A/yju/B8HAQBAEAQB8HwfB8CAgCAIBgHwfD8oCAY3/+D4PgQEAQBBwHB8H31Agk0i7wBAyE3/////AABM/+MoxA4dqdpsAZyQAAwRCoEMFhL9/j//5iMdGBA2eoVRocvaToPVpIIKHiEBndKWBiGARoHkgbSGzBZEFhX/4pEPlDVo5QoIUEQ0XL//4uUmhzhziiRUipkRYi3//+Yl0umReLyJdLqQNf/iUJA0JTp7///sXS8AB+MQMAavoI9FC+rcQsACAOAYBeATABAG/+MoxBofYmYmPdcQAEBgBoBwBgP4HkBgmoIUBgpIXkBhNK18Bh+QWMBg/4HQBgVIFYBgKYAyBgA4BSBgHQA2BgBwAqA0AAFv+t/J8n2+3g39v/Uf/z//f7e7eX7/+C1aft++vXlNOSyf9et1Gj7dmcX/oP//+m7//rf//6k+7BgACpg6HxiQOpkGRRm2cRpc/+MoxB8iDEoAAO/ogKWb/y8YkgPBnLV7c5qlwvOYeqDzGDKAXI8CdBBXA4NwDdPwNCyEeI29Z/0m8z9T/bzB/P/bzpb/8nPpet/X9n8/51/V8m/o/P+dbzR/f1q86/oP5f9Zt6z3lB/T/9P5ZevS9Rv99W/ndarON5Z/9ZbUiAgIAYJGoGEicBEYgHKgDbqP/+MoxBkgVGIEAK/qgAPjXwxFUUzOQwmbzUYRDEw8gGIMG9A8TBAAMoDQCWAyyaQMVDwDCIvFytb1n/O/MPv9uxk3t/50//5X+3rf1/V9D1t6m81bzb1v535k3t8951/OfMPWVPWe8pN6H/r+z+j60vv6vofNqkeAAoy6U8A7er1t/cehDQJAIAIKgYMEIGBS/+MoxBoYOa4uXK/kgIAALcwAMKCMCwS4jAUwfokAoQQAiGAEgDYBZgvAMMPCW/9/b537fb02//63/81+3Ttzu71aPt2/dW+vL4hyWHt/r1atH2fd/98///v//////75+AEADDAMAEwwDIAFMBRAYzAngJAwC4D9MJTDOTD4xpE0/1BLM5WD9jBFAMgwGQBvM/+MoxDwbUKYYAV8QAApQEswCkBdMAhABgEAKGAGADEod31atGjbu9fy3/+/d69OjTu/316sjks7/6nV6//tV/////zCAJjCQEkzDB4LP//3namTDAIAgFDCQRDFQTvMDQPPqH9MdwTfsGBgeI64YwA4YkBIY+F4dleaYKAb+T6SDOwG/igctqAcrAFJgZ0mA/+MoxFEuo8JUAZ2gAMC/9rNtBCBAxIcLHxEwbLDGYoULI//t/h04xoYrEAxzQ+MTmQUQuKX////IiK3FxkiMuMmSwy44yQIGOP////yQIeQckCbIORApkTIgUyfIgd//////J8iB0nyIHSfIgiXyIIm5OMbk4eWqFOS7bbgAf7MzMv7MzMpcYMzNxgICFUKA/+MoxBkc6LbBv8MIAoE36qoCDT1gqCwNQVBUGnwVBY9WCoNB2CoLA08qCoNA08SgsDQdgqDQNHoLA0DWIgaPYiBrUDR7LA1xEe1A1yx7iL3//lgaBqIgaBoOQaBoGnKBoGgZiIGgaOpMQU1FMy4xMDCqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
+        """
+        let data = try XCTUnwrap(Data(base64Encoded: fixture))
+        try data.write(to: url, options: .atomic)
+
+        let decoded = try AVAudioFile(forReading: url)
+        XCTAssertGreaterThan(decoded.length, 0)
+        XCTAssertEqual(decoded.processingFormat.sampleRate, 8_000, accuracy: 1)
+        XCTAssertEqual(decoded.processingFormat.channelCount, 1)
+    }
+
+    private func writeValidAudio(
+        to url: URL,
+        container: RecordingAudioContainer,
+        durationSeconds: Int = 1
+    ) throws {
+        let format = try XCTUnwrap(AVAudioFormat(
+            commonFormat: .pcmFormatFloat32,
+            sampleRate: 44_100,
+            channels: 1,
+            interleaved: false
+        ))
+        let settings: [String: Any]
+        if container == .m4a {
+            settings = [
+                AVFormatIDKey: kAudioFormatMPEG4AAC,
+                AVSampleRateKey: 44_100.0,
+                AVNumberOfChannelsKey: 1,
+                AVEncoderBitRateKey: 64_000
+            ]
+        } else {
+            settings = format.settings
+        }
+
+        do {
+            let audioFile = try AVAudioFile(
+                forWriting: url,
+                settings: settings,
+                commonFormat: .pcmFormatFloat32,
+                interleaved: false
+            )
+            let buffer = try XCTUnwrap(AVAudioPCMBuffer(
+                pcmFormat: format,
+                frameCapacity: 44_100
+            ))
+            for _ in 0..<durationSeconds {
+                buffer.frameLength = 44_100
+                try audioFile.write(from: buffer)
+            }
+        }
+
+        let decodedFile = try AVAudioFile(forReading: url)
+        let decodedDuration = Double(decodedFile.length) / decodedFile.processingFormat.sampleRate
+        XCTAssertGreaterThanOrEqual(
+            decodedDuration,
+            Double(durationSeconds) * 0.95,
+            "The generated \(container.rawValue) fixture must contain decodable audio frames"
+        )
     }
 
     private func writeValidWAV(to url: URL, durationSeconds: Int = 1) throws {
