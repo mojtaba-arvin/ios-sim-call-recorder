@@ -324,14 +324,16 @@ struct RecordingLibraryView: View {
                     return
                 }
                 #endif
+                await processSharedImports()
                 _ = await refreshRecordings()
             }
             .onChange(of: scenePhase) { phase in
                 guard phase == .active else { return }
-                // A prior process may have been suspended or terminated during
-                // import. Maintenance validates the catalog and removes only
-                // abandoned staging files when the app becomes active again.
-                Task { _ = await refreshRecordings() }
+                // Reconcile the private Share Extension inbox before catalog maintenance.
+                Task {
+                    await processSharedImports()
+                    _ = await refreshRecordings()
+                }
             }
             .onChange(of: retentionDays) { _ in
                 Task {
@@ -669,6 +671,56 @@ struct RecordingLibraryView: View {
                 statusMessage = error.localizedDescription
                 isError = true
             }
+        }
+    }
+
+    private func processSharedImports() async {
+        guard let inbox = try? ShareImportInbox.appGroup() else { return }
+
+        do {
+            let pendingItems = try inbox.pendingItems()
+            guard !pendingItems.isEmpty else { return }
+
+            isImporting = true
+            defer { isImporting = false }
+
+            var importedCount = 0
+            var duplicateCount = 0
+            var failures: [ImportFileFailure] = []
+
+            for item in pendingItems {
+                do {
+                    let recording = try await importService.importRecording(
+                        from: inbox.fileURL(for: item),
+                        source: .shareSheet
+                    )
+                    recordings.insert(recording, at: 0)
+                    importedCount += 1
+                    inbox.remove(item)
+                } catch RecordingImportServiceError.duplicateRecording {
+                    duplicateCount += 1
+                    inbox.remove(item)
+                } catch {
+                    failures.append(ImportFileFailure(
+                        fileName: "Shared audio file (\(item.fileExtension.uppercased()))",
+                        message: error.localizedDescription
+                    ))
+                    inbox.remove(item)
+                }
+            }
+
+            let report = ImportBatchReport(
+                importedCount: importedCount,
+                duplicateCount: duplicateCount,
+                failures: failures
+            )
+            statusMessage = report.statusMessage
+            isError = report.isError
+            announceStatus(statusMessage, isError: isError)
+        } catch {
+            statusMessage = "Could not read the shared audio import queue: \(error.localizedDescription)"
+            isError = true
+            announceStatus(statusMessage, isError: true)
         }
     }
 
