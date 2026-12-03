@@ -737,7 +737,7 @@ private struct AccessibilityUITestDynamicType: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if enabled {
-            content.environment(\\.dynamicTypeSize, .accessibility5)
+            content.environment(\.dynamicTypeSize, .accessibility5)
         } else {
             content
         }
