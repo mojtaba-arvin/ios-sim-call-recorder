@@ -64,6 +64,12 @@ final class AudioVaultAcceptanceUITests: XCTestCase {
         XCTAssertTrue(retentionSettings.isHittable)
         retentionSettings.tap()
 
+        let newest = app.buttons["Newest first"]
+        XCTAssertTrue(newest.waitForExistence(timeout: 5), app.debugDescription)
+        newest.tap()
+        XCTAssertTrue(rows.firstMatch.label.contains("duration 0:01"))
+
+        retentionSettings.tap()
         let oldest = app.buttons["Oldest first"]
         XCTAssertTrue(oldest.waitForExistence(timeout: 5), app.debugDescription)
         oldest.tap()
@@ -76,9 +82,18 @@ final class AudioVaultAcceptanceUITests: XCTestCase {
         XCTAssertTrue(rows.firstMatch.label.contains("duration 0:12"))
 
         retentionSettings.tap()
+        let thirtyDays = app.buttons["After 30 days"]
+        XCTAssertTrue(thirtyDays.waitForExistence(timeout: 5), app.debugDescription)
+        thirtyDays.tap()
+        XCTAssertTrue(app.staticTexts["Retention: automatically delete recordings after 30 days."]
+            .waitForExistence(timeout: 5))
+
+        retentionSettings.tap()
         let never = app.buttons["Never"]
         XCTAssertTrue(never.waitForExistence(timeout: 5), app.debugDescription)
         never.tap()
+        XCTAssertTrue(app.staticTexts["Retention: keep recordings until you delete them."]
+            .waitForExistence(timeout: 5))
     }
 
     func testPlaybackCanStartPauseAndResumeForImportedRecording() {
