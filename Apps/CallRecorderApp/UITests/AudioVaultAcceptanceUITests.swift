@@ -85,7 +85,7 @@ final class AudioVaultAcceptanceUITests: XCTestCase {
         XCTAssertTrue(share.waitForExistence(timeout: 5))
         share.tap()
 
-        let activityList = app.otherElements["ActivityListView"]
+        let activityList = app.descendants(matching: .any).matching(identifier: "ActivityListView").firstMatch
         XCTAssertTrue(activityList.waitForExistence(timeout: 10))
         activityList.swipeDown()
 
