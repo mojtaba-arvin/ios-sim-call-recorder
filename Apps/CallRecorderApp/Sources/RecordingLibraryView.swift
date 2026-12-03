@@ -406,6 +406,8 @@ struct RecordingLibraryView: View {
     @MainActor
     private func prepareUITestVault() async {
         let fileManager = FileManager.default
+        UserDefaults.standard.removeObject(forKey: "recordingRetentionDays")
+        UserDefaults.standard.removeObject(forKey: "recordingSortOrder")
         if let applicationSupport = fileManager.urls(
             for: .applicationSupportDirectory,
             in: .userDomainMask
