@@ -120,6 +120,7 @@ struct RecordingLibraryView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .accessibilityHint("Opens the file picker so you can select an audio recording you exported.")
+                .accessibilityIdentifier("library.importButton")
                 .disabled(isImporting)
 
                 if isImporting {
@@ -162,6 +163,7 @@ struct RecordingLibraryView: View {
                                     }
                                     .accessibilityElement(children: .ignore)
                                     .accessibilityLabel(recordingAccessibilitySummary(recording))
+                                    .accessibilityIdentifier("library.recordingSummary")
                                     Spacer(minLength: 8)
                                     Button {
                                         shareRecording(recording)
@@ -262,6 +264,12 @@ struct RecordingLibraryView: View {
                 handleAudioRouteChange(notification)
             }
             .task {
+                #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("--ui-testing") {
+                    await prepareUITestVault()
+                    return
+                }
+                #endif
                 _ = await refreshRecordings()
             }
             .onChange(of: scenePhase) { phase in
@@ -387,6 +395,62 @@ struct RecordingLibraryView: View {
             }
         }
     }
+
+    #if DEBUG
+    /// Deterministic, synthetic-only fixture setup for the dedicated XCUITest target.
+    /// This path is unreachable unless the Debug app is explicitly launched with --ui-testing.
+    @MainActor
+    private func prepareUITestVault() async {
+        let fileManager = FileManager.default
+        if let applicationSupport = fileManager.urls(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask
+        ).first {
+            try? fileManager.removeItem(
+                at: applicationSupport.appendingPathComponent("CallRecorder", isDirectory: true)
+            )
+        }
+
+        if ProcessInfo.processInfo.arguments.contains("--ui-testing-seed-recording") {
+            let fixtureURL = fileManager.temporaryDirectory
+                .appendingPathComponent("call-recorder-ui-fixture-\\(UUID().uuidString).wav")
+            do {
+                try makeUITestWAV().write(to: fixtureURL, options: .atomic)
+                defer { try? fileManager.removeItem(at: fixtureURL) }
+                _ = try await importService.importRecording(from: fixtureURL, source: .filesApp)
+            } catch {
+                statusMessage = "UI test fixture setup failed: \\(error.localizedDescription)"
+                isError = true
+            }
+        }
+        _ = await refreshRecordings()
+    }
+
+    private func makeUITestWAV() -> Data {
+        let sampleRate: UInt32 = 8_000
+        let sampleCount: UInt32 = sampleRate
+        let sampleBytes = sampleCount * 2
+        var data = Data()
+        func appendLE<T: FixedWidthInteger>(_ value: T, to data: inout Data) {
+            var littleEndian = value.littleEndian
+            withUnsafeBytes(of: &littleEndian) { data.append(contentsOf: $0) }
+        }
+        data.append(contentsOf: "RIFF".utf8)
+        appendLE(UInt32(36) + sampleBytes, to: &data)
+        data.append(contentsOf: "WAVEfmt ".utf8)
+        appendLE(UInt32(16), to: &data)
+        appendLE(UInt16(1), to: &data)
+        appendLE(UInt16(1), to: &data)
+        appendLE(sampleRate, to: &data)
+        appendLE(sampleRate * 2, to: &data)
+        appendLE(UInt16(2), to: &data)
+        appendLE(UInt16(16), to: &data)
+        data.append(contentsOf: "data".utf8)
+        appendLE(sampleBytes, to: &data)
+        data.append(contentsOf: repeatElement(UInt8(0), count: Int(sampleBytes)))
+        return data
+    }
+    #endif
 
     private func togglePlayback(for recording: ImportedRecording) {
         if playingRecordingID == recording.id {
