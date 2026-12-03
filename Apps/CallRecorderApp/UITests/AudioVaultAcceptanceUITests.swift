@@ -34,7 +34,6 @@ final class AudioVaultAcceptanceUITests: XCTestCase {
         let rows = app.descendants(matching: .any)
             .matching(identifier: "library.recordingSummary")
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10))
-        XCTAssertTrue(rows.firstMatch.label.contains("duration 0:01"))
 
         let search = app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 5))
@@ -44,7 +43,10 @@ final class AudioVaultAcceptanceUITests: XCTestCase {
         XCTAssertTrue(rows.firstMatch.label.contains("duration 0:02"))
 
         search.buttons["Clear text"].tap()
+        search.typeText("0:01")
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(rows.firstMatch.label.contains("duration 0:01"))
+        search.buttons["Clear text"].tap()
 
         app.buttons["Recording retention settings"].tap()
         let sortPicker = app.buttons["Sort recordings"]
@@ -69,6 +71,37 @@ final class AudioVaultAcceptanceUITests: XCTestCase {
         let never = app.buttons["Never"]
         XCTAssertTrue(never.waitForExistence(timeout: 5))
         never.tap()
+    }
+
+    func testPlaybackCanStartPauseAndResumeForImportedRecording() {
+        launch(seedRecording: true)
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("0:02")
+
+        let row = app.descendants(matching: .any)
+            .matching(identifier: "library.recordingSummary").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        XCTAssertTrue(row.label.contains("duration 0:02"))
+
+        let play = app.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH %@", "Play ")
+        ).firstMatch
+        XCTAssertTrue(play.waitForExistence(timeout: 5))
+        play.tap()
+
+        let pause = app.buttons["Pause playback"]
+        XCTAssertTrue(pause.waitForExistence(timeout: 5))
+        let status = app.descendants(matching: .any)
+            .matching(identifier: "library.status").firstMatch
+        XCTAssertTrue(status.label.contains("Playing selected recording"))
+
+        pause.tap()
+        let resume = app.buttons["Resume playback"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 5))
+        resume.tap()
+        XCTAssertTrue(pause.waitForExistence(timeout: 5))
     }
 
     func testOutgoingShareSheetCanBeOpenedAndDismissedWithoutDeletingRecording() {
