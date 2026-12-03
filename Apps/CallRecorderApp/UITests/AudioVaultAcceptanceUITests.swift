@@ -33,16 +33,20 @@ final class AudioVaultAcceptanceUITests: XCTestCase {
     func testSearchAndSortControlsAreAvailableForImportedRecording() {
         launch(seedRecording: true)
 
-        let summary = app.descendants(matching: .any)
-            .matching(identifier: "library.recordingSummary").firstMatch
-        XCTAssertTrue(summary.waitForExistence(timeout: 10))
+        let rows = app.descendants(matching: .any)
+            .matching(identifier: "library.recordingSummary")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(rows.count, 2)
+        XCTAssertTrue(rows.element(boundBy: 0).label.contains("duration 0:01"))
 
         let search = app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
-        search.typeText("wav")
-        XCTAssertTrue(summary.waitForExistence(timeout: 5))
+        search.typeText("0:02")
+        XCTAssertEqual(rows.count, 1)
+        XCTAssertTrue(rows.firstMatch.label.contains("duration 0:02"))
         search.buttons["Clear text"].tap()
+        XCTAssertEqual(rows.count, 2)
 
         app.buttons["Recording retention settings"].tap()
         let sortPicker = app.buttons["Sort recordings"]
@@ -51,6 +55,14 @@ final class AudioVaultAcceptanceUITests: XCTestCase {
         let oldest = app.buttons["Oldest first"]
         XCTAssertTrue(oldest.waitForExistence(timeout: 5))
         oldest.tap()
+        XCTAssertTrue(rows.element(boundBy: 0).label.contains("duration 0:02"))
+
+        app.buttons["Recording retention settings"].tap()
+        sortPicker.tap()
+        let longest = app.buttons["Longest first"]
+        XCTAssertTrue(longest.waitForExistence(timeout: 5))
+        longest.tap()
+        XCTAssertTrue(rows.element(boundBy: 0).label.contains("duration 0:02"))
 
         app.buttons["Recording retention settings"].tap()
         let retentionPicker = app.buttons["Automatically delete recordings"]
@@ -59,7 +71,7 @@ final class AudioVaultAcceptanceUITests: XCTestCase {
         let never = app.buttons["Never"]
         XCTAssertTrue(never.waitForExistence(timeout: 5))
         never.tap()
-        XCTAssertTrue(summary.exists)
+        XCTAssertEqual(rows.count, 2)
     }
 
     func testOutgoingShareSheetCanBeOpenedAndDismissedWithoutDeletingRecording() {
