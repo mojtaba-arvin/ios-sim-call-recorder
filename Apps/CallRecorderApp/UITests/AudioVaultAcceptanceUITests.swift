@@ -64,27 +64,20 @@ final class AudioVaultAcceptanceUITests: XCTestCase {
         XCTAssertTrue(retentionSettings.isHittable)
         retentionSettings.tap()
 
-        let sortPicker = app.buttons["Sort recordings"]
-        XCTAssertTrue(sortPicker.waitForExistence(timeout: 5))
-        sortPicker.tap()
         let oldest = app.buttons["Oldest first"]
-        XCTAssertTrue(oldest.waitForExistence(timeout: 5))
+        XCTAssertTrue(oldest.waitForExistence(timeout: 5), app.debugDescription)
         oldest.tap()
         XCTAssertTrue(rows.firstMatch.label.contains("duration 0:12"))
 
         retentionSettings.tap()
-        sortPicker.tap()
         let longest = app.buttons["Longest first"]
-        XCTAssertTrue(longest.waitForExistence(timeout: 5))
+        XCTAssertTrue(longest.waitForExistence(timeout: 5), app.debugDescription)
         longest.tap()
         XCTAssertTrue(rows.firstMatch.label.contains("duration 0:12"))
 
         retentionSettings.tap()
-        let retentionPicker = app.buttons["Automatically delete recordings"]
-        XCTAssertTrue(retentionPicker.waitForExistence(timeout: 5))
-        retentionPicker.tap()
         let never = app.buttons["Never"]
-        XCTAssertTrue(never.waitForExistence(timeout: 5))
+        XCTAssertTrue(never.waitForExistence(timeout: 5), app.debugDescription)
         never.tap()
     }
 
