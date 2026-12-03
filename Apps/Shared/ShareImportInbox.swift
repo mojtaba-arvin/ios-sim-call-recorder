@@ -63,7 +63,8 @@ struct ShareImportInbox {
         }
 
         let attributes = try fileManager.attributesOfItem(atPath: sourceURL.path)
-        guard let byteCount = (attributes[.size] as? NSNumber)?.int64Value,
+        guard attributes[.type] as? FileAttributeType == .typeRegular,
+              let byteCount = (attributes[.size] as? NSNumber)?.int64Value,
               byteCount > 0,
               byteCount <= RecordingImportValidator.maximumFileSizeBytes else {
             throw ShareImportInboxError.invalidFileSize
@@ -84,6 +85,12 @@ struct ShareImportInbox {
             }
             let manifest = try JSONEncoder().encode(item)
             try manifest.write(to: manifestURL, options: .atomic)
+            if protectFiles {
+                try fileManager.setAttributes(
+                    [.protectionKey: FileProtectionType.complete],
+                    ofItemAtPath: manifestURL.path
+                )
+            }
             return item
         } catch {
             try? fileManager.removeItem(at: destinationURL)
