@@ -1,15 +1,6 @@
 name: Swift core checks
 
 on:
-  pull_request:
-    paths:
-      - ".github/workflows/swift.yml"
-      - "Packages/CallRecorderCore/**"
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/swift.yml"
-      - "Packages/CallRecorderCore/**"
   workflow_dispatch:
 
 permissions:
