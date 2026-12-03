@@ -33,10 +33,12 @@ struct ShareImportInbox {
     static let appGroupIdentifier = "group.com.mojtabaarvin.callrecorder"
 
     private let rootURL: URL
+    private let protectFiles: Bool
     private let fileManager = FileManager.default
 
-    init(containerURL: URL) {
+    init(containerURL: URL, protectFiles: Bool = true) {
         rootURL = containerURL.appendingPathComponent("IncomingShares", isDirectory: true)
+        self.protectFiles = protectFiles
     }
 
     static func appGroup() throws -> ShareImportInbox {
@@ -74,10 +76,12 @@ struct ShareImportInbox {
 
         do {
             try fileManager.copyItem(at: sourceURL, to: destinationURL)
-            try fileManager.setAttributes(
-                [.protectionKey: FileProtectionType.complete],
-                ofItemAtPath: destinationURL.path
-            )
+            if protectFiles {
+                try fileManager.setAttributes(
+                    [.protectionKey: FileProtectionType.complete],
+                    ofItemAtPath: destinationURL.path
+                )
+            }
             let manifest = try JSONEncoder().encode(item)
             try manifest.write(to: manifestURL, options: .atomic)
             return item
@@ -145,6 +149,7 @@ struct ShareImportInbox {
             at: rootURL,
             withIntermediateDirectories: true
         )
+        guard protectFiles else { return }
         try fileManager.setAttributes(
             [.protectionKey: FileProtectionType.complete],
             ofItemAtPath: rootURL.path
