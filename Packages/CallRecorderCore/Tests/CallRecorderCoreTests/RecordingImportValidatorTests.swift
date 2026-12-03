@@ -14,6 +14,19 @@ final class RecordingImportValidatorTests: XCTestCase {
         )).get())
     }
 
+    func testAcceptsEveryDeclaredContainerWhenFilenameAndMetadataMatch() {
+        for container in RecordingAudioContainer.allCases {
+            let metadata = validMetadata(
+                fileName: "recording.\(container.rawValue)",
+                container: container
+            )
+            XCTAssertNoThrow(
+                try validate(metadata).get(),
+                "The declared \(container.rawValue) container should pass the metadata contract."
+            )
+        }
+    }
+
     func testRejectsWhitespaceOnlyFileName() {
         XCTAssertEqual(validationError(validMetadata(fileName: "  ")), .emptyFileName)
     }
