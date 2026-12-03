@@ -7,8 +7,9 @@ from bridge_core.worker import SupervisedOutboxWorker
 
 
 class Result:
-    def __init__(self, outcome):
+    def __init__(self, outcome, error_code=None):
         self.outcome = outcome
+        self.error_code = error_code
 
 
 class FakeDispatcher:
@@ -109,6 +110,29 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(event["event"], "worker_cycle")
         self.assertNotIn("command_id", event)
         self.assertNotIn("session_id", event)
+
+    def test_run_once_emits_aggregated_sanitized_error_categories(self):
+        dispatcher = FakeDispatcher([
+            Result("deferred", "twilio_temporarily_unavailable"),
+            Result("deferred", "twilio_temporarily_unavailable"),
+            Result("reconciliation_required", "provider_outcome_unknown"),
+        ])
+        worker = SupervisedOutboxWorker(
+            dispatcher=dispatcher,
+            worker_id="worker-private-hostname",
+            batch_size=3,
+        )
+        with self.assertLogs("bridge.worker", level="INFO") as captured:
+            worker.run_once()
+        events = [json.loads(line.split(":", 2)[-1].strip()) for line in captured.output]
+        categories = [event for event in events if event.get("event") == "worker_error_category"]
+        self.assertEqual(categories, [
+            {"event": "worker_error_category", "error_code": "provider_outcome_unknown", "count": 1},
+            {"event": "worker_error_category", "error_code": "twilio_temporarily_unavailable", "count": 2},
+        ])
+        self.assertNotIn("worker-private-hostname", captured.output[0])
+        self.assertNotIn("command_id", " ".join(captured.output))
+        self.assertNotIn("session_id", " ".join(captured.output))
 
     def test_invalid_poll_interval_is_rejected(self):
         with self.assertRaises(ValueError):
