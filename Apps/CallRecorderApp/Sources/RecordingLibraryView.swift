@@ -67,6 +67,57 @@ struct PlaybackRequestGate {
     }
 }
 
+struct RecordingLibraryQuery {
+    static func filterAndSort(
+        _ recordings: [ImportedRecording],
+        query: String,
+        sortOrder: String
+    ) -> [ImportedRecording] {
+        let normalizedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let filtered = recordings.filter { recording in
+            guard !normalizedQuery.isEmpty else { return true }
+            let searchable = [
+                recording.importedAt.formatted(date: .abbreviated, time: .shortened),
+                formattedDuration(recording.durationSeconds),
+                formattedSize(recording.byteCount),
+                recording.fileExtension
+            ].joined(separator: " ")
+            return searchable.localizedCaseInsensitiveContains(normalizedQuery)
+        }
+
+        switch sortOrder {
+        case "oldest":
+            return stableSorted(filtered) { $0.importedAt < $1.importedAt }
+        case "longest":
+            return stableSorted(filtered) { $0.durationSeconds > $1.durationSeconds }
+        case "largest":
+            return stableSorted(filtered) { $0.byteCount > $1.byteCount }
+        default:
+            return stableSorted(filtered) { $0.importedAt > $1.importedAt }
+        }
+    }
+
+    private static func stableSorted(
+        _ values: [ImportedRecording],
+        by areInIncreasingOrder: (ImportedRecording, ImportedRecording) -> Bool
+    ) -> [ImportedRecording] {
+        values.sorted { lhs, rhs in
+            if areInIncreasingOrder(lhs, rhs) { return true }
+            if areInIncreasingOrder(rhs, lhs) { return false }
+            return lhs.id.uuidString < rhs.id.uuidString
+        }
+    }
+
+    private static func formattedDuration(_ duration: Double) -> String {
+        let totalSeconds = max(0, Int(duration))
+        return String(format: "%d:%02d", totalSeconds / 60, totalSeconds % 60)
+    }
+
+    private static func formattedSize(_ byteCount: Int64) -> String {
+        String(format: "%.1f MB", Double(byteCount) / 1_048_576)
+    }
+}
+
 struct RecordingLibraryView: View {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("recordingRetentionDays") private var retentionDays = 0
@@ -598,40 +649,11 @@ struct RecordingLibraryView: View {
 
 
     private var displayedRecordings: [ImportedRecording] {
-        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let filtered = recordings.filter { recording in
-            guard !query.isEmpty else { return true }
-            let searchable = [
-                recording.importedAt.formatted(date: .abbreviated, time: .shortened),
-                formattedDuration(recording.durationSeconds),
-                formattedSize(recording.byteCount),
-                recording.fileExtension
-            ].joined(separator: " ")
-            return searchable.localizedCaseInsensitiveContains(query)
-        }
-
-        switch recordingSortOrder {
-        case "oldest":
-            return stableSorted(filtered) { $0.importedAt < $1.importedAt }
-        case "longest":
-            return stableSorted(filtered) { $0.durationSeconds > $1.durationSeconds }
-        case "largest":
-            return stableSorted(filtered) { $0.byteCount > $1.byteCount }
-        default:
-            return stableSorted(filtered) { $0.importedAt > $1.importedAt }
-        }
-    }
-
-    /// Makes equal-key ordering independent of the sort implementation's stability.
-    private func stableSorted(
-        _ values: [ImportedRecording],
-        by areInIncreasingOrder: (ImportedRecording, ImportedRecording) -> Bool
-    ) -> [ImportedRecording] {
-        values.sorted { lhs, rhs in
-            if areInIncreasingOrder(lhs, rhs) { return true }
-            if areInIncreasingOrder(rhs, lhs) { return false }
-            return lhs.id.uuidString < rhs.id.uuidString
-        }
+        RecordingLibraryQuery.filterAndSort(
+            recordings,
+            query: searchText,
+            sortOrder: recordingSortOrder
+        )
     }
 
     private func announceStatus(_ message: String, isError: Bool = false) {
