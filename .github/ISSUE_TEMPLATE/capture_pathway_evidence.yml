@@ -1,6 +1,6 @@
 name: Capture pathway test evidence
 description: Submit sanitized results for one exact physical-device or carrier configuration.
-title: "[Capture evidence]: "
+title: "test(capture): "
 body:
   - type: markdown
     attributes:
