@@ -35,6 +35,7 @@ targets:
     scheme:
       testTargets:
         - CallRecorderAppTests
+        - CallRecorderAppUITests
       gatherCoverageData: false
 
   CallRecorderAppTests:
@@ -54,3 +55,19 @@ targets:
         CODE_SIGNING_ALLOWED: NO
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/CallRecorder.app/CallRecorder"
         BUNDLE_LOADER: "$(TEST_HOST)"
+
+
+  CallRecorderAppUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: Apps/CallRecorderApp/UITests
+    dependencies:
+      - target: CallRecorderApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mojtabaarvin.callrecorder.uitests
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGNING_ALLOWED: NO
+        TEST_TARGET_NAME: CallRecorderApp
