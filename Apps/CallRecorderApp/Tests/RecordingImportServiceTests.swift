@@ -284,12 +284,15 @@ final class RecordingImportServiceTests: XCTestCase {
     }
 
     func testImportDecodesDeterministicM4AWAVCAFAndAIFFFixtures() async throws {
-        // AVFoundation can generate these fixtures without external codecs or network access.
-        // MP3 is intentionally handled by a separate fixture because AVFoundation does not
-        // provide a portable MP3 encoder for deterministic test generation.
-        for container in [RecordingAudioContainer.m4a, .wav, .caf, .aiff] {
+        // Synthetic AAC/PCM fixtures are generated with AVFoundation. MP3 uses a tiny
+        // embedded synthetic 440 Hz tone because AVFoundation has no portable MP3 encoder.
+        for container in RecordingAudioContainer.allCases {
             let sourceURL = temporaryRoot.appendingPathComponent("fixture.\(container.rawValue)")
-            try writeValidAudio(to: sourceURL, container: container)
+            if container == .mp3 {
+                try writeValidMP3(to: sourceURL)
+            } else {
+                try writeValidAudio(to: sourceURL, container: container)
+            }
 
             let service = RecordingImportService(storageRootURL: temporaryRoot)
             let imported = try await service.importRecording(from: sourceURL, source: .filesApp)
@@ -307,7 +310,7 @@ final class RecordingImportServiceTests: XCTestCase {
         }
 
         let library = try await RecordingImportService(storageRootURL: temporaryRoot).recordings()
-        XCTAssertEqual(Set(library.map(\.fileExtension)), Set(["m4a", "wav", "caf", "aiff"]))
+        XCTAssertEqual(Set(library.map(\.fileExtension)), Set(["m4a", "mp3", "wav", "caf", "aiff"]))
     }
 
     func testTruncatedM4APayloadIsRejectedWithoutPartialCatalogOrMedia() async throws {
@@ -707,6 +710,21 @@ final class RecordingImportServiceTests: XCTestCase {
         )
         XCTAssertEqual(storedFiles.count, 1)
         XCTAssertTrue(stagedFiles.isEmpty)
+    }
+
+    private func writeValidMP3(to url: URL) throws {
+        // Generated offline with FFmpeg/libmp3lame: 440 Hz sine, 0.5 s, mono,
+        // 8 kHz, 16 kbit/s. This is synthetic test media, not a third-party recording.
+        let fixture = """
+        /+MoxAAdKKqIX08AAAubclAAfv379+/f3vSA8ePHjylLv379+/34bJBL+F+A7gLYEMMM463o8ePAQrB8/lDnygf6PfrBw5iAH31g4GMgD76wIc0A/yju/B8HAQBAEAQB8HwfB8CAgCAIBgHwfD8oCAY3/+D4PgQEAQBBwHB8H31Agk0i7wBAyE3/////AABM/+MoxA4dqdpsAZyQAAwRCoEMFhL9/j//5iMdGBA2eoVRocvaToPVpIIKHiEBndKWBiGARoHkgbSGzBZEFhX/4pEPlDVo5QoIUEQ0XL//4uUmhzhziiRUipkRYi3//+Yl0umReLyJdLqQNf/iUJA0JTp7///sXS8AB+MQMAavoI9FC+rcQsACAOAYBeATABAG/+MoxBofYmYmPdcQAEBgBoBwBgP4HkBgmoIUBgpIXkBhNK18Bh+QWMBg/4HQBgVIFYBgKYAyBgA4BSBgHQA2BgBwAqA0AAFv+t/J8n2+3g39v/Uf/z//f7e7eX7/+C1aft++vXlNOSyf9et1Gj7dmcX/oP//+m7//rf//6k+7BgACpg6HxiQOpkGRRm2cRpc/+MoxB8iDEoAAO/ogKWb/y8YkgPBnLV7c5qlwvOYeqDzGDKAXI8CdBBXA4NwDdPwNCyEeI29Z/0m8z9T/bzB/P/bzpb/8nPpet/X9n8/51/V8m/o/P+dbzR/f1q86/oP5f9Zt6z3lB/T/9P5ZevS9Rv99W/ndarON5Z/9ZbUiAgIAYJGoGEicBEYgHKgDbqP/+MoxBkgVGIEAK/qgAPjXwxFUUzOQwmbzUYRDEw8gGIMG9A8TBAAMoDQCWAyyaQMVDwDCIvFytb1n/O/MPv9uxk3t/50//5X+3rf1/V9D1t6m81bzb1v535k3t8951/OfMPWVPWe8pN6H/r+z+j60vv6vofNqkeAAoy6U8A7er1t/cehDQJAIAIKgYMEIGBS/+MoxBoYOa4uXK/kgIAALcwAMKCMCwS4jAUwfokAoQQAiGAEgDYBZgvAMMPCW/9/b537fb02//63/81+3Ttzu71aPt2/dW+vL4hyWHt/r1atH2fd/98///v//////75+AEADDAMAEwwDIAFMBRAYzAngJAwC4D9MJTDOTD4xpE0/1BLM5WD9jBFAMgwGQBvM/+MoxDwbUKYYAV8QAApQEswCkBdMAhABgEAKGAGADEod31atGjbu9fy3/+/d69OjTu/316sjks7/6nV6//tV/////zCAJjCQEkzDB4LP//3namTDAIAgFDCQRDFQTvMDQPPqH9MdwTfsGBgeI64YwA4YkBIY+F4dleaYKAb+T6SDOwG/igctqAcrAFJgZ0mA/+MoxFEuo8JUAZ2gAMC/9rNtBCBAxIcLHxEwbLDGYoULI//t/h04xoYrEAxzQ+MTmQUQuKX////IiK3FxkiMuMmSwy44yQIGOP////yQIeQckCbIORApkTIgUyfIgd//////J8iB0nyIHSfIgiXyIIm5OMbk4eWqFOS7bbgAf7MzMv7MzMpcYMzNxgICFUKA/+MoxBkc6LbBv8MIAoE36qoCDT1gqCwNQVBUGnwVBY9WCoNB2CoLA08qCoNA08SgsDQdgqDQNHoLA0DWIgaPYiBrUDR7LA1xEe1A1yx7iL3//lgaBqIgaBoOQaBoGnKBoGgZiIGgaOpMQU1FMy4xMDCqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
+        """
+        let data = try XCTUnwrap(Data(base64Encoded: fixture))
+        try data.write(to: url, options: .atomic)
+
+        let decoded = try AVAudioFile(forReading: url)
+        XCTAssertGreaterThan(decoded.length, 0)
+        XCTAssertEqual(decoded.processingFormat.sampleRate, 8_000, accuracy: 1)
+        XCTAssertEqual(decoded.processingFormat.channelCount, 1)
     }
 
     private func writeValidAudio(
