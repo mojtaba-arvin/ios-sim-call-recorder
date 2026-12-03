@@ -4,7 +4,7 @@
 
 ## Automated acceptance matrix
 
-The app-owned XCTest target is `CallRecorderAppTests`, currently backed by `Apps/CallRecorderApp/Tests/RecordingImportServiceTests.swift`. Tests use generated local WAV fixtures and isolated temporary directories; no private audio, credentials, network service, or live provider is used.
+The app-owned XCTest target is `CallRecorderAppTests`, currently backed by `Apps/CallRecorderApp/Tests/RecordingImportServiceTests.swift`. Tests use generated synthetic audio fixtures for M4A, MP3, WAV, CAF and AIFF plus isolated temporary directories; no private audio, credentials, network service, or live provider is used. PR #220 (`5460838d4e4cabed27f3b6ee3241639f714f4195`) verifies full AVFoundation import/decode for all five advertised containers and truncated compressed M4A rejection.
 
 | Capability / failure | Automated evidence | Current status / boundary |
 |---|---|---|
@@ -20,7 +20,8 @@ The app-owned XCTest target is `CallRecorderAppTests`, currently backed by `Apps
 | Retention | `testRetentionRemovesExpiredMediaAndCatalogEntry` | Deterministic expiry and deletion covered |
 | Interrupted operation recovery | `testMaintenanceRemovesOnlyKnownOrphansAndAbandonedStaging`, `testPartialCopyFailureRemovesStagedBytesAndDoesNotCommit` | Simulated partial copy cleanup and next-maintenance reconciliation covered; process kill/OS lease expiry require device testing |
 | Cancellation | `testCancelledImportCreatesNoStagingOrLibraryRecord`, `testProviderCancellationDuringCopyDiscardsStagingAndPreservesSource`, `testFilesPickerCancellationIsNotReportedAsAnImportError` | Pre-copy cancellation is deterministic and picker cancellation is not marked as an error; cancellation during a synchronous File Provider copy is observed after the copy returns and the staged file is discarded |
-| Malformed / corrupt audio | `testTruncatedAudioPayloadIsRejectedAndStagingIsCleaned`, `testUnknownContainerIsRejectedAndStagingIsCleaned`, `testFilenameContainerMismatchIsRejectedBeforeCommit`, `testWAVDeclaredDataChunkBeyondPhysicalFileIsRejected`, `testEmptySourceIsRejectedBeforeStaging` | Rejected inputs do not become visible library records |
+| Container decoding | `testImportDecodesDeterministicM4AWAVCAFAndAIFFFixtures` (including embedded synthetic MP3) | Full import-service path, managed-media reopen and actual AVFoundation frame decoding for M4A, MP3, WAV, CAF and AIFF; added in PR #220 |
+| Malformed / corrupt audio | `testTruncatedM4APayloadIsRejectedWithoutPartialCatalogOrMedia`, `testTruncatedAudioPayloadIsRejectedAndStagingIsCleaned`, `testUnknownContainerIsRejectedAndStagingIsCleaned`, `testFilenameContainerMismatchIsRejectedBeforeCommit`, `testWAVDeclaredDataChunkBeyondPhysicalFileIsRejected`, `testEmptySourceIsRejectedBeforeStaging` | Truncated compressed M4A and uncompressed WAV are rejected; staging and managed media remain empty and no partial catalog is committed |
 | Files-provider failure | `testUnavailableFilesProviderSourceLeavesNoPartialRecord` | Missing/unavailable source is simulated; actual iCloud/File Provider extension errors require device testing |
 | Insufficient storage | `testLowStorageIsReportedBeforeCopyAndStagingRemainsEmpty` | Available-space provider is injected; actual device free-space behavior needs device testing |
 | Import provenance | `testImportPersistsUserSelectedSourceWithoutInventingCallMetadata`, `testInvalidCatalogImportSourceFailsClosed` | Persists and validates only user-selected source category; legacy records remain unknown (`nil`) rather than receiving fabricated origin data |
