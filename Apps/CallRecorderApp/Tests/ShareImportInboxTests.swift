@@ -73,4 +73,13 @@ final class ShareImportInboxTests: XCTestCase {
         XCTAssertThrowsError(try inbox.enqueue(from: source))
         XCTAssertTrue(try inbox.pendingItems().isEmpty)
     }
+
+    func testDirectoryNamedAsAudioFileIsRejected() throws {
+        let source = temporaryRoot.appendingPathComponent("folder.wav", isDirectory: true)
+        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+        let inbox = ShareImportInbox(containerURL: temporaryRoot, protectFiles: false)
+
+        XCTAssertThrowsError(try inbox.enqueue(from: source))
+        XCTAssertTrue(try inbox.pendingItems().isEmpty)
+    }
 }
