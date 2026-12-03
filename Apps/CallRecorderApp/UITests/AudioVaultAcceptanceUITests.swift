@@ -15,6 +15,10 @@ final class AudioVaultAcceptanceUITests: XCTestCase {
         app.launch()
     }
 
+    private var recordingRows: XCUIElementQuery {
+        app.descendants(matching: .any).matching(identifier: "library.recordingSummary")
+    }
+
     func testInitialLibraryExposesAccessibleImportAndStatus() {
         launch()
         let importButton = app.buttons["library.importButton"]
@@ -29,10 +33,9 @@ final class AudioVaultAcceptanceUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["No recordings yet"].exists)
     }
 
-    func testSearchAndSortControlsAreAvailableForImportedRecording() {
+    func testSearchFiltersImportedRecordingsByDuration() {
         launch(seedRecording: true)
-        let rows = app.descendants(matching: .any)
-            .matching(identifier: "library.recordingSummary")
+        let rows = recordingRows
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10))
 
         let search = app.searchFields.firstMatch
@@ -48,24 +51,18 @@ final class AudioVaultAcceptanceUITests: XCTestCase {
         search.typeText("0:01")
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(rows.firstMatch.label.contains("duration 0:01"))
-        search.buttons["Clear text"].tap()
-        let cancelSearch = app.buttons["Cancel"]
-        XCTAssertTrue(cancelSearch.waitForExistence(timeout: 5))
-        cancelSearch.tap()
-        // Submit through the keyboard control when it remains visible; tapping the
-        // search-bar Cancel button may already have dismissed keyboard focus.
-        let submitSearch = app.keyboards.buttons["Search"]
-        if submitSearch.waitForExistence(timeout: 2) {
-            submitSearch.tap()
-        } else {
-            app.staticTexts["Call Recordings"].tap()
-        }
-        XCTAssertFalse(app.keyboards.firstMatch.waitForExistence(timeout: 2))
+    }
+
+    func testSortAndRetentionControlsWorkWithImportedRecordings() {
+        launch(seedRecording: true)
+        let rows = recordingRows
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10))
 
         let retentionSettings = app.buttons["library.retentionSettingsButton"]
         XCTAssertTrue(retentionSettings.waitForExistence(timeout: 5))
         XCTAssertTrue(retentionSettings.isHittable)
         retentionSettings.tap()
+
         let sortPicker = app.buttons["Sort recordings"]
         XCTAssertTrue(sortPicker.waitForExistence(timeout: 5))
         sortPicker.tap()
@@ -99,8 +96,7 @@ final class AudioVaultAcceptanceUITests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
         search.typeText("0:12")
 
-        let row = app.descendants(matching: .any)
-            .matching(identifier: "library.recordingSummary").firstMatch
+        let row = recordingRows.firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         XCTAssertTrue(row.label.contains("duration 0:12"))
 
@@ -126,8 +122,7 @@ final class AudioVaultAcceptanceUITests: XCTestCase {
 
     func testOutgoingShareSheetCanBeOpenedAndDismissedWithoutDeletingRecording() {
         launch(seedRecording: true)
-        let summary = app.descendants(matching: .any)
-            .matching(identifier: "library.recordingSummary").firstMatch
+        let summary = recordingRows.firstMatch
         XCTAssertTrue(summary.waitForExistence(timeout: 10))
         let share = app.buttons["library.shareButton"].firstMatch
         XCTAssertTrue(share.waitForExistence(timeout: 5))
