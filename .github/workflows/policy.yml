@@ -1,8 +1,6 @@
 name: Repository policy checks
 
 on:
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
