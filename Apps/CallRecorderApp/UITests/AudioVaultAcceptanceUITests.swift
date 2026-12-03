@@ -37,7 +37,9 @@ final class AudioVaultAcceptanceUITests: XCTestCase {
 
         let search = app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 5))
+        XCTAssertTrue(search.isHittable)
         search.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
         search.typeText("0:12")
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(rows.firstMatch.label.contains("duration 0:12"))
@@ -86,7 +88,9 @@ final class AudioVaultAcceptanceUITests: XCTestCase {
         launch(seedRecording: true)
         let search = app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 5))
+        XCTAssertTrue(search.isHittable)
         search.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
         search.typeText("0:12")
 
         let row = app.descendants(matching: .any)
