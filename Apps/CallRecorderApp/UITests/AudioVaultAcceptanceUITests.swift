@@ -58,8 +58,9 @@ final class AudioVaultAcceptanceUITests: XCTestCase {
         let rows = recordingRows
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10))
 
-        let retentionSettings = app.buttons["library.retentionSettingsButton"]
-        XCTAssertTrue(retentionSettings.waitForExistence(timeout: 5))
+        let retentionSettings = app.descendants(matching: .any)
+            .matching(identifier: "library.retentionSettingsButton").firstMatch
+        XCTAssertTrue(retentionSettings.waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertTrue(retentionSettings.isHittable)
         retentionSettings.tap()
 
