@@ -31,7 +31,7 @@ The app-owned XCTest target is `CallRecorderAppTests`, currently backed by `Apps
 - `Packages/CallRecorderCore/Package.swift` has no external package dependencies.
 - The app source search found no `URLSession` references. The local import, catalog, playback, delete and export path does not call backend endpoints.
 - `.github/workflows/release-preflight.yml` is the canonical automatic PR/main gate for app-hosted XCTest on named iPhone 16 and iPhone 16 Pro simulator destinations. `.github/workflows/ios-app.yml` remains available through manual dispatch for focused app-only diagnostics; it is not an automatic duplicate. Neither path installs or invokes Python/Twilio/AWS/Terraform/backend services in the app runtime or requires their secrets.
-- The repository-wide Release Preflight still has separate backend/PostgreSQL and Terraform jobs. Their results are not the evidence for local Audio Vault acceptance; use the dedicated iOS app workflow for that acceptance.
+- The repository-wide Release Preflight still has separate backend/PostgreSQL and Terraform jobs. Their results are not the evidence for local Audio Vault acceptance; use its named iPhone simulator XCTest jobs for app acceptance evidence.
 - GitHub checkout and the hosted Xcode toolchain are CI infrastructure; they are not app runtime dependencies.
 - Offline device acceptance still requires installing the app, enabling Airplane Mode, disabling Wi-Fi/cellular data and repeating import, library, playback, delete and export to an on-device destination.
 
