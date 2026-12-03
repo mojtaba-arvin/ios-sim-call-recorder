@@ -418,23 +418,28 @@ struct RecordingLibraryView: View {
         }
 
         if ProcessInfo.processInfo.arguments.contains("--ui-testing-seed-recording") {
-            let fixtureURL = fileManager.temporaryDirectory
-                .appendingPathComponent("call-recorder-ui-fixture-\\(UUID().uuidString).wav")
-            do {
-                try makeUITestWAV().write(to: fixtureURL, options: .atomic)
-                defer { try? fileManager.removeItem(at: fixtureURL) }
-                _ = try await importService.importRecording(from: fixtureURL, source: .filesApp)
-            } catch {
-                statusMessage = "UI test fixture setup failed: \\(error.localizedDescription)"
-                isError = true
+            // Import the longer item first, then a shorter item one second later.
+            // This makes newest/oldest and longest ordering deterministic.
+            for duration: UInt32 in [2, 1] {
+                let fixtureURL = fileManager.temporaryDirectory
+                    .appendingPathComponent("call-recorder-ui-fixture-\\(UUID().uuidString).wav")
+                do {
+                    try makeUITestWAV(durationSeconds: duration).write(to: fixtureURL, options: .atomic)
+                    _ = try await importService.importRecording(from: fixtureURL, source: .filesApp)
+                    try? await Task.sleep(nanoseconds: 1_100_000_000)
+                } catch {
+                    statusMessage = "UI test fixture setup failed: \\(error.localizedDescription)"
+                    isError = true
+                }
+                try? fileManager.removeItem(at: fixtureURL)
             }
         }
         _ = await refreshRecordings()
     }
 
-    private func makeUITestWAV() -> Data {
+    private func makeUITestWAV(durationSeconds: UInt32) -> Data {
         let sampleRate: UInt32 = 8_000
-        let sampleCount: UInt32 = sampleRate
+        let sampleCount: UInt32 = sampleRate * durationSeconds
         let sampleBytes = sampleCount * 2
         var data = Data()
         func appendLE<T: FixedWidthInteger>(_ value: T, to data: inout Data) {
