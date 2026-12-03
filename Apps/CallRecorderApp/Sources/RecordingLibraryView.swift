@@ -422,13 +422,13 @@ struct RecordingLibraryView: View {
             // This makes newest/oldest and longest ordering deterministic.
             for duration: UInt32 in [2, 1] {
                 let fixtureURL = fileManager.temporaryDirectory
-                    .appendingPathComponent("call-recorder-ui-fixture-\\(UUID().uuidString).wav")
+                    .appendingPathComponent("call-recorder-ui-fixture-\(UUID().uuidString).wav")
                 do {
                     try makeUITestWAV(durationSeconds: duration).write(to: fixtureURL, options: .atomic)
                     _ = try await importService.importRecording(from: fixtureURL, source: .filesApp)
                     try? await Task.sleep(nanoseconds: 1_100_000_000)
                 } catch {
-                    statusMessage = "UI test fixture setup failed: \\(error.localizedDescription)"
+                    statusMessage = "UI test fixture setup failed: \(error.localizedDescription)"
                     isError = true
                 }
                 try? fileManager.removeItem(at: fixtureURL)
