@@ -208,7 +208,7 @@ final class RecordingImportServiceTests: XCTestCase {
             XCTFail("Deleted recordings must no longer resolve for playback or export")
         } catch let error as RecordingImportServiceError {
             guard case .recordingNotFound = error else {
-                return XCTFail("Expected recordingNotFound, got \\(error)")
+                return XCTFail("Expected recordingNotFound, got \(error)")
             }
         }
     }
@@ -288,7 +288,7 @@ final class RecordingImportServiceTests: XCTestCase {
         // MP3 is intentionally handled by a separate fixture because AVFoundation does not
         // provide a portable MP3 encoder for deterministic test generation.
         for container in [RecordingAudioContainer.m4a, .wav, .caf, .aiff] {
-            let sourceURL = temporaryRoot.appendingPathComponent("fixture.\\(container.rawValue)")
+            let sourceURL = temporaryRoot.appendingPathComponent("fixture.\(container.rawValue)")
             try writeValidAudio(to: sourceURL, container: container)
 
             let service = RecordingImportService(storageRootURL: temporaryRoot)
@@ -303,11 +303,11 @@ final class RecordingImportServiceTests: XCTestCase {
                 frameCapacity: AVAudioFrameCount(min(decoded.length, 4_096))
             ))
             try decoded.read(into: buffer)
-            XCTAssertGreaterThan(buffer.frameLength, 0, "Imported \\(container.rawValue) must decode actual frames")
+            XCTAssertGreaterThan(buffer.frameLength, 0, "Imported \(container.rawValue) must decode actual frames")
         }
 
         let library = try await RecordingImportService(storageRootURL: temporaryRoot).recordings()
-        XCTAssertEqual(Set(library.map(\\.fileExtension)), Set(["m4a", "wav", "caf", "aiff"]))
+        XCTAssertEqual(Set(library.map(\.fileExtension)), Set(["m4a", "wav", "caf", "aiff"]))
     }
 
     func testTruncatedAudioPayloadIsRejectedAndStagingIsCleaned() async throws {
@@ -559,7 +559,7 @@ final class RecordingImportServiceTests: XCTestCase {
             XCTFail("Unknown provenance must not be accepted as an imported-media source")
         } catch let error as RecordingImportServiceError {
             guard case .catalogCorrupted = error else {
-                return XCTFail("Expected catalogCorrupted, got \\(error)")
+                return XCTFail("Expected catalogCorrupted, got \(error)")
             }
         }
     }
@@ -639,7 +639,7 @@ final class RecordingImportServiceTests: XCTestCase {
                 } catch RecordingImportServiceError.duplicateRecording {
                     return "duplicate"
                 } catch {
-                    return "error: \\(error)"
+                    return "error: \(error)"
                 }
             }
             group.addTask {
@@ -649,7 +649,7 @@ final class RecordingImportServiceTests: XCTestCase {
                 } catch RecordingImportServiceError.duplicateRecording {
                     return "duplicate"
                 } catch {
-                    return "error: \\(error)"
+                    return "error: \(error)"
                 }
             }
 
@@ -723,7 +723,7 @@ final class RecordingImportServiceTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(
             decodedDuration,
             Double(durationSeconds) * 0.95,
-            "The generated \\(container.rawValue) fixture must contain decodable audio frames"
+            "The generated \(container.rawValue) fixture must contain decodable audio frames"
         )
     }
 
