@@ -56,7 +56,7 @@ targets:
       properties:
         NSExtension:
           NSExtensionAttributes:
-            NSExtensionActivationRule: 'SUBQUERY(extensionItems, $item, SUBQUERY($item.attachments, $attachment, ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.audio").@count == 1).@count == 1'
+            NSExtensionActivationRule: 'SUBQUERY(extensionItems, $item, SUBQUERY($item.attachments, $attachment, (ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.mpeg-4-audio" OR ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.mp3" OR ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "com.microsoft.waveform-audio" OR ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "com.apple.coreaudio-format" OR ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.aiff-audio")).@count == 1).@count == 1'
             NSExtensionActivationUsesStrictMatching: true
           NSExtensionPointIdentifier: com.apple.share-services
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
