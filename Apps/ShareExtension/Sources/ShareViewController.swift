@@ -11,13 +11,10 @@ final class ShareViewController: SLComposeServiceViewController {
     override func didSelectPost() {
         let items = extensionContext?.inputItems.compactMap { $0 as? NSExtensionItem } ?? []
         let providers = items.flatMap { $0.attachments ?? [] }
-        let audioProviders = providers.filter { provider in
-            provider.registeredTypeIdentifiers.contains { identifier in
-                UTType(identifier)?.conforms(to: .audio) == true
-            }
-        }
 
-        guard audioProviders.count == 1, let provider = audioProviders.first,
+        // Accept one selected item with any number of audio-compatible provider
+        // representations; reject multi-file and mixed-type shares explicitly.
+        guard providers.count == 1, let provider = providers.first,
               let typeIdentifier = provider.registeredTypeIdentifiers.first(where: {
                   UTType($0)?.conforms(to: .audio) == true
               }) else {
