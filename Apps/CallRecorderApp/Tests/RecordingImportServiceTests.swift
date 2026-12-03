@@ -70,7 +70,7 @@ final class RecordingImportServiceTests: XCTestCase {
         XCTAssertEqual(imported.source, RecordingImportSource.shareSheet.rawValue)
 
         let library = try await service.recordings()
-        XCTAssertEqual(library.map(\\.id), [imported.id])
+        XCTAssertEqual(library.map(\.id), [imported.id])
         let catalogURL = serviceRoot.appendingPathComponent("Catalog/recordings.json")
         let catalogData = try Data(contentsOf: catalogURL)
         let catalog = try JSONDecoder().decode([ImportedRecording].self, from: catalogData)
