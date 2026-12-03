@@ -63,7 +63,8 @@ struct ShareImportInbox {
         }
 
         let attributes = try fileManager.attributesOfItem(atPath: sourceURL.path)
-        guard attributes[.type] as? FileAttributeType == .typeRegular,
+        guard let fileType = attributes[.type] as? FileAttributeType,
+              fileType == .typeRegular,
               let byteCount = (attributes[.size] as? NSNumber)?.int64Value,
               byteCount > 0,
               byteCount <= RecordingImportValidator.maximumFileSizeBytes else {
