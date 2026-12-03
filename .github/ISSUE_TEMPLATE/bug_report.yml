@@ -1,6 +1,6 @@
 name: Bug report
 description: Report a reproducible app, import, playback or backend defect.
-title: "[Bug]: "
+title: "fix(audio-import): "
 body:
   - type: markdown
     attributes:
