@@ -50,6 +50,9 @@ final class AudioVaultAcceptanceUITests: XCTestCase {
         let cancelSearch = app.buttons["Cancel"]
         XCTAssertTrue(cancelSearch.waitForExistence(timeout: 5))
         cancelSearch.tap()
+        // The search Cancel control clears the query but can leave the software keyboard visible.
+        // Submit the search explicitly so the keyboard no longer obscures the retention control.
+        search.typeText("\n")
 
         let retentionSettings = app.buttons["library.retentionSettingsButton"]
         XCTAssertTrue(retentionSettings.waitForExistence(timeout: 5))
