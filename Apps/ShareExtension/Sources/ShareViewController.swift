@@ -14,9 +14,14 @@ final class ShareViewController: SLComposeServiceViewController {
 
         // Accept one selected item with any number of audio-compatible provider
         // representations; reject multi-file and mixed-type shares explicitly.
+        let supportedAudioTypes = ["m4a", "mp3", "wav", "caf", "aiff"]
+            .compactMap { UTType(filenameExtension: $0) }
         guard providers.count == 1, let provider = providers.first,
-              let typeIdentifier = provider.registeredTypeIdentifiers.first(where: {
-                  UTType($0)?.conforms(to: .audio) == true
+              let typeIdentifier = provider.registeredTypeIdentifiers.first(where: { identifier in
+                  guard let providedType = UTType(identifier) else { return false }
+                  return supportedAudioTypes.contains {
+                      providedType == $0 || providedType.conforms(to: $0)
+                  }
               }) else {
             extensionContext?.cancelRequest(withError: ShareImportInboxError.unsupportedAudio)
             return
