@@ -4,14 +4,13 @@
 
 ## Automated acceptance matrix
 
-The app has two automated test targets: `CallRecorderAppTests` (service/unit tests in `Apps/CallRecorderApp/Tests/RecordingImportServiceTests.swift`) and `CallRecorderAppUITests` (simulator UI acceptance in `Apps/CallRecorderApp/UITests/AudioVaultAcceptanceUITests.swift`). Current service and UI fixtures use generated synthetic WAV and local app storage; no private audio, credentials, network service, or live provider is used. PR #220 (merged as `5460838d4e4cabed27f3b6ee3241639f714f4195`) adds full AVFoundation import/decode coverage for M4A, MP3, WAV, CAF and AIFF.
+The app has two automated test targets: `CallRecorderAppTests` (service/unit tests in `Apps/CallRecorderApp/Tests/RecordingImportServiceTests.swift`) and `CallRecorderAppUITests` (simulator UI acceptance in `Apps/CallRecorderApp/UITests/AudioVaultAcceptanceUITests.swift`). The UI suite uses generated synthetic WAV fixtures; the service suite covers synthetic M4A, MP3, WAV, CAF and AIFF. All tests use isolated local storage and require no private audio, credentials, network service or live provider. PR #220 (merged as `5460838d4e4cabed27f3b6ee3241639f714f4195`) adds full AVFoundation import/decode coverage for all five advertised containers.
 
 | Capability / failure | Automated evidence | Current status / boundary |
 |---|---|---|
 | Files import | `testFirstImportSeedsKnownGoodBackup`, `testLongAudioIsDecodedInBoundedChunks` | Service-level local file import covered; real Files/File Provider security-scoped behavior still requires iPhone testing |
 | Actual container decoding | `testImportDecodesDeterministicM4AWAVCAFAndAIFFFixtures` (including embedded synthetic MP3) | Full import-service path, managed-media reopen and actual AVFoundation frame decoding for all five advertised containers; PR #220 merged |
 | Malformed compressed audio | `testTruncatedM4APayloadIsRejectedWithoutPartialCatalogOrMedia` | Truncated M4A is rejected and leaves no staging file, managed media or catalog |
-
 | Multi-select / per-file reporting | `testImportBatchReportListsEveryFailureSeparately`; `ImportBatchReport` is used by the sequential per-URL loop | All file failures are listed separately in the transient status message; UI-level multi-selection still needs manual device verification |
 | Incoming Share Sheet import | No Share Extension target or share-extension entry point in `project.yml` | Not implemented; do not claim support. Outgoing share/export is implemented separately |
 | Duplicate detection | `testIdenticalAudioIsNotImportedTwiceEvenWhenFilenameDiffers`, `testConcurrentImportsOfIdenticalAudioCommitExactlyOneItem` | Deterministic SHA-256 deduplication covered |
