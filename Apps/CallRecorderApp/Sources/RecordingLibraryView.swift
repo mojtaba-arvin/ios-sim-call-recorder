@@ -173,6 +173,7 @@ struct RecordingLibraryView: View {
                                     }
                                     .buttonStyle(.borderless)
                                     .accessibilityLabel("Share \(recordingAccessibilityDate(recording))")
+                                    .accessibilityIdentifier("library.shareButton")
 
                                     Button {
                                         togglePlayback(for: recording)
