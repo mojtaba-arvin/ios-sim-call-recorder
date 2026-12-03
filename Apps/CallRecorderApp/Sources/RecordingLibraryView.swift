@@ -234,6 +234,7 @@ struct RecordingLibraryView: View {
                                     }
                                     .buttonStyle(.borderless)
                                     .accessibilityLabel(playingRecordingID == recording.id && isPlaying ? "Pause \(recordingAccessibilityDate(recording))" : "Play \(recordingAccessibilityDate(recording))")
+                                    .accessibilityIdentifier("library.recordingPlaybackButton")
                                 }
                             }
                             .onDelete { offsets in
@@ -279,6 +280,7 @@ struct RecordingLibraryView: View {
                         Image(systemName: "gearshape")
                     }
                     .accessibilityLabel("Recording retention settings")
+                    .accessibilityIdentifier("library.retentionSettingsButton")
                 }
             }
             .fileImporter(
@@ -376,6 +378,7 @@ struct RecordingLibraryView: View {
                         .frame(minWidth: 44, minHeight: 44)
                 }
                 .accessibilityLabel(isPlaying ? "Pause playback" : "Resume playback")
+                .accessibilityIdentifier("library.playbackToggleButton")
                 Spacer()
                 Text(formattedDuration(playbackDuration))
                     .accessibilityLabel("Total duration")
@@ -470,7 +473,7 @@ struct RecordingLibraryView: View {
         }
 
         if ProcessInfo.processInfo.arguments.contains("--ui-testing-seed-recording") {
-            for duration: UInt32 in [2, 1] {
+            for duration: UInt32 in [12, 1] {
                 let fixtureURL = fileManager.temporaryDirectory
                     .appendingPathComponent("call-recorder-ui-fixture-\(UUID().uuidString).wav")
                 do {
