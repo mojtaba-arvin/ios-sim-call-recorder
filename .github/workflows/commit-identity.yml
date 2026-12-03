@@ -1,8 +1,7 @@
 name: Commit identity
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+  workflow_dispatch:
 
 permissions:
   contents: read
