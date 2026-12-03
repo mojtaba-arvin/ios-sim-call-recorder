@@ -87,6 +87,7 @@ class WorkerTests(unittest.TestCase):
             "oldest_pending_age_seconds": 42.5,
         })
         self.assertNotIn("worker-private-hostname", captured.output[0])
+        self.assertNotIn("injected text", " ".join(captured.output))
 
     def test_run_once_reports_and_logs_aggregate_outcomes(self):
         dispatcher = FakeDispatcher([
@@ -116,6 +117,7 @@ class WorkerTests(unittest.TestCase):
             Result("deferred", "twilio_temporarily_unavailable"),
             Result("deferred", "twilio_temporarily_unavailable"),
             Result("reconciliation_required", "provider_outcome_unknown"),
+            Result("deferred", "invalid code\nwith injected text"),
         ])
         worker = SupervisedOutboxWorker(
             dispatcher=dispatcher,
@@ -127,6 +129,7 @@ class WorkerTests(unittest.TestCase):
         events = [json.loads(line.split(":", 2)[-1].strip()) for line in captured.output]
         categories = [event for event in events if event.get("event") == "worker_error_category"]
         self.assertEqual(categories, [
+            {"event": "worker_error_category", "error_code": "dispatcher_error_code_invalid", "count": 1},
             {"event": "worker_error_category", "error_code": "provider_outcome_unknown", "count": 1},
             {"event": "worker_error_category", "error_code": "twilio_temporarily_unavailable", "count": 2},
         ])
