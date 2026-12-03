@@ -27,9 +27,9 @@ The app has two automated test targets: `CallRecorderAppTests` (service/unit tes
 
 ## Simulator UI acceptance
 
-`CallRecorderAppUITests` is included in the `CallRecorderApp` scheme alongside the app-hosted unit tests. The Debug-only `--ui-testing` launch hook clears only the app's own `Application Support/CallRecorder` vault; `--ui-testing-seed-recording` creates and imports a one-second silent synthetic WAV fixture. These arguments are not used in Release builds and never access user-selected or private audio.
+`CallRecorderAppUITests` is included in the `CallRecorderApp` scheme alongside the app-hosted unit tests. The Debug-only `--ui-testing` launch hook clears only the app's own `Application Support/CallRecorder` vault; `--ui-testing-seed-recording` creates and imports ordered one- and two-second silent synthetic WAV fixtures. These arguments are not used in Release builds and never access user-selected or private audio.
 
-The UI suite verifies initial import/status accessibility, search and sort/retention controls, outgoing share-sheet presentation/dismissal without deleting the item, and primary-action reachability at an accessibility Dynamic Type size. This is simulator accessibility-tree evidence, not a substitute for VoiceOver interaction on a physical iPhone.
+The UI suite verifies initial import/status accessibility, search filtering, deterministic newest/oldest/longest ordering and retention controls, outgoing share-sheet presentation/dismissal without deleting the item, and primary-action reachability at an accessibility Dynamic Type size. This is simulator accessibility-tree evidence, not a substitute for VoiceOver interaction on a physical iPhone.
 
 ## Offline boundary
 
