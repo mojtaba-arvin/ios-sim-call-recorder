@@ -283,6 +283,33 @@ final class RecordingImportServiceTests: XCTestCase {
         XCTAssertTrue(stagedFiles.isEmpty)
     }
 
+    func testImportDecodesDeterministicM4AWAVCAFAndAIFFFixtures() async throws {
+        // AVFoundation can generate these fixtures without external codecs or network access.
+        // MP3 is intentionally handled by a separate fixture because AVFoundation does not
+        // provide a portable MP3 encoder for deterministic test generation.
+        for container in [RecordingAudioContainer.m4a, .wav, .caf, .aiff] {
+            let sourceURL = temporaryRoot.appendingPathComponent("fixture.\\(container.rawValue)")
+            try writeValidAudio(to: sourceURL, container: container)
+
+            let service = RecordingImportService(storageRootURL: temporaryRoot)
+            let imported = try await service.importRecording(from: sourceURL, source: .filesApp)
+            XCTAssertEqual(imported.fileExtension, container.rawValue)
+            XCTAssertGreaterThan(imported.durationSeconds, 0)
+
+            let managedURL = try await service.playbackURL(for: imported.id)
+            let decoded = try AVAudioFile(forReading: managedURL)
+            let buffer = try XCTUnwrap(AVAudioPCMBuffer(
+                pcmFormat: decoded.processingFormat,
+                frameCapacity: AVAudioFrameCount(min(decoded.length, 4_096))
+            ))
+            try decoded.read(into: buffer)
+            XCTAssertGreaterThan(buffer.frameLength, 0, "Imported \\(container.rawValue) must decode actual frames")
+        }
+
+        let library = try await RecordingImportService(storageRootURL: temporaryRoot).recordings()
+        XCTAssertEqual(Set(library.map(\\.fileExtension)), Set(["m4a", "wav", "caf", "aiff"]))
+    }
+
     func testTruncatedAudioPayloadIsRejectedAndStagingIsCleaned() async throws {
         let validURL = temporaryRoot.appendingPathComponent("valid.wav")
         try writeValidWAV(to: validURL)
@@ -649,6 +676,55 @@ final class RecordingImportServiceTests: XCTestCase {
         )
         XCTAssertEqual(storedFiles.count, 1)
         XCTAssertTrue(stagedFiles.isEmpty)
+    }
+
+    private func writeValidAudio(
+        to url: URL,
+        container: RecordingAudioContainer,
+        durationSeconds: Int = 1
+    ) throws {
+        let format = try XCTUnwrap(AVAudioFormat(
+            commonFormat: .pcmFormatFloat32,
+            sampleRate: 44_100,
+            channels: 1,
+            interleaved: false
+        ))
+        let settings: [String: Any]
+        if container == .m4a {
+            settings = [
+                AVFormatIDKey: kAudioFormatMPEG4AAC,
+                AVSampleRateKey: 44_100.0,
+                AVNumberOfChannelsKey: 1,
+                AVEncoderBitRateKey: 64_000
+            ]
+        } else {
+            settings = format.settings
+        }
+
+        do {
+            let audioFile = try AVAudioFile(
+                forWriting: url,
+                settings: settings,
+                commonFormat: .pcmFormatFloat32,
+                interleaved: false
+            )
+            let buffer = try XCTUnwrap(AVAudioPCMBuffer(
+                pcmFormat: format,
+                frameCapacity: 44_100
+            ))
+            for _ in 0..<durationSeconds {
+                buffer.frameLength = 44_100
+                try audioFile.write(from: buffer)
+            }
+        }
+
+        let decodedFile = try AVAudioFile(forReading: url)
+        let decodedDuration = Double(decodedFile.length) / decodedFile.processingFormat.sampleRate
+        XCTAssertGreaterThanOrEqual(
+            decodedDuration,
+            Double(durationSeconds) * 0.95,
+            "The generated \\(container.rawValue) fixture must contain decodable audio frames"
+        )
     }
 
     private func writeValidWAV(to url: URL, durationSeconds: Int = 1) throws {
