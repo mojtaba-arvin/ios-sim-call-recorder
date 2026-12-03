@@ -1,4 +1,6 @@
+import Foundation
 import Social
+import UIKit
 import UniformTypeIdentifiers
 
 final class ShareViewController: SLComposeServiceViewController {
@@ -27,18 +29,23 @@ final class ShareViewController: SLComposeServiceViewController {
         provider.loadFileRepresentation(forTypeIdentifier: typeIdentifier) { [weak self] url, error in
             guard let self else { return }
             guard error == nil, let url else {
-                self.extensionContext?.cancelRequest(
-                    withError: error ?? ShareImportInboxError.unavailable
-                )
+                let failure = error ?? ShareImportInboxError.unavailable
+                DispatchQueue.main.async {
+                    self.extensionContext?.cancelRequest(withError: failure)
+                }
                 return
             }
 
             do {
                 let inbox = try ShareImportInbox.appGroup()
                 try inbox.enqueue(from: url, suggestedFileName: suggestedName)
-                self.extensionContext?.completeRequest(returningItems: nil)
+                DispatchQueue.main.async {
+                    self.extensionContext?.completeRequest(returningItems: nil)
+                }
             } catch {
-                self.extensionContext?.cancelRequest(withError: error)
+                DispatchQueue.main.async {
+                    self.extensionContext?.cancelRequest(withError: error)
+                }
             }
         }
     }
