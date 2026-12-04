@@ -123,8 +123,12 @@ class PostgresPersistenceTests(unittest.TestCase):
         self.assertEqual(expired["leased"], 1)
         self.assertEqual(expired["expired_leases"], 1)
 
+        reclaimed = self.repo.claim_outbox(worker_id="metrics-worker-reclaim", limit=1)
+        self.assertEqual(len(reclaimed), 1)
+        self.assertEqual(reclaimed[0].command_id, leased[0].command_id)
+        self.assertNotEqual(reclaimed[0].lease_token, leased[0].lease_token)
         self.repo.fail_outbox(
-            leased[0].command_id, leased[0].lease_token,
+            reclaimed[0].command_id, reclaimed[0].lease_token,
             error_code="synthetic_terminal_failure",
             retry_delay_seconds=0, terminal=True,
         )
