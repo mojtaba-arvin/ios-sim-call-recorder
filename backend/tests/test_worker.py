@@ -68,6 +68,7 @@ class WorkerTests(unittest.TestCase):
                 "pending": 3,
                 "leased": 1,
                 "dead": 2,
+                "expired_leases": 1,
                 "oldest_pending_age_seconds": 42.5,
             }
         )
@@ -84,6 +85,7 @@ class WorkerTests(unittest.TestCase):
             "pending": 3,
             "leased": 1,
             "dead": 2,
+            "expired_leases": 1,
             "oldest_pending_age_seconds": 42.5,
         })
         self.assertNotIn("worker-private-hostname", captured.output[0])
