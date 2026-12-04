@@ -51,6 +51,61 @@ final class RecordingImportServiceTests: XCTestCase {
         XCTAssertFalse(isImportPickerCancellation(CocoaError(.fileReadNoSuchFile)))
     }
 
+    func testShareInboxUsesExistingImportServiceAndRecordsShareProvenance() async throws {
+        let originalURL = temporaryRoot.appendingPathComponent("shared-source.wav")
+        try writeValidWAV(to: originalURL)
+
+        let inbox = ShareImportInbox(
+            containerURL: temporaryRoot.appendingPathComponent("shared-app-group"),
+            protectFiles: false
+        )
+        let item = try inbox.enqueue(from: originalURL)
+        let serviceRoot = temporaryRoot.appendingPathComponent("share-import-storage")
+        let service = RecordingImportService(storageRootURL: serviceRoot)
+
+        let imported = try await service.importRecording(
+            from: inbox.fileURL(for: item),
+            source: .shareSheet
+        )
+        XCTAssertEqual(imported.source, RecordingImportSource.shareSheet.rawValue)
+
+        let library = try await service.recordings()
+        XCTAssertEqual(library.map(\.id), [imported.id])
+        let catalogURL = serviceRoot.appendingPathComponent("Catalog/recordings.json")
+        let catalogData = try Data(contentsOf: catalogURL)
+        let catalog = try JSONDecoder().decode([ImportedRecording].self, from: catalogData)
+        XCTAssertEqual(catalog.first?.source, RecordingImportSource.shareSheet.rawValue)
+
+        inbox.remove(item)
+        XCTAssertTrue(try inbox.pendingItems().isEmpty)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: originalURL.path))
+    }
+
+    func testFailedShareImportKeepsInboxOriginalForRetry() async throws {
+        let originalURL = temporaryRoot.appendingPathComponent("invalid-shared.wav")
+        try Data("not a valid WAV payload".utf8).write(to: originalURL)
+
+        let inbox = ShareImportInbox(
+            containerURL: temporaryRoot.appendingPathComponent("retry-shared-app-group"),
+            protectFiles: false
+        )
+        let item = try inbox.enqueue(from: originalURL)
+        let service = RecordingImportService(
+            storageRootURL: temporaryRoot.appendingPathComponent("retry-share-import-storage")
+        )
+
+        do {
+            _ = try await service.importRecording(
+                from: inbox.fileURL(for: item),
+                source: .shareSheet
+            )
+            XCTFail("Malformed shared audio must be rejected")
+        } catch {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: inbox.fileURL(for: item).path))
+            XCTAssertEqual(try inbox.pendingItems(), [item])
+        }
+    }
+
     func testImportPersistsUserSelectedSourceWithoutInventingCallMetadata() async throws {
         let sourceURL = temporaryRoot.appendingPathComponent("source-provenance.wav")
         try writeValidWAV(to: sourceURL)

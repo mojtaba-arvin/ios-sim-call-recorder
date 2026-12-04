@@ -6,6 +6,7 @@ public enum RecordingImportSource: String, Equatable, Sendable {
     case externalRecorder
     case filesApp
     case other
+    case shareSheet
 }
 
 /// Container formats accepted by the import boundary. The app-shell adapter
