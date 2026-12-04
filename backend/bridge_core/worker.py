@@ -69,6 +69,27 @@ class SupervisedOutboxWorker:
             "reconciliation_required": cycle.reconciliation_required,
             "duration_ms": cycle.duration_ms,
         }, sort_keys=True))
+        error_counts: dict[str, int] = {}
+        for item in results:
+            error_code = getattr(item, "error_code", None)
+            if error_code is None:
+                continue
+            if (
+                not isinstance(error_code, str)
+                or not error_code
+                or len(error_code) > 64
+                or any(ch not in "abcdefghijklmnopqrstuvwxyz0123456789_.-" for ch in error_code)
+            ):
+                error_code = "dispatcher_error_code_invalid"
+            error_counts[error_code] = error_counts.get(error_code, 0) + 1
+        for error_code, count in sorted(error_counts.items()):
+            # Stable, bounded error categories are useful for alert triage. Never
+            # emit command/session IDs, provider responses or exception text.
+            LOGGER.warning(json.dumps({
+                "event": "worker_error_category",
+                "error_code": error_code,
+                "count": count,
+            }, sort_keys=True))
         return cycle
 
     def _emit_health_snapshot(self) -> None:

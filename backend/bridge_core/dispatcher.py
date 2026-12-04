@@ -98,6 +98,7 @@ class DispatchRepository(Protocol):
 class DispatchResult:
     command_id: str
     outcome: str
+    error_code: str | None = None
 
 
 class OutboxCommandDispatcher:
@@ -139,7 +140,7 @@ class OutboxCommandDispatcher:
                 error_code="provider_adapter_unavailable",
                 retry_delay_seconds=86400,
             )
-            return DispatchResult(str(command.command_id), "deferred")
+            return DispatchResult(str(command.command_id), "deferred", "provider_adapter_unavailable")
 
         try:
             participant_ref = command.payload.get("participant_ref")
@@ -191,7 +192,7 @@ class OutboxCommandDispatcher:
                     error_code="provider_outcome_unknown",
                     retry_delay_seconds=self._retry_delay_seconds,
                 )
-                return DispatchResult(str(command.command_id), "reconciliation_required")
+                return DispatchResult(str(command.command_id), "reconciliation_required", "provider_outcome_unknown")
 
             if (
                 command.command_type == "participant.add"
@@ -242,7 +243,7 @@ class OutboxCommandDispatcher:
                 error_code=exc.error_code, retry_delay_seconds=delay,
                 terminal=not exc.retryable,
             )
-            return DispatchResult(str(command.command_id), "deferred")
+            return DispatchResult(str(command.command_id), "deferred", exc.error_code)
         except Exception:
             # Do not leak exception text (which may contain provider request data).
             # Best-effort release prevents one malformed adapter result from blocking
@@ -252,4 +253,4 @@ class OutboxCommandDispatcher:
                 error_code="dispatcher_internal_error",
                 retry_delay_seconds=self._retry_delay_seconds,
             )
-            return DispatchResult(str(command.command_id), "deferred")
+            return DispatchResult(str(command.command_id), "deferred", "dispatcher_internal_error")

@@ -28,20 +28,11 @@ The worker emits sanitized cycle logs with worker ID, claimed count, acknowledge
 
 Never log command payloads, participant addresses, phone numbers, Twilio credentials, Call/Conference/Recording SIDs, callback bodies or signed media URLs.
 
-Before staging, add/verify durable metrics and alerts for:
+The source configuration now defines aggregate CloudWatch metrics for pending/leased/dead commands, oldest unfinished command age, deferred commands, unknown reconciliation outcomes, worker-cycle duration/failure/heartbeat, stable provider-command error categories, signed webhook outcomes and retention failures/retries. The operations dashboard visualizes queue health, dispatch/webhook outcomes and command age. The corresponding outbox/worker alarms are created only when the live provider path is explicitly enabled; notification delivery still requires an approved SNS destination and a verified subscription.
 
-- oldest pending outbox age and pending count
-- expired lease count and reclaim rate
-- retry/deferred count by sanitized error code
-- dead-letter count and age
-- unknown reconciliation count and age
-- provider request latency / timeout / 429 / 5xx
-- command execution duration versus lease duration
-- worker heartbeat and cycle failures
-- consent-to-conference transition failures
-- retention deletion backlog and age
+The following remain additional staging-observation work rather than implemented metrics: expired-lease count/reclaim rate, age of unknown reconciliations, provider REST latency distribution and separate timeout/429/5xx rates, command execution duration compared with lease expiry, and consent-to-conference transition latency/failure taxonomy. Add these only with stable, privacy-safe event contracts and deterministic tests.
 
-Metrics must use bounded labels (provider, operation, stable error code); never use session IDs, tenant IDs, phone numbers or provider SIDs as metric labels.
+Metrics must use bounded labels (provider, operation, stable error code); never use session IDs, tenant IDs, phone numbers or provider SIDs as metric labels. The worker emits one `worker_error_category` event per stable error code and cycle, with an aggregate count only; it does not log the command ID or exception text.
 
 ## Safe local verification
 
