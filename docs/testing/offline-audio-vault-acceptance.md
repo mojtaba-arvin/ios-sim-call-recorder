@@ -4,7 +4,7 @@
 
 ## Automated acceptance matrix
 
-The app has two automated test targets: `CallRecorderAppTests` (service/unit tests in `Apps/CallRecorderApp/Tests/RecordingImportServiceTests.swift`) and `CallRecorderAppUITests` (simulator UI acceptance in `Apps/CallRecorderApp/UITests/AudioVaultAcceptanceUITests.swift`). The UI suite uses generated synthetic WAV fixtures; the service suite covers synthetic M4A, MP3, WAV, CAF and AIFF. All tests use isolated local storage and require no private audio, credentials, network service or live provider. PR #220 (merged as `5460838d4e4cabed27f3b6ee3241639f714f4195`) adds full AVFoundation import/decode coverage for all five advertised containers.
+The app has two automated test targets: `CallRecorderAppTests` (service/unit tests in `Apps/CallRecorderApp/Tests`) and `CallRecorderAppUITests` (simulator UI acceptance in `Apps/CallRecorderApp/UITests/AudioVaultAcceptanceUITests.swift`). The UI suite uses generated synthetic WAV fixtures; the service suite covers synthetic M4A, MP3, WAV, CAF and AIFF. Share Extension inbox and service-integration tests use isolated local storage. All tests require no private audio, credentials, network service or live provider. PR #220 (merged as `5460838d4e4cabed27f3b6ee3241639f714f4195`) adds full AVFoundation import/decode coverage for all five advertised containers.
 
 | Capability / failure | Automated evidence | Current status / boundary |
 |---|---|---|
@@ -12,7 +12,7 @@ The app has two automated test targets: `CallRecorderAppTests` (service/unit tes
 | Actual container decoding | `testImportDecodesDeterministicM4AWAVCAFAndAIFFFixtures` (including embedded synthetic MP3) | Full import-service path, managed-media reopen and actual AVFoundation frame decoding for all five advertised containers; PR #220 merged |
 | Malformed compressed audio | `testTruncatedM4APayloadIsRejectedWithoutPartialCatalogOrMedia` | Truncated M4A is rejected and leaves no staging file, managed media or catalog |
 | Multi-select / per-file reporting | `testImportBatchReportListsEveryFailureSeparately`; `ImportBatchReport` is used by the sequential per-URL loop | All file failures are listed separately in the transient status message; UI-level multi-selection still needs manual device verification |
-| Incoming Share Sheet import | No Share Extension target or share-extension entry point in `project.yml` | Not implemented; do not claim support. Outgoing share/export is implemented separately |
+| Incoming Share Sheet import | `ShareImportInboxTests` plus `testShareInboxUsesExistingImportServiceAndRecordsShareProvenance`; `CallRecorderShareExtension` target | Implemented as a single-item extension limited to the five supported audio container UTIs (M4A, MP3, WAV, CAF and AIFF). The extension stages a protected App Group handoff; the app imports through the existing `RecordingImportService`. Physical provider activation and signed App Group entitlement verification remain pending in #222 |
 | Duplicate detection | `testIdenticalAudioIsNotImportedTwiceEvenWhenFilenameDiffers`, `testConcurrentImportsOfIdenticalAudioCommitExactlyOneItem` | Deterministic SHA-256 deduplication covered |
 | Library / catalog | `testFirstImportSeedsKnownGoodBackup`, `testCorruptPrimaryRestoresValidatedBackup`, `testMissingCatalogCopiesFailClosedWhenManagedMediaExists`, `testInvalidPrimaryAndBackupFailClosedWithoutDeletingMedia`, `testInvalidCatalogExtensionFailsClosedBeforePathConstruction` | Local catalog and fail-closed recovery covered |
 | Playback lookup | `testLongAudioIsDecodedInBoundedChunks` | Decoding and private playback URL covered; audible playback/audio routes need physical-device verification |
@@ -35,7 +35,7 @@ The UI suite verifies initial import/status accessibility, search filtering, det
 
 ## Offline boundary
 
-- `project.yml` defines the iOS app target, app-hosted unit-test target, dedicated UI-test target and local `CallRecorderCore` package dependency.
+- `project.yml` defines the iOS app target, audio Share Extension, app-hosted unit-test target, dedicated UI-test target and local `CallRecorderCore` package dependency. The app and extension share only the private `group.com.mojtabaarvin.callrecorder` handoff container.
 - `Packages/CallRecorderCore/Package.swift` has no external package dependencies.
 - The app source search found no `URLSession` references. The local import, catalog, playback, delete and export path does not call backend endpoints.
 - `.github/workflows/release-preflight.yml` is the canonical automatic PR/main gate for app-hosted XCTest on named iPhone 16 and iPhone 16 Pro simulator destinations. `.github/workflows/ios-app.yml` remains available through manual dispatch for focused app-only diagnostics; it is not an automatic duplicate. Neither path installs or invokes Python/Twilio/AWS/Terraform/backend services in the app runtime or requires their secrets.
@@ -54,7 +54,7 @@ Record device model, exact iOS version/build, app commit/build, test date, outco
 - [ ] Import multiple files containing one valid file, one duplicate, one unsupported file and one unavailable provider item; verify each result is accounted for and successful imports remain available.
 - [ ] Cancel the Files picker before selection and verify no library mutation.
 - [ ] Revoke/move the source during provider access where safely reproducible; verify a clear per-file error and no partial item.
-- [ ] Verify incoming Share Sheet import is not offered/claimed until a separately implemented Share Extension exists.
+- [ ] After installing a signed build, execute the incoming Share Extension provider/entitlement scenarios tracked in #222; simulator inbox tests do not prove physical provider activation.
 
 ### Offline and media behavior
 - [ ] Enable Airplane Mode, disable Wi-Fi and cellular data, then import, browse, play, seek, share to an on-device destination and delete.
@@ -143,7 +143,19 @@ Record one row per scenario:
 - [ ] **SHARE-04:** Delete the selected item while the share sheet is active if iOS permits the interaction. Expected: app invalidates the stale share request and does not present/reopen a deleted item.
 - [ ] **SHARE-05:** Verify no upload/account is required for local Files export. Any third-party destination that requires a network is recorded separately from local app capability.
 
-Incoming Share Sheet import remains **unsupported / N/A**: there is no Share Extension target. Do not mark it as a failed outgoing-share test or describe it as implemented.
+### Incoming Share Extension — device-only
+
+The incoming Share Extension is implemented separately from outgoing export. Automated tests cover inbox publication/removal, unsupported and empty files, directory masquerading as audio, orphan cleanup after interrupted handoff, and the full inbox-to-RecordingImportService path with `.shareSheet` provenance. The extension accepts one audio provider item (including multiple audio-compatible representations), rejects mixed/multi-file payloads, and does not write the recording catalog.
+
+- [ ] **SHARE-IN-01:** On a physical iPhone, share one supported audio file from Files or Voice Memos. Expected: the extension is offered only for M4A, MP3, WAV, CAF and AIFF, not unrelated/unsupported audio or other media; Post stages the item and returning to Call Recorder imports it through the normal validator/catalog.
+- [ ] **SHARE-IN-02:** Cancel the extension before Post. Expected: no App Group inbox item and no catalog mutation.
+- [ ] **SHARE-IN-03:** Try unsupported, mixed-type and multi-file selections. Expected: the extension is not offered or rejects the payload; no partial inbox/catalog item.
+- [ ] **SHARE-IN-04:** Repeat in Airplane Mode with Wi-Fi/cellular disabled. Expected: local handoff and import do not require a backend/account.
+- [ ] **SHARE-IN-05:** Inspect the signed app and `.appex` entitlements/provisioning profiles; both must authorize `group.com.mojtabaarvin.callrecorder`.
+- [ ] **SHARE-IN-06:** Force-quit after a successful handoff but before app import, then relaunch. Expected: the queue is reconciled once and duplicate detection prevents duplicate catalog records.
+- [ ] **SHARE-IN-07:** Share a corrupt/truncated supported-container file. Expected: normal import validation rejects it without partial managed media/catalog state.
+
+These real-provider and signing checks are tracked in #222. A successful unsigned archive or simulator inbox test is not a physical-device PASS.
 
 ### VoiceOver and accessibility — device-only
 

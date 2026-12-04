@@ -14,11 +14,14 @@ targets:
     platform: iOS
     sources:
       - path: Apps/CallRecorderApp/Sources
+      - path: Apps/Shared
     resources:
       - path: Apps/CallRecorderApp/Resources/PrivacyInfo.xcprivacy
     dependencies:
       - package: CallRecorderCore
         product: CallRecorderCore
+      - target: CallRecorderShareExtension
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mojtabaarvin.callrecorder
@@ -32,11 +35,42 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIUserInterfaceStyle: Automatic
         CODE_SIGNING_ALLOWED: NO
+        CODE_SIGN_ENTITLEMENTS: Apps/CallRecorderApp/Resources/CallRecorderApp.entitlements
     scheme:
       testTargets:
         - CallRecorderAppTests
         - CallRecorderAppUITests
       gatherCoverageData: false
+
+  CallRecorderShareExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Apps/ShareExtension/Sources
+      - path: Apps/Shared
+    dependencies:
+      - package: CallRecorderCore
+        product: CallRecorderCore
+    info:
+      path: Apps/ShareExtension/Resources/Info.plist
+      properties:
+        CFBundleDisplayName: Call Recorder
+        NSExtension:
+          NSExtensionAttributes:
+            NSExtensionActivationRule: 'SUBQUERY(extensionItems, $item, SUBQUERY($item.attachments, $attachment, (ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.mpeg-4-audio" OR ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.mp3" OR ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "com.microsoft.waveform-audio" OR ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "com.apple.coreaudio-format" OR ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.aiff-audio")).@count == 1).@count == 1'
+            NSExtensionActivationUsesStrictMatching: true
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mojtabaarvin.callrecorder.share
+        PRODUCT_NAME: CallRecorderShareExtension
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGN_ENTITLEMENTS: Apps/ShareExtension/Resources/ShareExtension.entitlements
 
   CallRecorderAppTests:
     type: bundle.unit-test
