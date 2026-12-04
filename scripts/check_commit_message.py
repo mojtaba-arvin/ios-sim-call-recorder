@@ -13,7 +13,7 @@ from pathlib import Path
 
 ALLOWED_TYPES = {
     "build", "chore", "ci", "docs", "feat", "fix", "infra", "perf",
-    "refactor", "research", "revert", "security", "style", "test",
+    "merge", "refactor", "research", "revert", "security", "style", "test",
 }
 HEADER = re.compile(
     r"^(?P<type>[a-z]+)(?:\((?P<scope>[a-z0-9]+(?:-[a-z0-9]+)*)\))?"
@@ -41,6 +41,8 @@ def validate_message(message: str, *, merge_commit: bool = False) -> list[str]:
         return errors
     if match.group("type") not in ALLOWED_TYPES:
         errors.append(f"unsupported commit type: {match.group('type')}")
+    if match.group("type") == "merge" and (not merge_commit or not match.group("scope")):
+        errors.append("merge type requires a scoped subject and verified multi-parent commit metadata")
     summary = match.group("summary")
     if summary.endswith("."):
         errors.append("subject must not end with a period")
@@ -133,6 +135,9 @@ def self_test() -> None:
         assert validate_message(message), message
     assert not validate_message("Merge main into feature branch", merge_commit=True)
     assert validate_message("Merge main into feature branch")
+    assert not validate_message("merge(main): sync latest local companion acceptance", merge_commit=True)
+    assert validate_message("merge(main): sync latest local companion acceptance")
+    assert validate_message("merge(main): updates", merge_commit=True)
     # Prove the non-head commit is checked, not just the PR head.
     fake = [
         {"sha": "a" * 40, "parents": [{"sha": "1"}],
