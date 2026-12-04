@@ -1160,6 +1160,47 @@ resource "aws_cloudwatch_log_metric_filter" "worker_cycle_failed" {
   }
 }
 
+resource "aws_cloudwatch_log_metric_filter" "worker_reconciliation_required" {
+  name           = "${local.name}-worker-reconciliation-required"
+  log_group_name = aws_cloudwatch_log_group.worker.name
+  pattern        = "{ $.event = \"worker_cycle\" }"
+
+  metric_transformation {
+    name          = "ReconciliationRequired"
+    namespace     = "${local.name}/Outbox"
+    value         = "$.reconciliation_required"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_log_metric_filter" "worker_cycle_duration" {
+  name           = "${local.name}-worker-cycle-duration"
+  log_group_name = aws_cloudwatch_log_group.worker.name
+  pattern        = "{ $.event = \"worker_cycle\" }"
+
+  metric_transformation {
+    name          = "WorkerCycleDurationMs"
+    namespace     = "${local.name}/Outbox"
+    value         = "$.duration_ms"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_log_metric_filter" "provider_command_failures" {
+  name           = "${local.name}-provider-command-failures"
+  log_group_name = aws_cloudwatch_log_group.worker.name
+  pattern        = "{ $.event = \"worker_error_category\" }"
+
+  metric_transformation {
+    name      = "ProviderCommandFailures"
+    namespace = "${local.name}/Outbox"
+    value     = "$.count"
+    dimensions = {
+      ErrorCode = "$.error_code"
+    }
+  }
+}
+
 resource "aws_cloudwatch_metric_alarm" "outbox_dead_letters" {
   count               = var.enable_live_twilio ? 1 : 0
   alarm_name          = "${local.name}-outbox-dead-letters"
@@ -1245,6 +1286,23 @@ resource "aws_cloudwatch_metric_alarm" "worker_cycle_failed" {
   tags                = local.common_tags
 }
 
+resource "aws_cloudwatch_metric_alarm" "worker_reconciliation_required" {
+  count               = var.enable_live_twilio ? 1 : 0
+  alarm_name          = "${local.name}-worker-reconciliation-required"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  evaluation_periods  = 1
+  metric_name         = "ReconciliationRequired"
+  namespace           = "${local.name}/Outbox"
+  period              = 300
+  statistic           = "Sum"
+  threshold           = 1
+  treat_missing_data  = "notBreaching"
+  alarm_description   = "At least one provider command has an unknown remote outcome and requires reconciliation."
+  alarm_actions       = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  ok_actions          = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  tags                = local.common_tags
+}
+
 resource "aws_cloudwatch_dashboard" "operations" {
   dashboard_name = "${local.name}-operations"
   dashboard_body = jsonencode({
@@ -1278,8 +1336,15 @@ resource "aws_cloudwatch_dashboard" "operations" {
           period = 60
           metrics = [
             ["${local.name}/Outbox", "DeferredCommands", { stat = "Sum" }],
+            [".", "ReconciliationRequired", { stat = "Sum" }],
             [".", "WorkerCycleFailures", { stat = "Sum" }],
             [".", "WorkerHeartbeat", { stat = "Sum" }],
+            [".", "WorkerCycleDurationMs", { stat = "Maximum" }],
+            {
+              expression = "SEARCH('{${local.name}/Outbox,ErrorCode} MetricName=\"ProviderCommandFailures\"', 'Sum', 300)"
+              id         = "e1"
+              label      = "Provider command failures by category"
+            },
             ["${local.name}/ProviderWebhook", "WebhookAccepted", { stat = "Sum" }],
             [".", "WebhookSignatureRejected", { stat = "Sum" }],
             [".", "WebhookRateLimited", { stat = "Sum" }],

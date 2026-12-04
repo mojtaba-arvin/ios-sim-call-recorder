@@ -126,6 +126,7 @@ class DispatcherTests(unittest.TestCase):
         results = dispatcher.dispatch_once()
 
         self.assertEqual(results[0].outcome, "reconciliation_required")
+        self.assertEqual(results[0].error_code, "provider_outcome_unknown")
         self.assertEqual(adapter.execute_calls, [])
         self.assertEqual(repo.acked, [])
         self.assertEqual(repo.failed[0][2], "provider_outcome_unknown")
@@ -257,6 +258,7 @@ class DispatcherTests(unittest.TestCase):
                 results = dispatcher.dispatch_once()
 
                 self.assertEqual(results[0].outcome, "deferred")
+                self.assertEqual(results[0].error_code, "participant_reference_invalid")
                 self.assertEqual(adapter.reconcile_calls, [])
                 self.assertEqual(adapter.execute_calls, [])
                 self.assertEqual(repo.failed[0][2], "participant_reference_invalid")
