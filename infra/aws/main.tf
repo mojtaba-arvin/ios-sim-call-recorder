@@ -1121,6 +1121,19 @@ resource "aws_cloudwatch_log_metric_filter" "outbox_oldest_age" {
   }
 }
 
+resource "aws_cloudwatch_log_metric_filter" "outbox_expired_leases" {
+  name           = "${local.name}-outbox-expired-leases"
+  log_group_name = aws_cloudwatch_log_group.worker.name
+  pattern        = "{ $.event = \"outbox_health\" }"
+
+  metric_transformation {
+    name          = "ExpiredLeases"
+    namespace     = "${local.name}/Outbox"
+    value         = "$.expired_leases"
+    default_value = 0
+  }
+}
+
 resource "aws_cloudwatch_log_metric_filter" "worker_deferred" {
   name           = "${local.name}-worker-deferred"
   log_group_name = aws_cloudwatch_log_group.worker.name
@@ -1235,6 +1248,23 @@ resource "aws_cloudwatch_metric_alarm" "outbox_oldest_pending" {
   tags                = local.common_tags
 }
 
+resource "aws_cloudwatch_metric_alarm" "outbox_expired_leases" {
+  count               = var.enable_live_twilio ? 1 : 0
+  alarm_name          = "${local.name}-outbox-expired-leases"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  evaluation_periods  = 1
+  metric_name         = "ExpiredLeases"
+  namespace           = "${local.name}/Outbox"
+  period              = 300
+  statistic           = "Maximum"
+  threshold           = 1
+  treat_missing_data  = "notBreaching"
+  alarm_description   = "At least one leased outbox command has passed its lease expiry; inspect worker saturation and provider reconciliation."
+  alarm_actions       = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  ok_actions          = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  tags                = local.common_tags
+}
+
 resource "aws_cloudwatch_metric_alarm" "outbox_deferred" {
   count               = var.enable_live_twilio ? 1 : 0
   alarm_name          = "${local.name}-outbox-deferred-commands"
@@ -1321,6 +1351,7 @@ resource "aws_cloudwatch_dashboard" "operations" {
             ["${local.name}/Outbox", "PendingCommands", { stat = "Maximum" }],
             [".", "LeasedCommands", { stat = "Maximum" }],
             [".", "DeadLetterCommands", { stat = "Maximum" }],
+            [".", "ExpiredLeases", { stat = "Maximum" }],
           ]
         }
       },
