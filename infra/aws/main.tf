@@ -1192,9 +1192,9 @@ resource "aws_cloudwatch_log_metric_filter" "provider_command_failures" {
   pattern        = "{ $.event = \"worker_error_category\" }"
 
   metric_transformation {
-    name          = "ProviderCommandFailures"
-    namespace     = "${local.name}/Outbox"
-    value         = "$.count"
+    name      = "ProviderCommandFailures"
+    namespace = "${local.name}/Outbox"
+    value     = "$.count"
     dimensions = {
       ErrorCode = "$.error_code"
     }
