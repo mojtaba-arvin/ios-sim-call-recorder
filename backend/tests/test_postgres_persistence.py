@@ -105,6 +105,7 @@ class PostgresPersistenceTests(unittest.TestCase):
         self.assertEqual(pending["pending"], 1)
         self.assertEqual(pending["leased"], 0)
         self.assertEqual(pending["dead"], 0)
+        self.assertEqual(pending["expired_leases"], 0)
         self.assertGreaterEqual(pending["oldest_pending_age_seconds"], 0)
 
         leased = self.repo.claim_outbox(worker_id="metrics-worker", limit=1)
@@ -112,6 +113,15 @@ class PostgresPersistenceTests(unittest.TestCase):
         health = self.repo.outbox_health()
         self.assertEqual(health["pending"], 0)
         self.assertEqual(health["leased"], 1)
+        self.assertEqual(health["expired_leases"], 0)
+        with self.connect() as conn:
+            conn.execute(
+                "UPDATE outbox_commands SET lease_expires_at=now()-interval '1 second' WHERE command_id=%s",
+                (leased[0].command_id,),
+            )
+        expired = self.repo.outbox_health()
+        self.assertEqual(expired["leased"], 1)
+        self.assertEqual(expired["expired_leases"], 1)
 
         self.repo.fail_outbox(
             leased[0].command_id, leased[0].lease_token,
