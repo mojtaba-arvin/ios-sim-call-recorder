@@ -102,6 +102,7 @@ class SupervisedOutboxWorker:
                 "pending": int(health["pending"]),
                 "leased": int(health["leased"]),
                 "dead": int(health["dead"]),
+                "expired_leases": int(health["expired_leases"]),
                 "oldest_pending_age_seconds": float(health["oldest_pending_age_seconds"]),
             }
             if any(value < 0 for value in values.values()):
