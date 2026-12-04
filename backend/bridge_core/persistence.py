@@ -564,6 +564,7 @@ class PostgresBridgeRepository:
                         COUNT(*) FILTER (WHERE status = 'pending'),
                         COUNT(*) FILTER (WHERE status = 'leased'),
                         COUNT(*) FILTER (WHERE status = 'dead'),
+                        COUNT(*) FILTER (WHERE status = 'leased' AND lease_expires_at <= now()),
                         COALESCE(
                             EXTRACT(EPOCH FROM (
                                 now() - MIN(created_at)
@@ -578,7 +579,8 @@ class PostgresBridgeRepository:
             "pending": int(row[0] or 0),
             "leased": int(row[1] or 0),
             "dead": int(row[2] or 0),
-            "oldest_pending_age_seconds": float(row[3] or 0),
+            "expired_leases": int(row[3] or 0),
+            "oldest_pending_age_seconds": float(row[4] or 0),
         }
 
     def list_dead_letters(self, *, limit: int = 100) -> tuple[DeadLetterCommand, ...]:
