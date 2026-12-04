@@ -184,13 +184,13 @@ resources or charges are created by CI validation.
 
 The worker emits aggregate JSON events every cycle and an aggregate outbox
 health snapshot with its 30-second heartbeat. The snapshot contains only
-pending, leased and dead-letter counts plus the age of the oldest unfinished
-command. It intentionally excludes command/session/tenant IDs, phone numbers,
+pending, leased, expired-lease and dead-letter counts plus the age of the oldest
+unfinished command. It intentionally excludes command/session/tenant IDs, phone numbers,
 provider SIDs, payloads and exception text.
 
 Terraform creates the staging operations dashboard, metric filters and alarms
-for dead letters, oldest pending age, deferred provider/dispatcher commands,
-worker-cycle failures and missing worker heartbeat. Alarm resources are gated
+for dead letters, expired leases, oldest pending age, deferred
+provider/dispatcher commands, worker-cycle failures and missing worker heartbeat. Alarm resources are gated
 by `enable_live_twilio`; an optional `alarm_sns_topic_arn` controls
 notification delivery. Confirm the SNS subscription and test delivery in the
 approved staging account before relying on notifications. The deferred-command
