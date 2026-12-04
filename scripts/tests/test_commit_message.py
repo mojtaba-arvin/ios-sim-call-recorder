@@ -55,6 +55,15 @@ class CommitMessagePolicyTests(unittest.TestCase):
     def test_merge_exception_requires_merge_metadata(self) -> None:
         self.assertEqual(validate_message("Merge main into feature", merge_commit=True), [])
         self.assertTrue(validate_message("Merge main into feature"))
+        self.assertEqual(
+            validate_message("merge(main): sync latest local companion acceptance", merge_commit=True),
+            [],
+        )
+        self.assertTrue(
+            validate_message("merge(main): sync latest local companion acceptance")
+        )
+        self.assertTrue(validate_message("merge(main): updates", merge_commit=True))
+        self.assertTrue(validate_message("merge: sync main", merge_commit=True))
 
     def test_invalid_non_head_commit_fails_pr_validation(self) -> None:
         commits = [
