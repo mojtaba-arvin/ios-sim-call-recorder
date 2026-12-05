@@ -86,6 +86,25 @@ jobs:
           esac
           echo "Validated bundle=$BUNDLE_ID platform=$PLATFORM architectures=$ARCHS"
 
+      - name: Validate embedded Share Extension and App Group contract
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/CallRecorder-marketplace.xcarchive/Products/Applications/CallRecorder.app"
+          EXT="$APP/PlugIns/CallRecorderShareExtension.appex"
+          APP_ENTITLEMENTS="Apps/CallRecorderApp/Resources/CallRecorderApp.entitlements"
+          EXT_ENTITLEMENTS="Apps/ShareExtension/Resources/ShareExtension.entitlements"
+          test -d "$EXT"
+          plutil -lint "$EXT/Info.plist" "$APP_ENTITLEMENTS" "$EXT_ENTITLEMENTS"
+          EXT_BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$EXT/Info.plist")
+          EXT_POINT=$(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$EXT/Info.plist")
+          APP_GROUP=$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' "$APP_ENTITLEMENTS")
+          EXT_GROUP=$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' "$EXT_ENTITLEMENTS")
+          test "$EXT_BUNDLE_ID" = "com.mojtabaarvin.callrecorder.share"
+          test "$EXT_POINT" = "com.apple.share-services"
+          test "$APP_GROUP" = "group.com.mojtabaarvin.callrecorder"
+          test "$EXT_GROUP" = "$APP_GROUP"
+          echo "Validated extension=$EXT_BUNDLE_ID point=$EXT_POINT shared_app_group=$APP_GROUP"
+
       - name: Write artifact provenance
         run: |
           set -euo pipefail
@@ -99,6 +118,8 @@ jobs:
             echo "Build number: $(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$INFO")"
             echo "Platform: iPhoneOS"
             echo "Architecture: arm64"
+            echo "Share Extension bundle: com.mojtabaarvin.callrecorder.share"
+            echo "Shared App Group: group.com.mojtabaarvin.callrecorder (source entitlement contract validated)"
             echo "Configuration: Release"
             echo "Signing: intentionally disabled; intended for SibApp Export evaluation"
             echo "Artifact type: Xcode .xcarchive, not an IPA"

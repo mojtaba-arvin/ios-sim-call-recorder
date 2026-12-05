@@ -39,39 +39,25 @@ This route does not require the repository's GitHub signing secrets or an App St
 
 This direct Xcode path installs the app on your phone; it does not produce a shareable, permanent IPA. A manually installable IPA for other devices requires device-specific Development/Ad Hoc provisioning and appropriate signing assets. TestFlight/App Store distribution uses the separate workflow below.
 
-## Iranian iOS marketplaces: SibApp and Sibche
+## Optional Iranian iOS marketplaces: SibApp and Sibche
 
-The existing GitHub workflow below exports an **App Store Connect distribution IPA**. Do not submit that artifact to SibApp or Sibche as though it were a marketplace-ready package: their developer distribution paths are separate and must be confirmed with each marketplace.
+Marketplace packaging is optional and is not part of software-development completion. The core app, automated tests and unsigned device archive must remain independent of marketplace accounts, credentials, SDKs and network access.
+
+The repository-owned compatibility baseline is documented in [Optional Iranian iOS marketplace compatibility](ios-marketplace-distribution.md). The CI workflow `.github/workflows/ios-marketplace-archive.yml` creates an unsigned Release `.xcarchive` for **Any iOS Device (arm64)**, with bundle identity, provenance and SHA-256. It validates a device archive, not a signed IPA or publisher approval.
 
 ### SibApp
 
-SibApp's official developer channel documents **SibApp Export** as its recommended project-to-IPA route. It accepts an Xcode project/workspace or an Xcode archive, lets the developer set the bundle identifier and version, and produces an IPA which is then uploaded through the SibApp developer panel. The documented workflow requires macOS 13+ and Xcode; the tool itself is advertised as not requiring the developer to supply an Apple Developer account. See the [official SibApp developer channel instructions](https://t.me/s/sibappdev).
-
-For this repository, generate `CallRecorder.xcodeproj` with XcodeGen, open/build the **CallRecorderApp** scheme for **Any iOS Device (arm64)** (never an iOS Simulator destination), archive it, and use SibApp Export on the archive. Keep the bundle identifier `com.mojtabaarvin.callrecorder` and version/build metadata consistent. Upload the resulting IPA through the SibApp developer panel only after obtaining developer access and confirming its current review checklist with `dev@sibapp.com`.
-
-### Automated marketplace archive (new CI route)
-
-The `.github/workflows/ios-marketplace-archive.yml` workflow builds a Release `.xcarchive` for the generic physical iOS destination on GitHub's macOS runner. It intentionally disables code signing, requires no Apple signing secrets, validates the bundle ID, iPhoneOS platform and arm64 executable, and uploads a ZIP of the archive plus build provenance. It never creates a Simulator package.
-
-Run it from **Actions → iOS marketplace archive → Run workflow**, or let a pull-request change to app/project/workflow files trigger it. Download `call-recorder-marketplace-archive-<run number>` and extract the archive ZIP.
-
-**Important limitation:** this CI artifact is an unsigned Xcode archive, not an IPA. It is a candidate input for SibApp Export, not a proven compatible package. The repository has no SibApp Export CLI/API integration, and the proprietary macOS export tool cannot currently be run in GitHub Actions. Open the archive in Xcode Organizer and try it with the current SibApp Export desktop app on macOS 13+; record the tool version, export result and resulting IPA metadata before treating the path as verified. If it rejects the unsigned archive, create the archive locally from the Xcode project/workspace using **Any iOS Device (arm64)** and follow SibApp's documented export flow. Do not upload the unsigned archive itself as though it were an IPA.
+Public SibApp developer material documents SibApp Export as a macOS GUI workflow for an Xcode project/workspace or archive. Published prerequisites include macOS 13+ and Xcode. Use the generic device archive destination, preserve `com.mojtabaarvin.callrecorder` and version/build metadata, and follow the [official SibApp developer channel](https://t.me/s/sibappdev). Repository CI validates the archive structure and prepares the handoff; it does not claim that the proprietary GUI exporter was run.
 
 ### Sibche
 
-Sibche exposes a [developer panel](https://panel.sibche.com/) from its official website, but its public pages currently do not expose a complete, verifiable technical submission specification (accepted IPA signing state, metadata dimensions, review policy, or update rules). Obtain developer access and the current submission checklist from the panel or Sibche at `hi@sibche.com` before treating any IPA as accepted. Do not assume that SibApp Export's acceptance or packaging rules automatically apply to Sibche.
+Do not infer Sibche packaging or signing rules from SibApp or from CodePush documentation. The public sources reviewed do not provide a complete authoritative iOS submission contract. The repository validates its own device archive and records unresolved publisher-specific fields; it does not require developer-panel access or a publisher response to finish development.
 
-### Release gate for both marketplaces
+### Optional release boundary
 
-- Produce a device archive from the Release configuration for **Any iOS Device (arm64)**; never package a Simulator build.
-- Confirm the exact IPA signing/re-signing process and required metadata with each marketplace before upload.
-- Preserve the bundle identifier `com.mojtabaarvin.callrecorder` across updates so the marketplace can treat later versions as updates to the same app.
-- Supply truthful product description, app icon, real-device screenshots, version/build number, privacy disclosures, support contact, and any review/test instructions requested by the marketplace.
-- Never hand over source code, backend access, or your private signing certificate/private key. Deliver only the artifact and review materials needed by the marketplace.
-- Require the marketplace to confirm whether it re-signs the IPA, which signing channel it uses, how revocation/re-signing affects users, and how app updates are delivered.
-- A successful IPA export or marketplace upload is not proof of marketplace approval or successful installation. Record a real-device installation and smoke-test result for each marketplace separately.
+A future owner-requested marketplace release may use the relevant publisher's then-current documented process. Actual upload, review, approval and physical installation are operational release actions. They are not CI gates, software Definition-of-Done criteria, or reasons to keep development issues open. Keep any marketplace adapter isolated and optional.
 
-**Important product-scope blocker:** this app currently imports and manages audio files; it does not capture native iPhone Phone/SIM call audio. Marketplace packaging cannot add that capability. Do not submit it with a call-recording claim until that feature is implemented and independently validated on a physical iPhone.
+Do not upload an App Store Connect-signed IPA to a marketplace unless that marketplace's current documentation explicitly accepts it. Never provide private signing keys, source code, backend credentials or private audio to a marketplace.
 
 ## Signed distribution build (TestFlight route)
 
@@ -114,9 +100,6 @@ The IPA uses App Store Connect distribution signing. Upload it to the app's App 
 
 For simulator-only development, follow the commands in [the app shell build guide](../architecture/ios-app-import-shell.md). Simulator app bundles are not installable on a physical iPhone.
 
-## Acceptance still required
+## Optional owner-operated device acceptance
 
-- Install on a physical iPhone and record the exact model and iOS version.
-- Exercise file import, playback, seeking, share/export, deletion, retention and relaunch recovery.
-- Confirm VoiceOver and Dynamic Type behavior.
-- Do not claim any cellular, Bluetooth or external accessory capture pathway until its separate physical-device protocol has passed.
+The owner may install a completed build on a physical iPhone and exercise import, playback, share/export, deletion, retention, recovery, VoiceOver and Dynamic Type before choosing to publish. This is an optional release-confidence activity, not a development completion gate. Any reproducible defect reported afterward is triaged against the exact version/build and source SHA. Do not claim native SIM, Bluetooth or external-accessory capture without its separate evidence.
