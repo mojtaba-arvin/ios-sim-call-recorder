@@ -18,8 +18,8 @@ Treat the repository as three separate tracks with explicit gates:
 - AWS Terraform/deployment sources exist but have not been applied. Do not provision staging or incur costs without owner-approved account, region, budget, DNS/certificate and teardown controls.
 - [#168](https://github.com/mojtaba-arvin/ios-sim-call-recorder/issues/168) is the app-only signed IPA path. It does not need AWS/Twilio credentials; physical iPhone install remains an owner-controlled acceptance step.
 - [#170](https://github.com/mojtaba-arvin/ios-sim-call-recorder/issues/170) is separate marketplace packaging; confirm current SibApp/Sibche publisher requirements before implementing variants.
-- [#149](https://github.com/mojtaba-arvin/ios-sim-call-recorder/issues/149) remains open for operational credential-rotation acceptance. Documentation-only [PR #189](https://github.com/mojtaba-arvin/ios-sim-call-recorder/pull/189) extracts the runbook from a stale composite branch; its normal merge attempt was rejected because 8 required status checks were still expected. Do not bypass branch protection.
-- [#187](https://github.com/mojtaba-arvin/ios-sim-call-recorder/issues/187) owns the full retained-branch audit. All 31 non-main branches compared in this review are divergent and contain commits not on main; preserve them until each unique change has a written disposition.
+- [#149](https://github.com/mojtaba-arvin/ios-sim-call-recorder/issues/149) remains open for provider credential rotation/revocation acceptance. It is an optional backend-security lane and does not gate the local companion.
+- [#187](https://github.com/mojtaba-arvin/ios-sim-call-recorder/issues/187) is closed after the retained-branch audit. The 2026-12-05 inventory has 36 non-main refs; one tree-identical zero-file-delta branch is a safe cleanup candidate, while all other retained refs contain unique changes and remain preserved.
 - [#190](https://github.com/mojtaba-arvin/ios-sim-call-recorder/issues/190) tracks optional provider-neutral Remote Vault sync, not started.
 
 ## Delivery roadmap
@@ -70,14 +70,14 @@ Tracked in #190. Not a blocker for I0.
 
 | Issues | Lane | Current decision |
 |---|---|---|
-| #168, #170 | Local companion distribution | Active; #168 first, #170 follows verified marketplace requirements |
-| #149 | Backend security | Keep open; #189 docs PR needs required checks; live rotation is still external |
+| #168, #218, #219 | Local companion distribution | #168 owner-signed IPA; #218 SibApp export/device installation; #219 authoritative Sibche requirements |
+| #149 | Backend security | Keep open; credential rotation/revocation remains owner/provider-controlled and is not a local-app gate |
 | #150 | Backend operations | Deferred; reconcile two branch variants in #187 |
 | #121, #122, #123 | Twilio/AWS staging | Deferred and owner-gated; no spend/provisioning |
 | #18, #2 | Native SIM merge/bridge | Research deferred; #2 blocked by #18 and #48 |
 | #3, #20 | Accessory research | Separate optional tracks, no compatibility claims |
 | #127, #48 | Market/carrier validation | Research gate for any native SIM product proposition |
-| #187 | Git branch reconciliation | Active audit; preserve all divergent refs until disposition |
+| #187 | Git branch reconciliation | Closed after audit; preserve unique divergent refs; one zero-file-delta candidate is listed in the latest tracker addendum |
 | #190 | Remote Vault client | Planned after independent contract v1 |
 
 ## Branch and change policy
@@ -95,3 +95,20 @@ Tracked in #190. Not a blocker for I0.
 - AWS staging, live Twilio/PSTN operations or paid provider calls as a prerequisite for local app build/release.
 - Mandatory Ghif account or network dependency.
 - Remote Vault sync before contract v1 and conformance tests.
+
+
+## Live reconciliation — 2026-12-05
+
+This addendum supersedes the older PR counts, branch inventory and #232 pending/queued status above.
+
+- Current protected `main`: `462e2755cdf582c1b89bd579f08301264c674a67`.
+- PR #232 (expired-outbox-lease point-in-time telemetry) merged normally. Exact-head Release Preflight #47370227836, Backend staging integration #47370227844 and post-merge Release Preflight #47529993682 passed. This does not prove AWS alarm delivery or provider-side operational acceptance.
+- No PRs are currently open. The local companion's remaining external acceptance gates are #222 (physical iPhone Files/audio-route/VoiceOver/storage/lock/recovery), #168 (owner-signed IPA), #218 (SibApp Export and physical installation) and #219 (authoritative Sibche requirements).
+- #195's automated local-app foundation is closed. Do not reopen it for physical evidence; #222 is the explicit physical-device gate.
+- #150 remains deferred. The telemetry implementation is merged, but no AWS apply, configured notification destination or live alert-delivery proof exists. #121/#122/#123 are owner-approved Twilio/AWS staging lanes and do not block the local companion.
+- #2/#3/#18/#20/#48/#127 remain deferred research/physical capture tracks. No native Phone.app interception, universal carrier compatibility or two-way SIM capture is claimed. #190 remains optional and blocked on the independent Remote Vault contract reaching stable v1 and conformance.
+- The current branch inventory has 37 refs including `main` (36 non-main). All retained refs were compared against current main. The single tree-identical branch with zero changed files and no open PR is `feat/issue-150-provider-command-error-telemetry-current-main` (6 ahead / 8 behind, zero changed files). The old `feat/issue-150-expired-lease-telemetry` ref is already absent after merge. All other retained branches have unique file changes and remain preserved.
+- Optional cleanup command for the sole tree-identical branch:
+  `gh api -X DELETE repos/mojtaba-arvin/ios-sim-call-recorder/git/refs/heads/feat%2Fissue-150-provider-command-error-telemetry-current-main`
+
+No branch was deleted, no protected rule was bypassed, and no physical/signing/marketplace/provider acceptance was inferred from CI.
