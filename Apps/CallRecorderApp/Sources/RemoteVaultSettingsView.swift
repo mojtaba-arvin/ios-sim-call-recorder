@@ -34,7 +34,7 @@ struct RemoteVaultSettingsView: View {
             }
             Section {
                 Text("Sync is off by default. When enabled, newly imported recordings may be uploaded in the background. A temporary protected staging copy is excluded from device backups and removed after verified upload; the library original is untouched. Turning sync off cancels active part transfers and pauses the queue; it does not delete remote data.")
-                Text("This adapter currently targets Remote Vault Contract 1.0.0-draft.4. Use a test endpoint only until the independent contract reaches stable v1.")
+                Text("This adapter targets Remote Vault Contract 1.0.0-draft.7, including authenticated media restore. The contract is still a draft; use a test endpoint only and keep production sync disabled until stable-v1 security and live-service acceptance are complete.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Text(hasCredential ? "A credential is stored in this device's Keychain." : "No Keychain credential is configured.")
