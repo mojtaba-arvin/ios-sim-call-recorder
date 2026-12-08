@@ -14,7 +14,7 @@ An optional Swift package for a provider-neutral remote recording vault. The iOS
 - Durable queue state is written after each server receipt. On relaunch, the client queries the server and verifies every acknowledged part against the retained local source before skipping it.
 - Upload completion is accepted only after the server reports an available recording with the exact byte count and SHA-256. A finalizing response is polled with a bounded wait.
 - Local originals are never deleted by this package. Remote completion does not trigger local deletion.
-- Deleting a local recording cancels any incomplete upload for that recording and removes its staging copy. A completed remote backup is preserved.
+- Deleting a local recording cancels local background tasks and removes its staging copy. While sync is enabled, the client also requests server-side cancellation of an incomplete upload; while sync is off, it performs local cleanup only. A completed remote backup is preserved.
 - Disabling sync cancels active background part tasks and pauses future work; it does not silently delete remote recordings or revoke an account/device.
 - The current draft contract has no media-download endpoint. Queue restoration and upload reconciliation are implemented; downloading remote recordings back to the device is not and must wait for the versioned download contract tracked in remote-vault-contract#56.
 - Audio, filenames, tokens and participant details must not be written to telemetry, analytics, crash reports or ordinary logs.

@@ -39,12 +39,12 @@ final class RemoteVaultSyncController {
 
     func cancelPendingUpload(for recordingID: UUID) async {
         guard let queue = try? makeQueue() else { return }
-        await queue.cancelPendingUpload(for: recordingID)
+        await queue.cancelPendingUpload(for: recordingID, cancelRemote: preferences.isEnabled)
     }
 
     func reconcile(localRecordingIDs: Set<UUID>) async {
         guard let queue = try? makeQueue() else { return }
-        await queue.cancelPendingUploads(notIn: localRecordingIDs)
+        await queue.cancelPendingUploads(notIn: localRecordingIDs, cancelRemote: preferences.isEnabled)
     }
 
     private func makeQueue() throws -> VaultUploadQueue {
@@ -53,6 +53,7 @@ final class RemoteVaultSyncController {
               !endpoint.isEmpty,
               let baseURL = URL(string: endpoint),
               baseURL.scheme == "https",
+              baseURL.host != nil,
               baseURL.user == nil,
               baseURL.password == nil,
               baseURL.query == nil,

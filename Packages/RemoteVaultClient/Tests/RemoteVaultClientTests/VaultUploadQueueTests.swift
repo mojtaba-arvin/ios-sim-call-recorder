@@ -7,6 +7,12 @@ actor MockRemoteVaultAPI: RemoteVaultAPI {
     private var receipts: [Int: VaultPartReceipt] = [:]
     private var failedSecondPart = false
     private let partSize = 4
+    private var remoteCancelCalls = 0
+
+    func cancelPartUploads(jobID: UUID) async {}
+    func cancelUpload(uploadID: String) async throws { remoteCancelCalls += 1 }
+    func deleteRecording(recordingID: String) async throws { remoteCancelCalls += 1 }
+    func remoteCancellationCount() -> Int { remoteCancelCalls }
 
     func createRecording(idempotencyKey: String, recordedAt: Date?, durationMilliseconds: Int64?, contentType: String?) async throws -> VaultRecording {
         VaultRecording(recordingID: "recording-1", state: "created", expectedSizeBytes: nil, sizeBytes: nil, sha256: nil)
@@ -106,6 +112,45 @@ final class VaultUploadQueueTests: XCTestCase {
         XCTAssertTrue(remaining.isEmpty)
         XCTAssertFalse(FileManager.default.fileExists(atPath: stagedURL.path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: source.path))
+    }
+
+
+    func testLocalOnlyDeletionDoesNotSendRemoteCancellationWhenOptOutIsOff() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let localID = UUID()
+        let sourceDirectory = root.appendingPathComponent("parts/Sources", isDirectory: true)
+        try FileManager.default.createDirectory(at: sourceDirectory, withIntermediateDirectories: true)
+        let staged = sourceDirectory.appendingPathComponent("staged.audio")
+        let bytes = Data("pending-audio".utf8)
+        try bytes.write(to: staged)
+        let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+        var job = VaultUploadJob(localFileURL: staged, localRecordingID: localID, byteCount: Int64(bytes.count), sha256: digest)
+        job.recordingID = "recording-pending"
+        job.uploadID = "upload-pending"
+
+        let suite = UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = VaultSyncPreferences(defaults: defaults)
+        let persistence = FileVaultJobPersistence(fileURL: root.appendingPathComponent("queue.json"))
+        try persistence.save([job])
+        let api = MockRemoteVaultAPI()
+        let queue = try VaultUploadQueue(
+            api: api,
+            preferences: preferences,
+            persistence: persistence,
+            stagingDirectory: root.appendingPathComponent("parts")
+        )
+
+        await queue.cancelPendingUpload(for: localID, cancelRemote: false)
+        let remoteCancellationCount = await api.remoteCancellationCount()
+        let remainingJobs = await queue.allJobs()
+        XCTAssertEqual(remoteCancellationCount, 0)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: staged.path))
+        XCTAssertTrue(remainingJobs.isEmpty)
     }
 
     func testEnqueueFailsClosedWhenOptInIsDisabled() async throws {

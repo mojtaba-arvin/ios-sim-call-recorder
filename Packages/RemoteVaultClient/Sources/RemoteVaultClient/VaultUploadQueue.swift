@@ -46,6 +46,7 @@ public actor VaultUploadQueue {
     private let fileManager = FileManager.default
     private var jobs: [UUID: VaultUploadJob] = [:]
     private var isResuming = false
+    private var resumeRequested = false
     private var cancelledJobIDs = Set<UUID>()
 
     public init(
@@ -132,9 +133,21 @@ public actor VaultUploadQueue {
     /// Reconciles durable server receipts before resuming. Missing local originals
     /// fail closed; originals are never removed by this package.
     public func resumePending() async {
-        guard preferences.isEnabled, !isResuming else { return }
+        guard preferences.isEnabled else { return }
+        if isResuming {
+            resumeRequested = true
+            return
+        }
         isResuming = true
-        defer { isResuming = false }
+        defer {
+            isResuming = false
+            if resumeRequested {
+                resumeRequested = false
+                if preferences.isEnabled {
+                    Task { await self.resumePending() }
+                }
+            }
+        }
         var attempted = Set<UUID>()
         while let id = jobs.keys
             .filter({ !attempted.contains($0) && jobs[$0]?.state != .completed })
@@ -169,15 +182,17 @@ public actor VaultUploadQueue {
         jobs.values.sorted { $0.createdAt < $1.createdAt }
     }
 
-    public func cancelPendingUpload(for localRecordingID: UUID) async {
+    public func cancelPendingUpload(for localRecordingID: UUID, cancelRemote: Bool = true) async {
         let pending = jobs.values.filter { $0.localRecordingID == localRecordingID && $0.state != .completed }
         for job in pending {
             cancelledJobIDs.insert(job.id)
             await api.cancelPartUploads(jobID: job.id)
-            if let uploadID = job.uploadID {
-                try? await api.cancelUpload(uploadID: uploadID)
-            } else if let recordingID = job.recordingID {
-                try? await api.deleteRecording(recordingID: recordingID)
+            if cancelRemote {
+                if let uploadID = job.uploadID {
+                    try? await api.cancelUpload(uploadID: uploadID)
+                } else if let recordingID = job.recordingID {
+                    try? await api.deleteRecording(recordingID: recordingID)
+                }
             }
             if isManagedSourceURL(job.localFileURL) {
                 try? fileManager.removeItem(at: job.localFileURL)
@@ -187,10 +202,10 @@ public actor VaultUploadQueue {
         try? persist()
     }
 
-    public func cancelPendingUploads(notIn localRecordingIDs: Set<UUID>) async {
+    public func cancelPendingUploads(notIn localRecordingIDs: Set<UUID>, cancelRemote: Bool = true) async {
         let orphaned = jobs.values.compactMap(\.localRecordingID).filter { !localRecordingIDs.contains($0) }
         for id in Set(orphaned) {
-            await cancelPendingUpload(for: id)
+            await cancelPendingUpload(for: id, cancelRemote: cancelRemote)
         }
     }
 
@@ -333,6 +348,7 @@ public actor VaultUploadQueue {
             if await api.isPartUploadRunning(idempotencyKey: partKey) {
                 throw RemoteVaultError.transferInProgress
             }
+            guard preferences.isEnabled else { throw RemoteVaultError.optInRequired }
             let partURL = stagingDirectory.appendingPathComponent("\(job.id.uuidString)-\(part).part")
             #if os(iOS)
             try bytes.write(to: partURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])

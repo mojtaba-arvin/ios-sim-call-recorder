@@ -17,6 +17,7 @@ struct RemoteVaultSettingsView: View {
             Section("Remote Vault") {
                 Toggle("Enable optional backup", isOn: Binding(get: { syncEnabled }, set: { setOptIn($0) }))
                     .accessibilityIdentifier("remoteVault.optIn")
+                    .disabled(isPausing)
                 TextField("https://vault.example.com", text: $baseURLText)
                     .textInputAutocapitalization(.never)
                     .keyboardType(.URL)
@@ -56,6 +57,7 @@ struct RemoteVaultSettingsView: View {
     }
 
     private func setOptIn(_ enabled: Bool) {
+        guard !isPausing else { return }
         guard enabled else {
             syncEnabled = false
             isPausing = true
