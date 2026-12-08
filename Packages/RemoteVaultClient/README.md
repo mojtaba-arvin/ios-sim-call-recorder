@@ -16,17 +16,19 @@ An optional Swift package for a provider-neutral remote recording vault. The iOS
 - Local originals are never deleted by this package. Remote completion does not trigger local deletion.
 - Deleting a local recording cancels local background tasks and removes its staging copy. While sync is enabled, the client also requests server-side cancellation of an incomplete upload; while sync is off, it performs local cleanup only. A completed remote backup is preserved.
 - Disabling sync cancels active background part tasks and pauses future work; it does not silently delete remote recordings or revoke an account/device.
-- The current draft contract has no media-download endpoint. Queue restoration and upload reconciliation are implemented; downloading remote recordings back to the device is not and must wait for the versioned download contract tracked in remote-vault-contract#56.
+- The client downloads owned, available recordings through the authenticated same-origin content endpoint. It disables redirects, requests one range of at most 8 MiB, verifies each Content-Digest and strong ETag, resumes from an app-private checkpoint, restarts when If-Range detects a changed representation, and verifies final byte count and SHA-256 before making the file available to the app.
 - Audio, filenames, tokens and participant details must not be written to telemetry, analytics, crash reports or ordinary logs.
 
 ## Current wire adapter status
 
-`DraftRemoteVaultHTTPClient` implements the Remote Vault Contract OpenAPI `1.0.0-draft.4` paths and payloads. That contract is explicitly draft-only. Do not ship a production endpoint integration or claim stable-v1 compatibility until the independent contract is frozen, published and passes conformance against a deployable service. `RemoteVaultAPI` is the compatibility seam for replacing this adapter without changing queue, opt-in, Keychain or app integration.
+`DraftRemoteVaultHTTPClient` implements the Remote Vault Contract OpenAPI `1.0.0-draft.7` paths and payloads. That contract is explicitly draft-only. Do not ship a production endpoint integration or claim stable-v1 compatibility until the independent contract is frozen, published and passes conformance against a deployable service. `RemoteVaultAPI` is the compatibility seam for replacing this adapter without changing queue, opt-in, Keychain or app integration.
 
 ## App integration
 
 The XcodeGen app includes this local package and a Remote Vault settings screen. The user must enter an HTTPS endpoint, save a bearer credential to Keychain, and explicitly enable sync. Newly imported recordings are then enqueued; existing local recordings are not bulk-uploaded merely by toggling the setting. The app resumes durable pending jobs on launch and foreground activation.
 
-## Remaining external gate
+## Restore integration and remaining external gate
 
-The Swift package and app wiring do not turn draft.4 into a stable contract or prove a production service. Keep the feature disabled until the independent contract reaches stable v1 and the target server passes the shared conformance/security suite. The client must not add Ghif-specific types, endpoints or storage assumptions.
+The app exposes completed backups from this device's durable upload queue and imports a restored file through the existing audio-validation boundary. The local library original and remote copy are preserved. The resumable partial file and ETag checkpoint remain in app-private Application Support after an interrupted transfer.
+
+The adapter targets draft.7, not a stable release. Keep production sync disabled until the independent contract reaches stable v1 and the target server passes shared live conformance and security acceptance. Simulator/package CI does not prove iOS background scheduling, process termination/relaunch, reboot or lock-state behavior on physical hardware. The client must not add Ghif-specific types, endpoints or storage assumptions.
