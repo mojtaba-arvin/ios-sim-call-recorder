@@ -141,10 +141,7 @@ public final class DraftRemoteVaultHTTPClient: RemoteVaultAPI, @unchecked Sendab
     /// and the strong ETag are persisted beside the destination; a changed ETag
     /// discards the partial representation before restarting from byte zero.
     public func downloadRecordingContent(recordingID: String, to destinationURL: URL) async throws {
-        guard destinationURL.isFileURL,
-              !FileManager.default.fileExists(atPath: destinationURL.path) else {
-            throw RemoteVaultError.invalidLocalFile
-        }
+        guard destinationURL.isFileURL else { throw RemoteVaultError.invalidLocalFile }
         let metadata = try await getRecording(recordingID: recordingID)
         guard metadata.state == "available",
               let totalBytes = metadata.sizeBytes, totalBytes > 0,
@@ -154,6 +151,14 @@ public final class DraftRemoteVaultHTTPClient: RemoteVaultAPI, @unchecked Sendab
         }
 
         let fileManager = FileManager.default
+        if fileManager.fileExists(atPath: destinationURL.path) {
+            let existingSize = try fileManager.attributesOfItem(atPath: destinationURL.path)[.size] as? NSNumber
+            guard existingSize?.int64Value == totalBytes,
+                  try Self.sha256(fileURL: destinationURL) == expectedSHA else {
+                throw RemoteVaultError.invalidLocalFile
+            }
+            return
+        }
         let directory = destinationURL.deletingLastPathComponent()
         try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         let partialURL = destinationURL.appendingPathExtension("remote-vault-partial")
@@ -167,7 +172,7 @@ public final class DraftRemoteVaultHTTPClient: RemoteVaultAPI, @unchecked Sendab
            decoded.totalBytes == totalBytes,
            decoded.sha256 == expectedSHA,
            decoded.completedBytes > 0,
-           decoded.completedBytes < totalBytes,
+           decoded.completedBytes <= totalBytes,
            decoded.etag.isEmpty == false,
            !decoded.etag.hasPrefix("W/"),
            let attributes = try? fileManager.attributesOfItem(atPath: partialURL.path),
@@ -282,7 +287,7 @@ public final class DraftRemoteVaultHTTPClient: RemoteVaultAPI, @unchecked Sendab
         try? fileManager.removeItem(at: stateURL)
     }
 
-    private static func parseContentRange(_ value: String) -> (start: Int64, endInclusive: Int64, total: Int64)? {
+    static func parseContentRange(_ value: String) -> (start: Int64, endInclusive: Int64, total: Int64)? {
         guard value.hasPrefix("bytes ") else { return nil }
         let components = value.dropFirst(6).split(separator: "/", omittingEmptySubsequences: false)
         guard components.count == 2 else { return nil }
@@ -295,7 +300,7 @@ public final class DraftRemoteVaultHTTPClient: RemoteVaultAPI, @unchecked Sendab
         return (start, end, total)
     }
 
-    private static func matchesContentDigest(_ value: String, data: Data) -> Bool {
+    static func matchesContentDigest(_ value: String, data: Data) -> Bool {
         guard value.hasPrefix("sha-256=:"),
               value.hasSuffix(":"),
               let supplied = Data(base64Encoded: String(value.dropFirst(9).dropLast())) else {
