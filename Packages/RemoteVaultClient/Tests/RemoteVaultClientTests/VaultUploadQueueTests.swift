@@ -173,3 +173,25 @@ final class VaultUploadQueueTests: XCTestCase {
         }
     }
 }
+
+
+final class VaultDownloadContractTests: XCTestCase {
+    func testContentRangeParserAcceptsOnlyExactSingleRanges() {
+        let parsed = DraftRemoteVaultHTTPClient.parseContentRange("bytes 8-15/32")
+        XCTAssertEqual(parsed?.start, 8)
+        XCTAssertEqual(parsed?.endInclusive, 15)
+        XCTAssertEqual(parsed?.total, 32)
+        XCTAssertNil(DraftRemoteVaultHTTPClient.parseContentRange("bytes */32"))
+        XCTAssertNil(DraftRemoteVaultHTTPClient.parseContentRange("bytes 8-15/*"))
+        XCTAssertNil(DraftRemoteVaultHTTPClient.parseContentRange("bytes 8-15/16,20-21/32"))
+        XCTAssertNil(DraftRemoteVaultHTTPClient.parseContentRange("bytes 15-8/32"))
+    }
+
+    func testContentDigestMustMatchExactRangeBytes() {
+        let payload = Data("bounded-range-payload".utf8)
+        let digest = Data(SHA256.hash(data: payload)).base64EncodedString()
+        XCTAssertTrue(DraftRemoteVaultHTTPClient.matchesContentDigest("sha-256=:\(digest):", data: payload))
+        XCTAssertFalse(DraftRemoteVaultHTTPClient.matchesContentDigest("sha-256=:\(digest):", data: Data("different".utf8)))
+        XCTAssertFalse(DraftRemoteVaultHTTPClient.matchesContentDigest("sha-256=\(digest)", data: payload))
+    }
+}
