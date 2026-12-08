@@ -358,7 +358,8 @@ public final class DraftRemoteVaultHTTPClient: RemoteVaultAPI, @unchecked Sendab
 
     private func makeRequest(path: String, method: String) throws -> URLRequest {
         guard let token = try credentialStore.readToken(), !token.isEmpty else { throw RemoteVaultError.missingCredential }
-        var request = URLRequest(url: baseURL.appending(path: path))
+        let relativePath = path.hasPrefix("/") ? String(path.dropFirst()) : path
+        var request = URLRequest(url: baseURL.appending(path: relativePath))
         request.httpMethod = method
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
