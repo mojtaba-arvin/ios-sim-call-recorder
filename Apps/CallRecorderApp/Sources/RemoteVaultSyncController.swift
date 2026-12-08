@@ -2,6 +2,13 @@ import CryptoKit
 import Foundation
 import RemoteVaultClient
 
+struct RemoteVaultBackup: Identifiable, Sendable {
+    let recordingID: String
+    let contentType: String?
+    let byteCount: Int64
+    var id: String { recordingID }
+}
+
 @MainActor
 final class RemoteVaultSyncController {
     static let shared = RemoteVaultSyncController()
@@ -25,6 +32,61 @@ final class RemoteVaultSyncController {
             contentType: contentType(for: recording.fileExtension)
         )
         Task { await queue.resumePending() }
+    }
+
+    func completedBackups() async throws -> [RemoteVaultBackup] {
+        guard preferences.isEnabled else { throw RemoteVaultError.optInRequired }
+        let queue = try makeQueue()
+        return await queue.allJobs().compactMap { job in
+            guard job.state == .completed, let recordingID = job.recordingID else { return nil }
+            return RemoteVaultBackup(recordingID: recordingID, contentType: job.contentType, byteCount: job.byteCount)
+        }
+    }
+
+    func restore(recordingID: String, contentType: String?) async throws -> URL {
+        guard preferences.isEnabled else { throw RemoteVaultError.optInRequired }
+        guard let endpoint = UserDefaults.standard.string(forKey: "remoteVault.baseURL")?
+                .trimmingCharacters(in: .whitespacesAndNewlines),
+              let baseURL = URL(string: endpoint), baseURL.scheme == "https",
+              baseURL.host != nil, baseURL.user == nil, baseURL.password == nil,
+              baseURL.query == nil, baseURL.fragment == nil else {
+            throw RemoteVaultError.optInRequired
+        }
+        let endpointKey = SHA256.hash(data: Data(endpoint.utf8))
+            .map { String(format: "%02x", $0) }.joined()
+        let support = try FileManager.default.url(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask,
+            appropriateFor: nil,
+            create: true
+        )
+        let directory = support
+            .appendingPathComponent("RemoteVault", isDirectory: true)
+            .appendingPathComponent(endpointKey, isDirectory: true)
+            .appendingPathComponent("Restores", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        #if os(iOS)
+        try? FileManager.default.setAttributes(
+            [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
+            ofItemAtPath: directory.path
+        )
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        var protectedDirectory = directory
+        try protectedDirectory.setResourceValues(values)
+        #endif
+        let identifier = SHA256.hash(data: Data(recordingID.utf8))
+            .map { String(format: "%02x", $0) }.joined()
+        let fileURL = directory
+            .appendingPathComponent(identifier)
+            .appendingPathExtension(fileExtension(for: contentType))
+        let client = try DraftRemoteVaultHTTPClient(
+            baseURL: baseURL,
+            credentialStore: credentials,
+            backgroundUploader: .shared
+        )
+        try await client.downloadRecordingContent(recordingID: recordingID, to: fileURL)
+        return fileURL
     }
 
     func resumePending() async {
@@ -106,6 +168,17 @@ final class RemoteVaultSyncController {
         cachedEndpoint = endpoint
         cachedQueue = queue
         return queue
+    }
+
+    private func fileExtension(for contentType: String?) -> String {
+        switch contentType?.lowercased() {
+        case "audio/mp4": return "m4a"
+        case "audio/mpeg": return "mp3"
+        case "audio/wav": return "wav"
+        case "audio/x-caf": return "caf"
+        case "audio/aiff": return "aiff"
+        default: return "audio"
+        }
     }
 
     private func contentType(for fileExtension: String) -> String {
