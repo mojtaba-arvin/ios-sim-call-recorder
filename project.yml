@@ -8,6 +8,8 @@ options:
 packages:
   CallRecorderCore:
     path: Packages/CallRecorderCore
+  RemoteVaultClient:
+    path: Packages/RemoteVaultClient
 targets:
   CallRecorderApp:
     type: application
@@ -20,6 +22,8 @@ targets:
     dependencies:
       - package: CallRecorderCore
         product: CallRecorderCore
+      - package: RemoteVaultClient
+        product: RemoteVaultClient
       - target: CallRecorderShareExtension
         embed: true
     settings:

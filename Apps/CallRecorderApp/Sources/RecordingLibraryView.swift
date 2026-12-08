@@ -1,4 +1,5 @@
 import AVFoundation
+import RemoteVaultClient
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
@@ -124,6 +125,9 @@ struct RecordingLibraryView: View {
     @AppStorage("recordingSortOrder") private var recordingSortOrder = "newest"
     @State private var searchText = ""
     @State private var isImporterPresented = false
+    @State private var isRemoteVaultSettingsPresented = false
+    @State private var isRemoteVaultRestorePresented = false
+    @AppStorage("remoteVault.syncEnabled") private var remoteVaultSyncEnabled = false
     @State private var isImporting = false
     @State private var recordings: [ImportedRecording] = []
     @State private var player: AVPlayer?
@@ -264,6 +268,8 @@ struct RecordingLibraryView: View {
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Menu {
+                        Button("Remote Vault Settings") { isRemoteVaultSettingsPresented = true }
+                        Button("Restore from Remote Vault") { isRemoteVaultRestorePresented = true }
                         Picker("Sort recordings", selection: $recordingSortOrder) {
                             Text("Newest first").tag("newest")
                             Text("Oldest first").tag("oldest")
@@ -289,6 +295,19 @@ struct RecordingLibraryView: View {
                 allowsMultipleSelection: true,
                 onCompletion: handleImportSelection
             )
+            .sheet(isPresented: $isRemoteVaultSettingsPresented) {
+                NavigationStack { RemoteVaultSettingsView() }
+            }
+            .sheet(isPresented: $isRemoteVaultRestorePresented) {
+                NavigationStack {
+                    RemoteVaultRestoreView(importService: importService) { restored in
+                        recordings.insert(restored, at: 0)
+                        statusMessage = "Remote backup restored to the local library. The remote copy and other local recordings were preserved."
+                        isError = false
+                        announceStatus(statusMessage)
+                    }
+                }
+            }
             .sheet(isPresented: $isShareSheetPresented, onDismiss: {
                 shareRequestID = UUID()
                 sharedRecordingID = nil
@@ -326,6 +345,7 @@ struct RecordingLibraryView: View {
                 #endif
                 await processSharedImports()
                 _ = await refreshRecordings()
+                if remoteVaultSyncEnabled { await RemoteVaultSyncController.shared.resumePending() }
             }
             .onChange(of: scenePhase) { phase in
                 guard phase == .active else { return }
@@ -333,7 +353,12 @@ struct RecordingLibraryView: View {
                 Task {
                     await processSharedImports()
                     _ = await refreshRecordings()
+                    if remoteVaultSyncEnabled { await RemoteVaultSyncController.shared.resumePending() }
                 }
+            }
+            .onChange(of: remoteVaultSyncEnabled) { enabled in
+                guard enabled else { return }
+                Task { await RemoteVaultSyncController.shared.resumePending() }
             }
             .onChange(of: retentionDays) { _ in
                 Task {
@@ -434,6 +459,7 @@ struct RecordingLibraryView: View {
                         )
                         recordings.insert(recording, at: 0)
                         importedCount += 1
+                        await scheduleRemoteVaultSync(for: recording)
                     } catch RecordingImportServiceError.duplicateRecording {
                         duplicateCount += 1
                     } catch {
@@ -699,6 +725,7 @@ struct RecordingLibraryView: View {
                     )
                     recordings.insert(recording, at: 0)
                     importedCount += 1
+                    await scheduleRemoteVaultSync(for: recording)
                     inbox.remove(item)
                 } catch RecordingImportServiceError.duplicateRecording {
                     duplicateCount += 1
@@ -731,10 +758,25 @@ struct RecordingLibraryView: View {
         }
     }
 
+    @MainActor
+    private func scheduleRemoteVaultSync(for recording: ImportedRecording) async {
+        guard remoteVaultSyncEnabled else { return }
+        do {
+            let fileURL = try await importService.localFileURL(for: recording)
+            try await RemoteVaultSyncController.shared.enqueue(recording: recording, fileURL: fileURL)
+        } catch {
+            // Local import remains successful and the original stays in the library.
+            statusMessage = "Recording imported locally. Remote Vault could not queue the backup; the local original was preserved."
+            isError = false
+            announceStatus(statusMessage)
+        }
+    }
+
     @discardableResult
     private func refreshRecordings() async -> Bool {
         do {
             let updatedRecordings = try await importService.recordings(retentionDays: retentionDays)
+            await RemoteVaultSyncController.shared.reconcile(localRecordingIDs: Set(updatedRecordings.map(\.id)))
             recordings = updatedRecordings
             playbackRequestGate.invalidateMissing(from: Set(updatedRecordings.map(\.id)))
             if let playingRecordingID,
@@ -848,4 +890,104 @@ private struct ActivityView: UIViewControllerRepresentable {
         _ controller: UIActivityViewController,
         context: Context
     ) {}
+}
+
+
+private struct RemoteVaultRestoreView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var backups: [RemoteVaultBackup] = []
+    @State private var isLoading = true
+    @State private var restoringID: String?
+    @State private var status = ""
+    @State private var isError = false
+
+    let importService: RecordingImportService
+    let onImported: (ImportedRecording) -> Void
+
+    var body: some View {
+        List {
+            if isLoading {
+                ProgressView("Loading verified remote backups…")
+            } else if backups.isEmpty {
+                Text("No completed remote backups are available for this device.")
+                    .foregroundStyle(.secondary)
+            } else {
+                Section("Completed remote backups") {
+                    ForEach(backups) { backup in
+                        HStack {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Remote recording")
+                                    .font(.body.weight(.medium))
+                                Text("\(formattedSize(backup.byteCount)) · \(backup.contentType ?? "audio")")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button(restoringID == backup.id ? "Restoring…" : "Restore") {
+                                Task { await restore(backup) }
+                            }
+                            .disabled(restoringID != nil)
+                        }
+                    }
+                }
+            }
+            if !status.isEmpty {
+                Text(status)
+                    .font(.footnote)
+                    .foregroundStyle(isError ? .red : .secondary)
+            }
+        }
+        .navigationTitle("Restore Remote Backup")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Done") { dismiss() }
+            }
+        }
+        .task { await loadBackups() }
+    }
+
+    @MainActor
+    private func loadBackups() async {
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            backups = try await RemoteVaultSyncController.shared.completedBackups()
+        } catch {
+            status = "Remote backups are unavailable. Enable Remote Vault sync and verify the endpoint and Keychain credential."
+            isError = true
+        }
+    }
+
+    @MainActor
+    private func restore(_ backup: RemoteVaultBackup) async {
+        restoringID = backup.id
+        defer { restoringID = nil }
+        var downloadedURL: URL?
+        do {
+            let url = try await RemoteVaultSyncController.shared.restore(
+                recordingID: backup.recordingID,
+                contentType: backup.contentType
+            )
+            downloadedURL = url
+            let imported = try await importService.importRecording(from: url, source: .other)
+            onImported(imported)
+            try? FileManager.default.removeItem(at: url)
+            status = "Restore completed and passed local audio validation."
+            isError = false
+        } catch {
+            if let downloadedURL {
+                // Keep a failed partial download and its resume metadata for a safe retry.
+                if FileManager.default.fileExists(atPath: downloadedURL.path) {
+                    try? FileManager.default.removeItem(at: downloadedURL)
+                }
+            }
+            status = "Restore failed. The local library was not changed; retry after checking storage, credentials and network access."
+            isError = true
+        }
+    }
+
+    private func formattedSize(_ byteCount: Int64) -> String {
+        String(format: "%.1f MB", Double(byteCount) / 1_048_576)
+    }
 }

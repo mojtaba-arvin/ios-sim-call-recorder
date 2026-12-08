@@ -605,6 +605,10 @@ actor RecordingImportService {
         try protectCatalogFile(primary)
     }
 
+    func localFileURL(for entry: ImportedRecording) throws -> URL {
+        try recordingURL(for: entry)
+    }
+
     private func recordingURL(for entry: ImportedRecording) throws -> URL {
         guard let container = RecordingAudioContainer(rawValue: entry.fileExtension),
               entry.fileExtension == entry.fileExtension.lowercased() else {
