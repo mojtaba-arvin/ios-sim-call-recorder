@@ -1,4 +1,5 @@
 import AVFoundation
+import RemoteVaultClient
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
@@ -124,6 +125,8 @@ struct RecordingLibraryView: View {
     @AppStorage("recordingSortOrder") private var recordingSortOrder = "newest"
     @State private var searchText = ""
     @State private var isImporterPresented = false
+    @State private var isRemoteVaultSettingsPresented = false
+    @AppStorage("remoteVault.syncEnabled") private var remoteVaultSyncEnabled = false
     @State private var isImporting = false
     @State private var recordings: [ImportedRecording] = []
     @State private var player: AVPlayer?
@@ -264,6 +267,7 @@ struct RecordingLibraryView: View {
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Menu {
+                        Button("Remote Vault Settings") { isRemoteVaultSettingsPresented = true }
                         Picker("Sort recordings", selection: $recordingSortOrder) {
                             Text("Newest first").tag("newest")
                             Text("Oldest first").tag("oldest")
@@ -289,6 +293,9 @@ struct RecordingLibraryView: View {
                 allowsMultipleSelection: true,
                 onCompletion: handleImportSelection
             )
+            .sheet(isPresented: $isRemoteVaultSettingsPresented) {
+                NavigationStack { RemoteVaultSettingsView() }
+            }
             .sheet(isPresented: $isShareSheetPresented, onDismiss: {
                 shareRequestID = UUID()
                 sharedRecordingID = nil
@@ -326,6 +333,7 @@ struct RecordingLibraryView: View {
                 #endif
                 await processSharedImports()
                 _ = await refreshRecordings()
+                if remoteVaultSyncEnabled { await RemoteVaultSyncController.shared.resumePending() }
             }
             .onChange(of: scenePhase) { phase in
                 guard phase == .active else { return }
@@ -333,7 +341,12 @@ struct RecordingLibraryView: View {
                 Task {
                     await processSharedImports()
                     _ = await refreshRecordings()
+                    if remoteVaultSyncEnabled { await RemoteVaultSyncController.shared.resumePending() }
                 }
+            }
+            .onChange(of: remoteVaultSyncEnabled) { enabled in
+                guard enabled else { return }
+                Task { await RemoteVaultSyncController.shared.resumePending() }
             }
             .onChange(of: retentionDays) { _ in
                 Task {
@@ -434,6 +447,7 @@ struct RecordingLibraryView: View {
                         )
                         recordings.insert(recording, at: 0)
                         importedCount += 1
+                        await scheduleRemoteVaultSync(for: recording)
                     } catch RecordingImportServiceError.duplicateRecording {
                         duplicateCount += 1
                     } catch {
@@ -699,6 +713,7 @@ struct RecordingLibraryView: View {
                     )
                     recordings.insert(recording, at: 0)
                     importedCount += 1
+                    Task { await scheduleRemoteVaultSync(for: recording) }
                     inbox.remove(item)
                 } catch RecordingImportServiceError.duplicateRecording {
                     duplicateCount += 1
@@ -731,10 +746,25 @@ struct RecordingLibraryView: View {
         }
     }
 
+    @MainActor
+    private func scheduleRemoteVaultSync(for recording: ImportedRecording) async {
+        guard remoteVaultSyncEnabled else { return }
+        do {
+            let fileURL = try await importService.localFileURL(for: recording)
+            try await RemoteVaultSyncController.shared.enqueue(recording: recording, fileURL: fileURL)
+        } catch {
+            // Local import remains successful and the original stays in the library.
+            statusMessage = "Recording imported locally. Remote Vault could not queue the backup; the local original was preserved."
+            isError = false
+            announceStatus(statusMessage)
+        }
+    }
+
     @discardableResult
     private func refreshRecordings() async -> Bool {
         do {
             let updatedRecordings = try await importService.recordings(retentionDays: retentionDays)
+            await RemoteVaultSyncController.shared.reconcile(localRecordingIDs: Set(updatedRecordings.map(\.id)))
             recordings = updatedRecordings
             playbackRequestGate.invalidateMissing(from: Set(updatedRecordings.map(\.id)))
             if let playingRecordingID,

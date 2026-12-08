@@ -147,6 +147,8 @@ jobs:
           persist-credentials: false
       - name: Install XcodeGen
         run: command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
+      - name: Test Remote Vault Swift package
+        run: swift test --package-path Packages/RemoteVaultClient
       - name: Generate Xcode project
         run: xcodegen generate
       - name: Validate bundled privacy manifest
