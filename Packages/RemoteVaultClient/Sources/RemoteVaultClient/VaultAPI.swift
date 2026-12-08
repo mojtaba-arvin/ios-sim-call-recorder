@@ -31,7 +31,7 @@ public final class DraftRemoteVaultHTTPClient: RemoteVaultAPI, @unchecked Sendab
     private let backgroundUploader: BackgroundURLSessionUploader
     private let downloadSession: URLSession
 
-    /// Implements only the published draft.4 wire shape; this is not a stable-v1 promise.
+    /// Implements the published draft.7 wire shape; this is not a stable-v1 promise.
     public init(
         baseURL: URL,
         credentialStore: any VaultCredentialStore,
