@@ -126,6 +126,7 @@ struct RecordingLibraryView: View {
     @State private var searchText = ""
     @State private var isImporterPresented = false
     @State private var isRemoteVaultSettingsPresented = false
+    @State private var isRemoteVaultRestorePresented = false
     @AppStorage("remoteVault.syncEnabled") private var remoteVaultSyncEnabled = false
     @State private var isImporting = false
     @State private var recordings: [ImportedRecording] = []
@@ -268,6 +269,7 @@ struct RecordingLibraryView: View {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Menu {
                         Button("Remote Vault Settings") { isRemoteVaultSettingsPresented = true }
+                        Button("Restore from Remote Vault") { isRemoteVaultRestorePresented = true }
                         Picker("Sort recordings", selection: $recordingSortOrder) {
                             Text("Newest first").tag("newest")
                             Text("Oldest first").tag("oldest")
@@ -295,6 +297,16 @@ struct RecordingLibraryView: View {
             )
             .sheet(isPresented: $isRemoteVaultSettingsPresented) {
                 NavigationStack { RemoteVaultSettingsView() }
+            }
+            .sheet(isPresented: $isRemoteVaultRestorePresented) {
+                NavigationStack {
+                    RemoteVaultRestoreView(importService: importService) { restored in
+                        recordings.insert(restored, at: 0)
+                        statusMessage = "Remote backup restored to the local library. The remote copy and other local recordings were preserved."
+                        isError = false
+                        announceStatus(statusMessage)
+                    }
+                }
             }
             .sheet(isPresented: $isShareSheetPresented, onDismiss: {
                 shareRequestID = UUID()
@@ -878,4 +890,104 @@ private struct ActivityView: UIViewControllerRepresentable {
         _ controller: UIActivityViewController,
         context: Context
     ) {}
+}
+
+
+private struct RemoteVaultRestoreView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var backups: [RemoteVaultBackup] = []
+    @State private var isLoading = true
+    @State private var restoringID: String?
+    @State private var status = ""
+    @State private var isError = false
+
+    let importService: RecordingImportService
+    let onImported: (ImportedRecording) -> Void
+
+    var body: some View {
+        List {
+            if isLoading {
+                ProgressView("Loading verified remote backups…")
+            } else if backups.isEmpty {
+                Text("No completed remote backups are available for this device.")
+                    .foregroundStyle(.secondary)
+            } else {
+                Section("Completed remote backups") {
+                    ForEach(backups) { backup in
+                        HStack {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Remote recording")
+                                    .font(.body.weight(.medium))
+                                Text("\(formattedSize(backup.byteCount)) · \(backup.contentType ?? "audio")")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button(restoringID == backup.id ? "Restoring…" : "Restore") {
+                                Task { await restore(backup) }
+                            }
+                            .disabled(restoringID != nil)
+                        }
+                    }
+                }
+            }
+            if !status.isEmpty {
+                Text(status)
+                    .font(.footnote)
+                    .foregroundStyle(isError ? .red : .secondary)
+            }
+        }
+        .navigationTitle("Restore Remote Backup")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Done") { dismiss() }
+            }
+        }
+        .task { await loadBackups() }
+    }
+
+    @MainActor
+    private func loadBackups() async {
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            backups = try await RemoteVaultSyncController.shared.completedBackups()
+        } catch {
+            status = "Remote backups are unavailable. Enable Remote Vault sync and verify the endpoint and Keychain credential."
+            isError = true
+        }
+    }
+
+    @MainActor
+    private func restore(_ backup: RemoteVaultBackup) async {
+        restoringID = backup.id
+        defer { restoringID = nil }
+        var downloadedURL: URL?
+        do {
+            let url = try await RemoteVaultSyncController.shared.restore(
+                recordingID: backup.recordingID,
+                contentType: backup.contentType
+            )
+            downloadedURL = url
+            let imported = try await importService.importRecording(from: url, source: .other)
+            onImported(imported)
+            try? FileManager.default.removeItem(at: url)
+            status = "Restore completed and passed local audio validation."
+            isError = false
+        } catch {
+            if let downloadedURL {
+                // Keep a failed partial download and its resume metadata for a safe retry.
+                if FileManager.default.fileExists(atPath: downloadedURL.path) {
+                    try? FileManager.default.removeItem(at: downloadedURL)
+                }
+            }
+            status = "Restore failed. The local library was not changed; retry after checking storage, credentials and network access."
+            isError = true
+        }
+    }
+
+    private func formattedSize(_ byteCount: Int64) -> String {
+        String(format: "%.1f MB", Double(byteCount) / 1_048_576)
+    }
 }
