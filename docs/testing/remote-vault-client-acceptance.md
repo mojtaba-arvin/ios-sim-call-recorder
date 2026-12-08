@@ -24,9 +24,11 @@ The app-hosted XCTest workflow compiles the XcodeGen integration, including the 
 - A server completion response is accepted only when the recording is `available` and the server-reported size and SHA-256 match the local source.
 - Sync never deletes local media. Turning opt-in off cancels active background part tasks and pauses the durable queue; it does not delete remote data or revoke credentials.
 
-## Restore boundary
+## Restore behavior
 
-The current draft contract exposes recording metadata and upload receipts but does not define an authenticated media-download/restore endpoint or a download integrity receipt. This implementation restores the upload queue and reconciles completed uploads; it does not download remote audio back onto a device. Do not invent a presigned-URL or download route. Remote-to-device restore remains blocked until [remote-vault-contract#56](https://github.com/mojtaba-arvin/remote-vault-contract/issues/56) defines authorization, expiry, range/resume, integrity and deletion semantics for downloads.
+The client targets Contract `1.0.0-draft.7` and implements authenticated same-origin content download with redirects disabled. Each request is bounded to 8 MiB; every 206 response must match the requested Content-Range, a strong ETag and its RFC 9530 Content-Digest. The app persists the completed byte count and ETag after each durable chunk, resumes after restart, discards old partial bytes when If-Range returns a changed representation, and verifies the final byte count and SHA-256 against recording metadata. A user-visible restore action lists completed backups known to this device and imports them through the existing audio validation pipeline. The local library and remote copy are preserved.
+
+The restore API deliberately rejects unbounded 200 responses and cross-origin redirects. HTTP 401/404/409 and local storage failures leave the original local library unchanged. Interrupted partial files remain private to the configured endpoint and are excluded from device backups.
 
 ## Required external gates
 
