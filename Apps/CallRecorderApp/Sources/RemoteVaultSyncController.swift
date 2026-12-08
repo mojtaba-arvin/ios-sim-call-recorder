@@ -16,11 +16,12 @@ final class RemoteVaultSyncController {
     func enqueue(recording: ImportedRecording, fileURL: URL) async throws {
         guard preferences.isEnabled else { throw RemoteVaultError.optInRequired }
         let queue = try makeQueue()
+        let durationMilliseconds = Int64(recording.durationSeconds * 1_000)
         _ = try await queue.enqueue(
             fileURL: fileURL,
             localRecordingID: recording.id,
             recordedAt: recording.importedAt,
-            durationMilliseconds: Int64(recording.durationSeconds * 1_000),
+            durationMilliseconds: durationMilliseconds > 0 ? durationMilliseconds : nil,
             contentType: contentType(for: recording.fileExtension)
         )
         Task { await queue.resumePending() }
@@ -47,7 +48,9 @@ final class RemoteVaultSyncController {
     }
 
     private func makeQueue() throws -> VaultUploadQueue {
-        guard let endpoint = UserDefaults.standard.string(forKey: "remoteVault.baseURL"),
+        guard let endpoint = UserDefaults.standard.string(forKey: "remoteVault.baseURL")?
+                .trimmingCharacters(in: .whitespacesAndNewlines),
+              !endpoint.isEmpty,
               let baseURL = URL(string: endpoint),
               baseURL.scheme == "https",
               baseURL.user == nil,

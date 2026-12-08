@@ -147,9 +147,11 @@ public final class DraftRemoteVaultHTTPClient: RemoteVaultAPI, @unchecked Sendab
         request.timeoutInterval = 10
         let (_, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse,
-              VaultOriginPolicy.sameOrigin(baseURL, http.url),
-              acceptedStatuses.contains(http.statusCode) else {
+              VaultOriginPolicy.sameOrigin(baseURL, http.url) else {
             throw RemoteVaultError.invalidResponse
+        }
+        guard acceptedStatuses.contains(http.statusCode) else {
+            throw RemoteVaultError.httpStatus(http.statusCode)
         }
     }
 

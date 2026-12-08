@@ -713,7 +713,7 @@ struct RecordingLibraryView: View {
                     )
                     recordings.insert(recording, at: 0)
                     importedCount += 1
-                    Task { await scheduleRemoteVaultSync(for: recording) }
+                    await scheduleRemoteVaultSync(for: recording)
                     inbox.remove(item)
                 } catch RecordingImportServiceError.duplicateRecording {
                     duplicateCount += 1

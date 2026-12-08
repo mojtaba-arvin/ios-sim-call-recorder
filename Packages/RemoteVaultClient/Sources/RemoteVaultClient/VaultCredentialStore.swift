@@ -33,8 +33,9 @@ public struct KeychainVaultCredentialStore: VaultCredentialStore {
     }
 
     public func saveToken(_ token: String) throws {
-        guard !token.isEmpty else { throw KeychainError(status: errSecParam) }
-        let data = Data(token.utf8)
+        let normalizedToken = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !normalizedToken.isEmpty else { throw KeychainError(status: errSecParam) }
+        let data = Data(normalizedToken.utf8)
         #if os(iOS)
         let accessibility = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         #else

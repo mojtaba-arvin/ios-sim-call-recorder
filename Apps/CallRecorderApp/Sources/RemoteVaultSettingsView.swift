@@ -85,7 +85,14 @@ struct RemoteVaultSettingsView: View {
             return
         }
         do {
-            try credentialStore.saveToken(token)
+            baseURLText = baseURLText.trimmingCharacters(in: .whitespacesAndNewlines)
+            let normalizedToken = token.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !normalizedToken.isEmpty else {
+                status = "Enter a non-empty access token."
+                isError = true
+                return
+            }
+            try credentialStore.saveToken(normalizedToken)
             token = ""
             hasCredential = true
             status = "Credential saved to Keychain."
