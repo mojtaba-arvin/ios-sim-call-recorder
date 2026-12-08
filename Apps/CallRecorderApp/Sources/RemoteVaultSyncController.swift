@@ -79,7 +79,7 @@ final class RemoteVaultSyncController {
             .map { String(format: "%02x", $0) }.joined()
         let fileURL = directory
             .appendingPathComponent(identifier)
-            .appendingPathExtension(fileExtension(for: contentType))
+            .appendingPathExtension(try fileExtension(for: contentType))
         let client = try DraftRemoteVaultHTTPClient(
             baseURL: baseURL,
             credentialStore: credentials,
@@ -170,14 +170,14 @@ final class RemoteVaultSyncController {
         return queue
     }
 
-    private func fileExtension(for contentType: String?) -> String {
+    private func fileExtension(for contentType: String?) throws -> String {
         switch contentType?.lowercased() {
         case "audio/mp4": return "m4a"
         case "audio/mpeg": return "mp3"
         case "audio/wav": return "wav"
         case "audio/x-caf": return "caf"
         case "audio/aiff": return "aiff"
-        default: return "audio"
+        default: throw RemoteVaultError.invalidResponse
         }
     }
 
