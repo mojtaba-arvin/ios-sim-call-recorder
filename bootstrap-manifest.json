@@ -85,9 +85,7 @@
         "source_path": ".github/agent-policy.json"
       },
       ".github/workflows/agent-task.yml": {
-        "owner": "bootstrap-managed",
-        "sha256": "9e5e0d9371cf7ea91662839766f96d41daccf0db13ce2b81b6e0b1250129d091",
-        "source_path": ".github/workflows/agent-task.yml"
+        "owner": "repository-owned"
       },
       ".github/agent-tasks/inspect.sh": {
         "owner": "bootstrap-managed",
@@ -178,9 +176,7 @@
         "source_path": "policies/engineering-baseline/v1/engineering-policy.schema.json"
       },
       ".github/workflows/template-update.yml": {
-        "owner": "bootstrap-managed",
-        "sha256": "87d34eeb36b423a2f834c8a42f8ca0d6a6003100f15047faf4dd9615e51d4746",
-        "source_path": ".github/workflows/template-update.yml"
+        "owner": "repository-owned"
       },
       "docs/architecture/data-enablement.md": {
         "owner": "bootstrap-managed",
@@ -572,13 +568,7 @@
         "path": ".github/workflows/agent-task.yml",
         "action": "create",
         "status": "applied",
-        "expected_sha256": "9e5e0d9371cf7ea91662839766f96d41daccf0db13ce2b81b6e0b1250129d091"
-      },
-      {
-        "path": ".github/workflows/template-update.yml",
-        "action": "create",
-        "status": "applied",
-        "expected_sha256": "87d34eeb36b423a2f834c8a42f8ca0d6a6003100f15047faf4dd9615e51d4746"
+        "expected_sha256": "ed4521cbd8b523fbb3632b79ca7ff2d2eff3d488ee3fcc41309a9998bdc0e6a1"
       },
       {
         "path": "AGENTS.md",
