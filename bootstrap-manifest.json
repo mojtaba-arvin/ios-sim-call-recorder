@@ -192,9 +192,7 @@
         "owner": "repository-owned"
       },
       ".agents/skills/README.md": {
-        "owner": "bootstrap-managed",
-        "sha256": "04b7941f2c777118f31d01479aa7358f48571d9ad12ca7d0c4e40fce044d46e1",
-        "source_path": ".agents/skills/README.md"
+        "owner": "repository-owned"
       },
       ".agents/skills/actions-policy-blocker-remediation/SKILL.md": {
         "owner": "bootstrap-managed",
@@ -327,9 +325,7 @@
         "source_path": ".agents/skills/repository-engineering-governance/references/governance-repair.md"
       },
       ".agents/skills/bootstrap-adoption/SKILL.md": {
-        "owner": "bootstrap-managed",
-        "sha256": "34c2ffbd82c29bf4730864dc6790aca85959ef957bf255bc7590052dec03065d",
-        "source_path": ".agents/skills/bootstrap-adoption/SKILL.md"
+        "owner": "repository-owned"
       },
       ".github/agent-gateway.json": {
         "owner": "externally-managed"
@@ -364,7 +360,7 @@
         "path": ".agents/skills/bootstrap-adoption/SKILL.md",
         "action": "create",
         "status": "applied",
-        "expected_sha256": "34c2ffbd82c29bf4730864dc6790aca85959ef957bf255bc7590052dec03065d"
+        "expected_sha256": "b4153a8accc9c52d78c8b37946f80cea5a1fcd89a19727779bf9363947160ce3"
       },
       {
         "path": ".agents/skills/branch-policy-implementation/SKILL.md",
@@ -502,7 +498,7 @@
         "path": ".agents/skills/README.md",
         "action": "create",
         "status": "applied",
-        "expected_sha256": "04b7941f2c777118f31d01479aa7358f48571d9ad12ca7d0c4e40fce044d46e1"
+        "expected_sha256": "882d3007b62fb5b3e2a068a877ebed25f8259db5c9e65a9cbca5875e6f7b7d6b"
       },
       {
         "path": ".agents/skills/repository-engineering-governance/references/baseline-adoption.md",
