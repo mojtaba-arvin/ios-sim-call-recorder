@@ -81,7 +81,7 @@ jobs:
               not adoption_path(path) for path in files
           )
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write("product_ci=" + ("true" if product_ci else "false") + "\\n")
+              output.write("product_ci=" + ("true" if product_ci else "false") + "\n")
           print("Product CI required" if product_ci else f"Adoption-only change: {len(files)} path(s); product CI skipped")
           PY
 
