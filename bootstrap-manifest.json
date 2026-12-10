@@ -38,9 +38,37 @@
     ]
   },
   "verification": {
-    "last_verified_at": null,
-    "state": "NOT_VERIFIED",
-    "evidence": {}
+    "last_verified_at": "2026-12-10T15:08:34Z",
+    "state": "AVAILABLE_VERIFIED",
+    "evidence": {
+      "task_v1": {
+        "request_id": "task-20261210-000243",
+        "task_type": "inspect",
+        "actor_id": 6056661,
+        "target_sha": "bf13d0d64f442b64731e5179ad9a5a96662ccb9f",
+        "workflow": ".github/workflows/agent-task.yml",
+        "workflow_blob_sha": "261349a2dcd9b5daab5dd9e07a862c9d09b06fd9",
+        "workflow_run_id": 48576449497,
+        "workflow_url": "https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/48576449497",
+        "validation_job": {
+          "id": 149258141508,
+          "conclusion": "success"
+        },
+        "execution_job": {
+          "id": 149258276411,
+          "conclusion": "success"
+        },
+        "task_script": ".github/agent-tasks/inspect.sh",
+        "task_script_blob_sha": "de1927073a77276a51f6a035392008f89ad7475a",
+        "policy_blob_sha": "50dadfacf6ec3ac0b8fc0740c9005e5b5813a6d7",
+        "gateway_repository": "mojtaba-arvin/github-agent-gateway",
+        "gateway_commit": "1e7789d9948655adafc62615d00926d4049377cb",
+        "permissions": [
+          "contents:read"
+        ],
+        "working_tree": "clean"
+      }
+    }
   },
   "template_provenance": {
     "used": true,
