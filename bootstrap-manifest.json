@@ -33,7 +33,9 @@
     }
   },
   "identity": {
-    "trusted_actor_ids": []
+    "trusted_actor_ids": [
+      6056661
+    ]
   },
   "verification": {
     "last_verified_at": null,
