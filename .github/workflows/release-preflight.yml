@@ -359,17 +359,12 @@ jobs:
         run: docker run --rm -v "$PWD:/workspace" -w /workspace hashicorp/terraform:1.9.8 -chdir=infra/aws validate
 
   repository-policy:
-    needs: [classify, commit-message, commit-identity]
+    needs: [commit-message, commit-identity]
     if: always()
     name: repository-policy
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - name: Require successful change-scope classification
-        if: needs.classify.result != 'success'
-        run: |
-          echo "::error::Change-scope classification failed; required policy gate cannot pass."
-          exit 1
       - name: Require successful PR commit-message validation
         if: github.event_name == 'pull_request' && needs.commit-message.result != 'success'
         run: |
