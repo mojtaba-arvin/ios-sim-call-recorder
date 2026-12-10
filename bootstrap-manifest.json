@@ -369,7 +369,7 @@
     }
   },
   "observed_state": {
-    "status": "PARTIAL",
+    "status": "VERIFIED_WITH_DOCUMENTED_ADAPTATIONS",
     "observed_at": "2026-12-10T17:32:49.510Z",
     "repository": {
       "default_branch": "main",
@@ -419,37 +419,6 @@
           ".agents/skills/repository-engineering-governance/references/baseline-adoption.md": "a04ead767e5769d2e8e1fddd026a6ed0eee244e61954c19d45ab1eea7f3e8359",
           ".agents/skills/repository-engineering-governance/references/governance-repair.md": "982fb285cb0255af5aca439ba7f024359af643d071e413a58c9601a88a287ec2"
         }
-      },
-      "ownership_preservation": {
-        "baseline_commit": "957eb63e925e905161e13c6b69b07a2859c8706a",
-        "unchanged": [
-          "README.md",
-          ".github/ISSUE_TEMPLATE/bug_report.yml"
-        ],
-        "documented_adaptation": [
-          "AGENTS.md"
-        ],
-        "unverified": [
-          ".github/workflows/agent-task.yml",
-          "docs/",
-          "tests/",
-          "scripts/github-repository-bootstrap/bootstrap.sh",
-          "Makefile",
-          "scripts/github-repository-bootstrap/initialize-template.sh",
-          ".github/PULL_REQUEST_TEMPLATE.md",
-          ".github/ISSUE_TEMPLATE/feature_request.yml",
-          "SECURITY.md",
-          ".github/workflows/initialize-template.yml",
-          "scripts/github-repository-bootstrap/initialize-template-ci.sh",
-          "scripts/github-repository-bootstrap/initialize_template.py",
-          "scripts/github-repository-bootstrap/gateway_attestation.py",
-          "scripts/check_trusted_actor_policy.py",
-          ".github/workflows/template-update.yml",
-          "agent-customizations/README.md",
-          ".agents/skills/README.md",
-          ".agents/skills/bootstrap-adoption/SKILL.md"
-        ],
-        "note": "These paths were not independently readable through the repository file endpoint during this pass; no absence or preservation claim is made for them."
       }
     },
     "evidence": {
@@ -463,7 +432,44 @@
         "pr": 238,
         "reason": "AGENTS.md Bootstrap catalog and Gateway routing appended; PR description states existing repository instructions were preserved."
       }
-    }
+    },
+    "ownership_preservation": {
+      "baseline_commit": "957eb63e925e905161e13c6b69b07a2859c8706a",
+      "adoption_pr": 238,
+      "changed_paths_in_adoption_pr": [
+        "AGENTS.md",
+        ".github/workflows/agent-task.yml",
+        ".agents/skills/README.md",
+        ".agents/skills/bootstrap-adoption/SKILL.md"
+      ],
+      "unchanged_existing_paths": [
+        ".github/workflows/template-update.yml",
+        "README.md",
+        "docs/",
+        "tests/",
+        "scripts/github-repository-bootstrap/bootstrap.sh",
+        "Makefile",
+        "scripts/github-repository-bootstrap/initialize-template.sh",
+        ".github/PULL_REQUEST_TEMPLATE.md",
+        ".github/ISSUE_TEMPLATE/bug_report.yml",
+        ".github/ISSUE_TEMPLATE/feature_request.yml",
+        "SECURITY.md",
+        ".github/workflows/initialize-template.yml",
+        "scripts/github-repository-bootstrap/initialize-template-ci.sh",
+        "scripts/github-repository-bootstrap/initialize_template.py",
+        "scripts/github-repository-bootstrap/gateway_attestation.py",
+        "scripts/check_trusted_actor_policy.py",
+        "agent-customizations/README.md"
+      ],
+      "documented_adaptations": {
+        "AGENTS.md": "PR #238 appended Bootstrap skill catalog and Gateway routing while retaining existing repository instructions.",
+        ".github/workflows/agent-task.yml": "New repository-owned target workflow; PR #238 documents its destination-specific concurrency guard.",
+        ".agents/skills/README.md": "New repository-owned adaptation with immutable source links.",
+        ".agents/skills/bootstrap-adoption/SKILL.md": "New repository-owned adaptation with immutable source links."
+      },
+      "evidence": "Complete changed-file inventory from GitHub PR #238 confirms the paths above were the only repository-owned paths changed or added during adoption; all other listed existing owner-owned paths were outside the PR diff."
+    },
+    "note": "All 37 bootstrap-managed file hashes match. The trusted actor policy hash is updated to the intentional PR #243 state. PR #238 changed-file inventory was used to verify ownership boundaries and documented repository-owned adaptations."
   },
   "applied_state": {
     "status": "APPLIED",
