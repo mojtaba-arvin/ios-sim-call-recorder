@@ -1,0 +1,38 @@
+name: Bootstrap adoption verification
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "bootstrap-manifest.json"
+      - "AGENTS.md"
+      - ".agents/skills/**"
+      - "policies/engineering-baseline/**"
+      - ".github/agent-*"
+      - ".github/agent-tasks/**"
+      - "docs/architecture/data-enablement.md"
+      - "docs/architecture/skill-customization.md"
+      - "scripts/verify_bootstrap_manifest.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bootstrap-adoption-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bootstrap-adoption:
+    name: bootstrap-adoption
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out PR source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate manifest ownership and SHA-256 read-back
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python3 scripts/verify_bootstrap_manifest.py
