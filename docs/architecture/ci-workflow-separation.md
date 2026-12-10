@@ -4,7 +4,7 @@
 
 `.github/workflows/release-preflight.yml` remains the canonical product gate. It runs the PostgreSQL 16/17 integration matrix, Swift core tests, both iPhone simulator XCTest targets, audio-analyzer tests, Terraform validation, and repository policy checks for application, backend, infrastructure, workflow, and mixed-scope changes.
 
-A small change-classification job reads the complete pull-request changed-file list from GitHub. Product CI is skipped only when every changed path belongs to the explicit Bootstrap-adoption scope. API errors, incomplete/empty file inventories, and unknown paths fail closed: the product matrix runs and the required policy job fails if classification itself failed.
+A small change-classification job reads the complete pull-request changed-file list from GitHub. Product CI is skipped only when every changed path belongs to the explicit Bootstrap-adoption scope. API errors, incomplete/empty file inventories, and unknown paths fail closed: the product matrix runs. The existing required repository-policy gate remains independent of the classifier.
 
 ## Bootstrap adoption CI
 
