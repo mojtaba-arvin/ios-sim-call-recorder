@@ -10,7 +10,7 @@
   "bootstrap": {},
   "gateway": {
     "repository": "mojtaba-arvin/github-agent-gateway",
-    "commit": "05f320f18152351b6c99419df56ac3d06e99b65d",
+    "commit": "1e7789d9948655adafc62615d00926d4049377cb",
     "enabled_task_types": [
       "inspect",
       "test",
@@ -68,9 +68,9 @@
       },
       "github-agent-gateway": {
         "repository": "mojtaba-arvin/github-agent-gateway",
-        "version": "0.1.0-dev.1",
+        "version": "0.1.0-dev.7",
         "channel": "development",
-        "commit": "8b5b5f6eb23ff5db7aa5f75d2f2a710732a5a722",
+        "commit": "1e7789d9948655adafc62615d00926d4049377cb",
         "contracts": {
           "request_protocol": "gateway-request:v1",
           "task_contract": "task-v1",
