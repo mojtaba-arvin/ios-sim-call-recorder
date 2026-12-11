@@ -38,7 +38,6 @@ The build validator rejects the standalone bundle/App Group/Keychain/background-
 After placing the Ghif-owned asset catalog in the path above and supplying the owner-approved public identifiers:
 
 ```sh
-xcodegen generate --spec project.yml
 GHIF_BRAND_ASSETS_MODE=provided \
 GHIF_BUNDLE_IDENTIFIER="$GHIF_BUNDLE_IDENTIFIER" \
 GHIF_DISPLAY_NAME="$GHIF_DISPLAY_NAME" \
@@ -49,7 +48,7 @@ GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER="$GHIF_REMOTE_VAULT_BACKGROUND_S
 bash scripts/ios/build_ghif_simulator.sh
 ```
 
-The wrapper validates the configuration, builds the `Ghif` scheme with `xcodebuild`, and verifies the generated app and Share Extension Info.plist identities. This is an unsigned simulator build, not a signed archive, TestFlight upload, marketplace submission or physical-device acceptance.
+The wrapper validates the configuration, regenerates the Xcode project with `GHIF_BUILD_ENABLED=true` so Ghif-only assets do not enter the standalone build, builds the `Ghif` scheme with `xcodebuild`, and verifies the generated app and Share Extension Info.plist identities. This is an unsigned simulator build, not a signed archive, TestFlight upload, marketplace submission or physical-device acceptance.
 
 ## CI test fixture
 
