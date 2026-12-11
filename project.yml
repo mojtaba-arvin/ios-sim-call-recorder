@@ -1,4 +1,7 @@
 name: CallRecorder
+include:
+  - path: project.ghif.yml
+    enable: ${GHIF_BUILD_ENABLED}
 configs:
   Debug: debug
   Release: release
@@ -19,12 +22,13 @@ targets:
   CallRecorderApp:
     type: application
     platform: iOS
+    info:
+      properties:
+        APP_PRODUCT_VARIANT: $(CALLRECORDER_PRODUCT_VARIANT)
     sources:
       - path: Apps/CallRecorderApp/Sources
       - path: Apps/Shared
-      - path: Apps/Ghif/Resources/BrandAssets.xcassets
-        optional: true
-    resources:
+          resources:
       - path: Apps/CallRecorderApp/Resources/PrivacyInfo.xcprivacy
     dependencies:
       - package: CallRecorderCore
