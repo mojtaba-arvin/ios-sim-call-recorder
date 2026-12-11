@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import plistlib
 import sys
 import tempfile
 import unittest
@@ -130,6 +131,11 @@ class GhifBuildConfigurationTests(unittest.TestCase):
         ):
             workflow = (ROOT / path).read_text(encoding="utf-8")
             self.assertIn("GHIF_BUILD_ENABLED=false xcodegen generate", workflow, path)
+
+
+    def test_app_info_plist_template_is_valid(self) -> None:
+        info = ROOT / "Apps" / "CallRecorderApp" / "Resources" / "Info.plist"
+        self.assertEqual(plistlib.loads(info.read_bytes()), {})
 
     def test_runtime_namespaces_are_read_from_product_configuration(self) -> None:
         inbox = (ROOT / "Apps" / "Shared" / "ShareImportInbox.swift").read_text(encoding="utf-8")
