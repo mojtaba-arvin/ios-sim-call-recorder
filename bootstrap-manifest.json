@@ -89,6 +89,16 @@
         "observed_bootstrap_managed_path_count": 52,
         "observed_at": "2026-12-11T16:59:10Z",
         "note": "Gateway Apply read back all changed Bootstrap-managed paths. The PR verification workflow independently hashes every desired Bootstrap-managed file; repository-owned, owner-managed and externally-managed paths remain outside this observation."
+      },
+      "local_adaptations": {
+        "docs/architecture/bootstrap-adoption-architecture.md": {
+          "source_commit": "b4b801c73d60da822adf207815f9d1627efd7de8",
+          "source_sha256": "776b42caf7024d0cd0b583607bec7c23c6b4d87318fe8b05da28db009ca06d66",
+          "destination_sha256": "e9c78f78fd4e56272122f5d19cd67071935b1eb1c2a0aab820fb77938fc77b99",
+          "destination_commit": "bfa2aecc85c9ca6829c94bd2e6e37b8e98f06086",
+          "reason": "The pinned upstream Markdown file lacked a final newline; the target's validate_docs.py requires one. The consumer copy was normalized without changing content or ownership.",
+          "follow_up": "Apply the same newline correction upstream before a future Bootstrap source refresh."
+        }
       }
     }
   },
@@ -440,7 +450,7 @@
       },
       "docs/architecture/bootstrap-adoption-architecture.md": {
         "owner": "bootstrap-managed",
-        "sha256": "776b42caf7024d0cd0b583607bec7c23c6b4d87318fe8b05da28db009ca06d66",
+        "sha256": "e9c78f78fd4e56272122f5d19cd67071935b1eb1c2a0aab820fb77938fc77b99",
         "source_path": "docs/architecture/bootstrap-adoption-architecture.md"
       },
       "docs/architecture/component-ownership.md": {
@@ -467,10 +477,10 @@
   },
   "observed_state": {
     "status": "PARTIAL",
-    "observed_at": "2026-12-11T16:59:10Z",
+    "observed_at": "2026-12-11T17:05:53Z",
     "repository": {
       "default_branch": "main",
-      "manifest_blob_sha": "7f74b4adf9afd5877bbd1b4cf3823361aeea1cc2"
+      "manifest_blob_sha": "c647b9399b7e3ee83c3c3b235320bcf17b7f620b"
     },
     "managed_paths": {
       ".github/agent-policy.json": {
@@ -711,7 +721,7 @@
       "docs/architecture/bootstrap-adoption-architecture.md": {
         "exists": true,
         "readable": true,
-        "sha256": "776b42caf7024d0cd0b583607bec7c23c6b4d87318fe8b05da28db009ca06d66"
+        "sha256": "e9c78f78fd4e56272122f5d19cd67071935b1eb1c2a0aab820fb77938fc77b99"
       },
       "docs/architecture/component-ownership.md": {
         "exists": true,
@@ -914,6 +924,12 @@
         "action": "create",
         "status": "applied",
         "expected_sha256": "7e01ae57fec08c1241fced2c89fce397044dbd3e1a5c5042b7c205b57bd70e6a"
+      },
+      {
+        "path": "docs/architecture/bootstrap-adoption-architecture.md",
+        "action": "replace",
+        "status": "applied",
+        "expected_sha256": "e9c78f78fd4e56272122f5d19cd67071935b1eb1c2a0aab820fb77938fc77b99"
       }
     ]
   },
