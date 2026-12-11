@@ -7,6 +7,8 @@ cd "$ROOT"
 python3 scripts/ios/validate_ghif_build_config.py
 GHIF_BUILD_ENABLED=true xcodegen generate
 DERIVED_DATA_PATH="${DERIVED_DATA_PATH:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/GhifDerivedData}"
+MARKETING_VERSION="${MARKETING_VERSION:-0.1.0}"
+CURRENT_PROJECT_VERSION="${CURRENT_PROJECT_VERSION:-1}"
 
 xcodebuild \
   -project CallRecorder.xcodeproj \
@@ -15,6 +17,8 @@ xcodebuild \
   -destination "generic/platform=iOS Simulator" \
   -derivedDataPath "$DERIVED_DATA_PATH" \
   CODE_SIGNING_ALLOWED=NO \
+  "MARKETING_VERSION=$MARKETING_VERSION" \
+  "CURRENT_PROJECT_VERSION=$CURRENT_PROJECT_VERSION" \
   "GHIF_BUNDLE_IDENTIFIER=$GHIF_BUNDLE_IDENTIFIER" \
   "GHIF_DISPLAY_NAME=$GHIF_DISPLAY_NAME" \
   "GHIF_APP_GROUP_IDENTIFIER=$GHIF_APP_GROUP_IDENTIFIER" \
@@ -44,6 +48,8 @@ assert_plist_value() {
 
 assert_plist_value "$APP_INFO" CFBundleIdentifier "$GHIF_BUNDLE_IDENTIFIER"
 assert_plist_value "$APP_INFO" CFBundleDisplayName "$GHIF_DISPLAY_NAME"
+assert_plist_value "$APP_INFO" CFBundleShortVersionString "$MARKETING_VERSION"
+assert_plist_value "$APP_INFO" CFBundleVersion "$CURRENT_PROJECT_VERSION"
 assert_plist_value "$APP_INFO" APP_PRODUCT_VARIANT ghif
 assert_plist_value "$APP_INFO" APP_GROUP_IDENTIFIER "$GHIF_APP_GROUP_IDENTIFIER"
 assert_plist_value "$APP_INFO" GHIF_ACCENT_COLOR_HEX "$GHIF_ACCENT_COLOR_HEX"
@@ -52,6 +58,8 @@ assert_plist_value "$APP_INFO" REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER "$GHIF
 
 assert_plist_value "$EXTENSION_INFO" CFBundleIdentifier "$GHIF_BUNDLE_IDENTIFIER.share"
 assert_plist_value "$EXTENSION_INFO" CFBundleDisplayName "$GHIF_DISPLAY_NAME"
+assert_plist_value "$EXTENSION_INFO" CFBundleShortVersionString "$MARKETING_VERSION"
+assert_plist_value "$EXTENSION_INFO" CFBundleVersion "$CURRENT_PROJECT_VERSION"
 assert_plist_value "$EXTENSION_INFO" APP_PRODUCT_VARIANT ghif
 assert_plist_value "$EXTENSION_INFO" APP_GROUP_IDENTIFIER "$GHIF_APP_GROUP_IDENTIFIER"
 
