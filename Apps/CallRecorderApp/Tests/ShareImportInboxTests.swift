@@ -104,5 +104,10 @@ final class ShareImportInboxTests: XCTestCase {
                 infoDictionary: ["APP_GROUP_IDENTIFIER": "com.example.not-an-app-group"]
             )
         )
+        XCTAssertNil(
+            ShareImportInbox.appGroupIdentifier(
+                infoDictionary: ["APP_GROUP_IDENTIFIER": "group."]
+            )
+        )
     }
 }
