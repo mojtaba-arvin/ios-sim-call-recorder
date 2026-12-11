@@ -51,7 +51,7 @@ def validate_configuration(environment: Mapping[str, str], repository_root: Path
         raise ValueError("GHIF_BUNDLE_IDENTIFIER must be a reverse-DNS identifier.")
     if bundle_id == STANDALONE_BUNDLE_IDENTIFIER:
         raise ValueError("Ghif and standalone bundle identifiers must be different.")
-    if not re.fullmatch(r"group\\.[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+", app_group) or "$(" in app_group:
+    if not re.fullmatch(r"group\.[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+", app_group) or "$(" in app_group:
         raise ValueError("GHIF_APP_GROUP_IDENTIFIER must be a resolved group.* reverse-DNS identifier.")
     if app_group == STANDALONE_APP_GROUP_IDENTIFIER:
         raise ValueError("Ghif and standalone App Group identifiers must be different.")
@@ -60,7 +60,7 @@ def validate_configuration(environment: Mapping[str, str], repository_root: Path
     if not re.fullmatch(r"#[0-9A-Fa-f]{6}", accent):
         raise ValueError("GHIF_ACCENT_COLOR_HEX must use #RRGGBB format.")
 
-    identifier_pattern = r"[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+"
+    identifier_pattern = r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+"
     for key, value in (
         ("GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE", keychain_service),
         ("GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER", background_session),
