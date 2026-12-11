@@ -48,7 +48,7 @@ GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER="$GHIF_REMOTE_VAULT_BACKGROUND_S
 bash scripts/ios/build_ghif_simulator.sh
 ```
 
-The wrapper validates the configuration, regenerates the Xcode project with `GHIF_BUILD_ENABLED=true` so Ghif-only assets do not enter the standalone build, builds the `Ghif` scheme with `xcodebuild`, and verifies the generated app and Share Extension Info.plist identities. This is an unsigned simulator build, not a signed archive, TestFlight upload, marketplace submission or physical-device acceptance.
+The wrapper validates the configuration, regenerates the Xcode project with `GHIF_BUILD_ENABLED=true` so Ghif-only assets do not enter the standalone build, builds the `Ghif` scheme with `xcodebuild`, and verifies the generated app and Share Extension Info.plist identities and matching version metadata. Unsigned simulator builds default to `MARKETING_VERSION=0.1.0` and `CURRENT_PROJECT_VERSION=1`; these are build inputs only, not a release or release tag. The iOS archive workflow supplies its own run-number build metadata. This is an unsigned simulator build, not a signed archive, TestFlight upload, marketplace submission or physical-device acceptance.
 
 ## CI test fixture
 
