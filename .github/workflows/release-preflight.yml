@@ -327,6 +327,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
+      - name: Require successful change classification
+        if: needs.classify.result != 'success'
+        run: |
+          echo "::error::Change classification failed; refusing to pass the repository policy gate."
+          exit 1
       - name: Require successful PR commit-message validation
         if: github.event_name == 'pull_request' && needs.commit-message.result != 'success'
         run: |
