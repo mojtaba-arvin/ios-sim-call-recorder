@@ -11,6 +11,6 @@ final class RemoteVaultAppDelegate: NSObject, UIApplicationDelegate {
             completionHandler()
             return
         }
-        BackgroundURLSessionUploader.shared.handleEvents(completionHandler: completionHandler)
+        RemoteVaultAppServices.backgroundUploader.handleEvents(completionHandler: completionHandler)
     }
 }
