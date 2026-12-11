@@ -119,6 +119,17 @@ class GhifBuildConfigurationTests(unittest.TestCase):
         self.assertIn('GHIF_ALLOW_TEST_BRANDING: "true"', workflow)
         self.assertIn("matrix.device == 'iPhone 16'", workflow)
 
+
+    def test_standalone_workflows_disable_optional_ghif_spec_include(self) -> None:
+        for path in (
+            ".github/workflows/ios-app.yml",
+            ".github/workflows/ios-marketplace-archive.yml",
+            ".github/workflows/release-preflight.yml",
+            ".github/workflows/ios-device-release.yml",
+        ):
+            workflow = (ROOT / path).read_text(encoding="utf-8")
+            self.assertIn("GHIF_BUILD_ENABLED=false xcodegen generate", workflow, path)
+
     def test_runtime_namespaces_are_read_from_product_configuration(self) -> None:
         inbox = (ROOT / "Apps" / "Shared" / "ShareImportInbox.swift").read_text(encoding="utf-8")
         services = (ROOT / "Apps" / "CallRecorderApp" / "Sources" / "RemoteVaultAppServices.swift").read_text(encoding="utf-8")
