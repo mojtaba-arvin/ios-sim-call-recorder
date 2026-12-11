@@ -10,7 +10,7 @@ struct RemoteVaultSettingsView: View {
     @State private var isPausing = false
     @State private var status = ""
     @State private var isError = false
-    private let credentialStore = KeychainVaultCredentialStore()
+    private let credentialStore = RemoteVaultAppServices.credentialStore
 
     var body: some View {
         Form {
