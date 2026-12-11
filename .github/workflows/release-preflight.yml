@@ -204,7 +204,7 @@ jobs:
         uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
         with:
           path: ${{ runner.temp }}/DerivedData
-          key: macos-15-${{ env.ImageVersion }}-deriveddata-${{ steps.xcode-version.outputs.version }}-${{ hashFiles('project.yml', 'Packages/**/Package.swift', 'Packages/**/*.swift', 'Apps/**/*.swift') }}
+          key: macos-15-${{ env.ImageVersion }}-deriveddata-${{ steps.xcode-version.outputs.version }}-${{ hashFiles('project.yml', 'project.ghif.yml', 'Packages/**/Package.swift', 'Packages/**/*.swift', 'Apps/**/*.swift') }}
       - name: Resolve required simulator destination
         id: simulator
         shell: bash
