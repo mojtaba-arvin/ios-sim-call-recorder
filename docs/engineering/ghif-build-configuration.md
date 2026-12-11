@@ -1,0 +1,57 @@
+# Ghif build configuration
+
+The `Ghif` scheme builds the same app and Share Extension targets as the standalone `CallRecorderApp` scheme. It does not fork the Swift recording core or make the offline library depend on Ghif.
+
+## Identity separation
+
+| Setting | Standalone | Ghif |
+|---|---|---|
+| App bundle ID | `com.mojtabaarvin.callrecorder` | Required `GHIF_BUNDLE_IDENTIFIER` |
+| Share Extension ID | `com.mojtabaarvin.callrecorder.share` | `GHIF_BUNDLE_IDENTIFIER.share` |
+| App Group | `group.com.mojtabaarvin.callrecorder` | Required `GHIF_APP_GROUP_IDENTIFIER` |
+| Keychain service | `com.mojtabaarvin.callrecorder.remote-vault` | Required `GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE` |
+| Background upload session | `com.mojtabaarvin.callrecorder.remote-vault.uploads` | Required `GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER` |
+| Display name | Call Recorder | Required `GHIF_DISPLAY_NAME` |
+| Accent color | Existing system blue | Required `GHIF_ACCENT_COLOR_HEX` |
+| App icon | No custom asset catalog in the current standalone target | `GhifAppIcon` from Ghif-owned asset catalog |
+
+The app and Share Extension resolve the App Group from their own generated Info.plist and use separate entitlement files. The standalone identifiers remain unchanged. No explicit Keychain access-group entitlement, URL scheme, associated domain or APNs entitlement is introduced; the distinct bundle IDs and Keychain service names prevent cross-product namespace reuse.
+
+The Ghif App Group must be registered to the owner-controlled Apple Developer Team before signing. This repository does not contain signing identities, profiles, API keys or private credentials.
+
+## Required build inputs
+
+A real build requires all of these public, non-secret values:
+
+- `GHIF_BUNDLE_IDENTIFIER`
+- `GHIF_DISPLAY_NAME`
+- `GHIF_APP_GROUP_IDENTIFIER`
+- `GHIF_ACCENT_COLOR_HEX` in `#RRGGBB` format
+- `GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE`
+- `GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER`
+- `Apps/Ghif/Resources/BrandAssets.xcassets/GhifAppIcon.appiconset` with an opaque 1024×1024 universal PNG.
+
+The build validator rejects the standalone bundle/App Group/Keychain/background-session identifiers, unresolved build-setting placeholders, invalid accent colors, missing assets and test-only identifiers in provided mode. Do not choose production identifiers on behalf of Ghif.
+
+## Local build
+
+After placing the Ghif-owned asset catalog in the path above and supplying the owner-approved public identifiers:
+
+```sh
+GHIF_BRAND_ASSETS_MODE=provided \
+GHIF_BUNDLE_IDENTIFIER="$GHIF_BUNDLE_IDENTIFIER" \
+GHIF_DISPLAY_NAME="$GHIF_DISPLAY_NAME" \
+GHIF_APP_GROUP_IDENTIFIER="$GHIF_APP_GROUP_IDENTIFIER" \
+GHIF_ACCENT_COLOR_HEX="$GHIF_ACCENT_COLOR_HEX" \
+GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE="$GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE" \
+GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER="$GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER" \
+bash scripts/ios/build_ghif_simulator.sh
+```
+
+The wrapper validates the configuration, regenerates the Xcode project with `GHIF_BUILD_ENABLED=true` so Ghif-only assets do not enter the standalone build, builds the `Ghif` scheme with `xcodebuild`, and verifies the generated app and Share Extension Info.plist identities. This is an unsigned simulator build, not a signed archive, TestFlight upload, marketplace submission or physical-device acceptance.
+
+## CI test fixture
+
+Release Preflight may generate a neutral 1024×1024 icon fixture in the ephemeral CI workspace with `scripts/ios/create_test_ghif_assets.py`. The fixture is marked, uses `com.example.ghif.test` identities, and is accepted only with `GHIF_BRAND_ASSETS_MODE=test` and `GHIF_ALLOW_TEST_BRANDING=true`. The generator refuses to overwrite an existing asset catalog. The fixture is never committed, packaged for distribution or represented as Ghif branding.
+
+The actual Ghif icon, accent color, bundle ID and registered App Group remain owner-supplied inputs. Until supplied, the configuration infrastructure can be tested but the branded product acceptance remains open.
