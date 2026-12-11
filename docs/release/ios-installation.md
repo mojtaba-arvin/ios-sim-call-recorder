@@ -27,10 +27,10 @@ This route does not require the repository's GitHub signing secrets or an App St
    brew install xcodegen
    git clone https://github.com/mojtaba-arvin/ios-sim-call-recorder.git
    cd ios-sim-call-recorder
-   xcodegen generate
+   GHIF_BUILD_ENABLED=false xcodegen generate
    open CallRecorder.xcodeproj
    ```
-   If you already have the repository, just run `xcodegen generate` from its root.
+   If you already have the repository, just run `GHIF_BUILD_ENABLED=false xcodegen generate` from its root.
 3. Connect and unlock the iPhone. Accept **Trust This Computer** on the phone. On iOS 16 or later, enable **Settings → Privacy & Security → Developer Mode** if prompted, then restart and confirm.
 4. In Xcode, select the **CallRecorderApp** target → **Signing & Capabilities**. Enable **Automatically manage signing** and choose your **Personal Team** (or paid team). Keep the bundle identifier exactly `com.mojtabaarvin.callrecorder`.
 5. In **Build Settings** for the app target, search for **Code Signing Allowed** and set it to **Yes** for the active configuration. The repository disables signing by default for CI/simulator builds, so this override is needed for a physical-device build.
