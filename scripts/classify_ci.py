@@ -8,9 +8,9 @@ def classify_paths(paths: list[str]) -> dict[str,bool]:
     if not paths: raise ValueError("changed path list is empty; refusing to skip CI")
     result={key:False for key in CHECKS}
     for raw in paths:
-        path=raw.lstrip("./")
+        path=raw.removeprefix("./")
         if not path or path.startswith("/") or ".." in PurePosixPath(path).parts: return {k:True for k in CHECKS}
-        if path.startswith(".github/workflows/"): return {k:True for k in CHECKS}
+        if path.startswith(".github/workflows/") or path=="scripts/classify_ci.py": return {k:True for k in CHECKS}
         if path.startswith("backend/") or path in {"compose.staging.yml",".dockerignore"}: result["backend_ci"]=True
         elif path.startswith("Packages/CallRecorderCore/"):
             result["swift_ci"]=True; result["ios_ci"]=True
