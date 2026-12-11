@@ -9,7 +9,7 @@ class ClassifyCITests(unittest.TestCase):
  def test_backend_only(self):
   r=classify_paths(["backend/api.py"]); self.assertTrue(r["backend_ci"]); self.assertFalse(any(r[k] for k in ("swift_ci","ios_ci","audio_ci","terraform_ci","policy_ci","docs_ci")))
  def test_swift_core_only(self):
-  r=classify_paths(["Packages/CallRecorderCore/Sources/Core.swift"]); self.assertTrue(r["swift_ci"]); self.assertFalse(r["ios_ci"])
+  r=classify_paths(["Packages/CallRecorderCore/Sources/Core.swift"]); self.assertTrue(r["swift_ci"]); self.assertTrue(r["ios_ci"])
  def test_remote_vault_and_app(self):
   self.assertTrue(classify_paths(["Packages/RemoteVaultClient/Sources/Client.swift"])["ios_ci"]); self.assertTrue(classify_paths(["Apps/CallRecorderApp/App.swift"])["ios_ci"])
  def test_terraform_only(self):
