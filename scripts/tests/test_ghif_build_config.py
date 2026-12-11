@@ -154,6 +154,8 @@ class GhifBuildConfigurationTests(unittest.TestCase):
         self.assertIn("APP_PRODUCT_VARIANT: $(CALLRECORDER_PRODUCT_VARIANT)", project)
         self.assertIn("APP_GROUP_IDENTIFIER: $(GHIF_APP_GROUP_IDENTIFIER)", project)
         self.assertIn("APP_GROUP_IDENTIFIER: $(APP_GROUP_IDENTIFIER)", project)
+        self.assertIn("CFBundleShortVersionString: $(MARKETING_VERSION)", project)
+        self.assertIn("CFBundleVersion: $(CURRENT_PROJECT_VERSION)", project)
         self.assertIn("REMOTE_VAULT_KEYCHAIN_SERVICE: $(REMOTE_VAULT_KEYCHAIN_SERVICE)", project)
         self.assertIn("REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER: $(REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER)", project)
         self.assertIn("GHIF_ACCENT_COLOR_HEX: $(GHIF_ACCENT_COLOR_HEX)", project)
