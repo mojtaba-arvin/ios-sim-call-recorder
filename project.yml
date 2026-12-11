@@ -159,6 +159,7 @@ targets:
 schemes:
   Ghif:
     build:
+      config: Ghif Debug
       targets:
         CallRecorderApp: all
     run:
