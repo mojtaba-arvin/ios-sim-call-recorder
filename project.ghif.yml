@@ -1,0 +1,5 @@
+targets:
+  CallRecorderApp:
+    sources:
+      - path: Apps/Ghif/Resources/BrandAssets.xcassets
+        optional: true
