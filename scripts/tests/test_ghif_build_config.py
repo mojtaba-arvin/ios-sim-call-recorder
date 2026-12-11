@@ -114,6 +114,8 @@ class GhifBuildConfigurationTests(unittest.TestCase):
         self.assertIn("Prepare CI-only Ghif app icon fixture", workflow)
         self.assertIn("Build Ghif simulator configuration", workflow)
         self.assertIn("GHIF_BRAND_ASSETS_MODE: test", workflow)
+        wrapper = (ROOT / "scripts" / "ios" / "build_ghif_simulator.sh").read_text(encoding="utf-8")
+        self.assertIn("GHIF_BUILD_ENABLED=true xcodegen generate", wrapper)
         self.assertIn('GHIF_ALLOW_TEST_BRANDING: "true"', workflow)
         self.assertIn("matrix.device == 'iPhone 16'", workflow)
 
