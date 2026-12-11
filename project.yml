@@ -28,7 +28,7 @@ targets:
     sources:
       - path: Apps/CallRecorderApp/Sources
       - path: Apps/Shared
-          resources:
+    resources:
       - path: Apps/CallRecorderApp/Resources/PrivacyInfo.xcprivacy
     dependencies:
       - package: CallRecorderCore
