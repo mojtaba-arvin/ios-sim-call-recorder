@@ -23,7 +23,7 @@ private extension Color {
     init?(hexRGB: String) {
         let normalized = hexRGB.trimmingCharacters(in: .whitespacesAndNewlines)
         guard normalized.count == 7, normalized.first == "#",
-              let value = UInt32(normalized.dropFirst(), radix: 16) else {
+              let value = UInt32(String(normalized.dropFirst()), radix: 16) else {
             return nil
         }
 
