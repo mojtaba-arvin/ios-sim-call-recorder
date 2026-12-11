@@ -7,10 +7,10 @@ final class RemoteVaultAppDelegate: NSObject, UIApplicationDelegate {
         handleEventsForBackgroundURLSession identifier: String,
         completionHandler: @escaping () -> Void
     ) {
-        guard identifier == "com.mojtabaarvin.callrecorder.remote-vault.uploads" else {
+        guard identifier == RemoteVaultAppServices.backgroundSessionIdentifier else {
             completionHandler()
             return
         }
-        BackgroundURLSessionUploader.shared.handleEvents(completionHandler: completionHandler)
+        RemoteVaultAppServices.backgroundUploader.handleEvents(completionHandler: completionHandler)
     }
 }
