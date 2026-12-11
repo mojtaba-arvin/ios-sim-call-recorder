@@ -33,7 +33,8 @@ struct ShareImportInbox {
     static func appGroupIdentifier(infoDictionary: [String: Any]) -> String? {
         guard let value = infoDictionary["APP_GROUP_IDENTIFIER"] as? String else { return nil }
         let identifier = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard identifier.hasPrefix("group."), !identifier.contains("$(") else { return nil }
+        guard identifier.range(of: #"^group\\.[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+$"#, options: .regularExpression) != nil,
+              !identifier.contains("$(") else { return nil }
         return identifier
     }
 
