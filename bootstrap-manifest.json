@@ -485,10 +485,10 @@
   },
   "observed_state": {
     "status": "PARTIAL",
-    "observed_at": "2026-12-11T17:15:00Z",
+    "observed_at": "2026-12-11T17:16:39Z",
     "repository": {
       "default_branch": "main",
-      "manifest_blob_sha": "e7187e4df6f53da2b0bab42453203a0fc48d5a02"
+      "manifest_blob_sha": "a9f2e670afe7c5c0f6a2dc003c43517298329710"
     },
     "managed_paths": {
       ".github/agent-policy.json": {
