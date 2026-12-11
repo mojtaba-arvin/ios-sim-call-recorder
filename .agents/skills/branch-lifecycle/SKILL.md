@@ -51,7 +51,12 @@ The Skill separates three responsibilities:
 2. **PR Inventory and Reconciliation** independently collects PR metadata and direct-ref observations in each PR's head repository. The pure reconciler at scripts/github-repository-bootstrap/branch_reconciliation.py consumes those observations; it does not call GitHub or mutate refs.
 3. **Branch Lifecycle** consumes reconciled evidence and classifies work, chooses dispositions, and executes authorized actions.
 
-The input contract is schemas/branch-inventory-reconciliation-v1.schema.json. Run the deterministic pure function reconcile_inventory(snapshot) after collecting both inventories and direct-ref observations.
+The input contract and pure reconciler are published in the pinned Bootstrap source repository, not copied into consumer repositories. Resolve the exact source repository and commit from `applied_state.source_repository` and `applied_state.source_commit` in the consumer's `bootstrap-manifest.json`, then read these files from that exact source ref:
+
+- `schemas/branch-inventory-reconciliation-v1.schema.json`
+- `scripts/github-repository-bootstrap/branch_reconciliation.py`
+
+Run the deterministic pure function `reconcile_inventory(snapshot)` after collecting both inventories and direct-ref observations. Do not assume these helper files exist in the consumer tree, and do not create an untracked GitHub API collector.
 
 Reconciliation states are:
 - MATCHED: branch inventory and direct ref agree with the PR head.
