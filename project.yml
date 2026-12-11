@@ -23,6 +23,7 @@ targets:
     type: application
     platform: iOS
     info:
+      path: Apps/CallRecorderApp/Resources/Info.plist
       properties:
         APP_PRODUCT_VARIANT: $(CALLRECORDER_PRODUCT_VARIANT)
     sources:
