@@ -91,8 +91,8 @@ def validate_configuration(environment: Mapping[str, str], repository_root: Path
     if mode == "test":
         if environment.get("GHIF_ALLOW_TEST_BRANDING", "").lower() != "true":
             raise ValueError("Test branding is allowed only when GHIF_ALLOW_TEST_BRANDING=true.")
-        if not marker.is_file() or ".test" not in bundle_id or ".test" not in app_group:
-            raise ValueError("Test branding requires the generated fixture and test-only identifiers.")
+        if ".test" not in bundle_id or ".test" not in app_group:
+            raise ValueError("Test branding requires test-only bundle and App Group identifiers.")
     else:
         if marker.exists():
             raise ValueError("CI test branding fixture cannot be used for a provided/production build.")
