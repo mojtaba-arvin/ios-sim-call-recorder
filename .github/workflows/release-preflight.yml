@@ -23,67 +23,27 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      product_ci: ${{ steps.scope.outputs.product_ci }}
+      backend_ci: ${{ steps.scope.outputs.backend_ci }}
+      swift_ci: ${{ steps.scope.outputs.swift_ci }}
+      ios_ci: ${{ steps.scope.outputs.ios_ci }}
+      audio_ci: ${{ steps.scope.outputs.audio_ci }}
+      terraform_ci: ${{ steps.scope.outputs.terraform_ci }}
+      policy_ci: ${{ steps.scope.outputs.policy_ci }}
+      docs_ci: ${{ steps.scope.outputs.docs_ci }}
     steps:
+      - name: Check out source for path classifier
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Classify changed paths
         id: scope
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPOSITORY: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number || '' }}
-          EVENT_NAME: ${{ github.event_name }}
         run: |
-          python3 - <<'PY'
-          import json, os, urllib.request
-
-          if os.environ["EVENT_NAME"] != "pull_request":
-              files = ["<non-pull-request-event>"]
-          else:
-              repo = os.environ["GH_REPOSITORY"]
-              number = os.environ["PR_NUMBER"]
-              if not number:
-                  raise SystemExit("pull_request event did not provide a PR number")
-              files = []
-              page = 1
-              while True:
-                  url = f"https://api.github.com/repos/{repo}/pulls/{number}/files?per_page=100&page={page}"
-                  request = urllib.request.Request(url, headers={
-                      "Accept": "application/vnd.github+json",
-                      "Authorization": "Bearer " + os.environ["GH_TOKEN"],
-                      "X-GitHub-Api-Version": "2022-11-28",
-                  })
-                  with urllib.request.urlopen(request, timeout=15) as response:
-                      batch = json.load(response)
-                  files.extend(item["filename"] for item in batch)
-                  if len(batch) < 100:
-                      break
-                  page += 1
-              if not files:
-                  raise SystemExit("Could not classify an empty or unreadable PR file list")
-
-          def adoption_path(path):
-              return (
-                  path == "bootstrap-manifest.json"
-                  or path == "AGENTS.md"
-                  or path.startswith(".agents/skills/")
-                  or path.startswith("policies/engineering-baseline/")
-                  or path.startswith(".github/agent-tasks/")
-                  or path in {
-                      ".github/agent-policy.json",
-                      ".github/agent-gateway.json",
-                      ".github/agent-gateway-skill.json",
-                      "docs/architecture/data-enablement.md",
-                      "docs/architecture/skill-customization.md",
-                  }
-              )
-
-          product_ci = os.environ["EVENT_NAME"] != "pull_request" or any(
-              not adoption_path(path) for path in files
-          )
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write("product_ci=" + ("true" if product_ci else "false") + "\n")
-          print("Product CI required" if product_ci else f"Adoption-only change: {len(files)} path(s); product CI skipped")
-          PY
+          python3 scripts/classify_ci.py \
+            --event "${{ github.event_name }}" \
+            --repository "${{ github.repository }}" \
+            --pull-request "${{ github.event.pull_request.number || '' }}"
 
   commit-message:
     if: github.event_name == 'pull_request'
@@ -128,7 +88,7 @@ jobs:
 
   backend-postgres:
     needs: classify
-    if: needs.classify.outputs.product_ci != 'false'
+    if: needs.classify.outputs.backend_ci == 'true'
     name: backend-postgres (PostgreSQL ${{ matrix.postgres }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -179,7 +139,7 @@ jobs:
 
   swift-core:
     needs: classify
-    if: needs.classify.outputs.product_ci != 'false'
+    if: needs.classify.outputs.swift_ci == 'true'
     name: swift-core
     runs-on: ubuntu-latest
     container:
@@ -205,7 +165,7 @@ jobs:
 
   xctest:
     needs: classify
-    if: needs.classify.outputs.product_ci != 'false'
+    if: needs.classify.outputs.ios_ci == 'true'
     name: xctest (${{ matrix.device }})
     runs-on: macos-15
     timeout-minutes: 30
@@ -313,7 +273,7 @@ jobs:
 
   audio-analyzer:
     needs: classify
-    if: needs.classify.outputs.product_ci != 'false'
+    if: needs.classify.outputs.audio_ci == 'true'
     name: audio-analyzer
     runs-on: ubuntu-latest
     timeout-minutes: 8
@@ -337,7 +297,7 @@ jobs:
 
   terraform-validate:
     needs: classify
-    if: needs.classify.outputs.product_ci != 'false'
+    if: needs.classify.outputs.terraform_ci == 'true'
     name: terraform-validate
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -381,12 +341,16 @@ jobs:
       - name: Verify Bootstrap manifest ownership and SHA-256 evidence
         run: python3 scripts/verify_bootstrap_manifest.py
       - name: Run repository policy tests
+        if: needs.classify.outputs.policy_ci == 'true'
         run: python3 -m unittest discover -s scripts/tests -p 'test_*.py' -v
       - name: Validate repository workflow guardrails
+        if: needs.classify.outputs.policy_ci == 'true'
         run: python3 scripts/validate_repo_policy.py
       - name: Validate agent assets and task template
+        if: needs.classify.outputs.policy_ci == 'true'
         run: |
           python3 scripts/validate_agent_assets.py
           python3 scripts/validate_agent_tasks.py .agents/templates/task.example.json
       - name: Validate documentation
+        if: needs.classify.outputs.docs_ci == 'true' || needs.classify.outputs.policy_ci == 'true'
         run: python3 scripts/validate_docs.py
