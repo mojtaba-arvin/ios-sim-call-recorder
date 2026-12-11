@@ -83,6 +83,27 @@ class GhifBuildConfigurationTests(unittest.TestCase):
             self.assertEqual(icon.read_bytes(), original)
             self.assertFalse(marker.exists())
 
+
+    def test_project_declares_isolated_ghif_configurations_and_scheme(self) -> None:
+        project = (ROOT / "project.yml").read_text(encoding="utf-8")
+        self.assertIn("Ghif Debug: debug", project)
+        self.assertIn("Ghif Release: release", project)
+        self.assertIn("  Ghif:\\n", project)
+        self.assertIn("PRODUCT_BUNDLE_IDENTIFIER: $(GHIF_BUNDLE_IDENTIFIER)", project)
+        self.assertIn("APP_GROUP_IDENTIFIER: $(GHIF_APP_GROUP_IDENTIFIER)", project)
+        self.assertIn("ASSETCATALOG_COMPILER_APPICON_NAME: GhifAppIcon", project)
+        self.assertIn("GhifApp.entitlements", project)
+        self.assertIn("GhifShareExtension.entitlements", project)
+        self.assertIn("PRODUCT_BUNDLE_IDENTIFIER: com.mojtabaarvin.callrecorder", project)
+        self.assertIn("APP_GROUP_IDENTIFIER: group.com.mojtabaarvin.callrecorder", project)
+
+    def test_runtime_namespaces_are_read_from_product_configuration(self) -> None:
+        inbox = (ROOT / "Apps" / "Shared" / "ShareImportInbox.swift").read_text(encoding="utf-8")
+        services = (ROOT / "Apps" / "CallRecorderApp" / "Sources" / "RemoteVaultAppServices.swift").read_text(encoding="utf-8")
+        self.assertIn('infoDictionary["APP_GROUP_IDENTIFIER"]', inbox)
+        self.assertIn('"REMOTE_VAULT_KEYCHAIN_SERVICE"', services)
+        self.assertIn('"REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER"', services)
+
     def test_generator_refuses_to_overwrite_existing_brand_assets(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
