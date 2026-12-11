@@ -96,7 +96,7 @@ final class RemoteVaultSyncController {
 
     func pause() async {
         if let cachedQueue { try? await cachedQueue.pauseAll() }
-        await BackgroundURLSessionUploader.shared.cancelAllTasks()
+        await RemoteVaultAppServices.backgroundUploader.cancelAllTasks()
     }
 
     func cancelPendingUpload(for recordingID: UUID) async {
