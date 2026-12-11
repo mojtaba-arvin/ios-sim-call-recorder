@@ -174,7 +174,7 @@ jobs:
   xctest:
     needs: classify
     name: xctest (${{ matrix.device }})
-    runs-on: macos-15
+    runs-on: ${{ needs.classify.outputs.ios_ci == 'true' && 'macos-15' || 'ubuntu-latest' }}
     timeout-minutes: 30
     strategy:
       # Keep both simulator targets observable when a hosted image is missing a runtime.
