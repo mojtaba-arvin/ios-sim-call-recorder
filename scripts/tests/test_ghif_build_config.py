@@ -1,0 +1,83 @@
+from __future__ import annotations
+
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts" / "ios"))
+
+from create_test_ghif_assets import create_test_brand_assets
+from validate_ghif_build_config import validate_configuration
+
+
+def test_environment() -> dict[str, str]:
+    return {
+        "GHIF_BUNDLE_IDENTIFIER": "com.example.ghif.test",
+        "GHIF_DISPLAY_NAME": "Ghif Test",
+        "GHIF_APP_GROUP_IDENTIFIER": "group.com.example.ghif.test",
+        "GHIF_ACCENT_COLOR_HEX": "#777777",
+        "GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE": "com.example.ghif.test.remote-vault",
+        "GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER": "com.example.ghif.test.remote-vault.uploads",
+        "GHIF_BRAND_ASSETS_MODE": "test",
+        "GHIF_ALLOW_TEST_BRANDING": "true",
+    }
+
+
+class GhifBuildConfigurationTests(unittest.TestCase):
+    def test_test_configuration_and_generated_icon_are_valid(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            create_test_brand_assets(root)
+            validate_configuration(test_environment(), root)
+
+    def test_missing_identity_inputs_fail_clearly(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            environment = test_environment()
+            del environment["GHIF_BUNDLE_IDENTIFIER"]
+            with self.assertRaisesRegex(ValueError, "GHIF_BUNDLE_IDENTIFIER"):
+                validate_configuration(environment, Path(temporary))
+
+    def test_standalone_bundle_and_group_cannot_be_reused(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            create_test_brand_assets(root)
+            environment = test_environment()
+            environment["GHIF_BUNDLE_IDENTIFIER"] = "com.mojtabaarvin.callrecorder"
+            with self.assertRaisesRegex(ValueError, "bundle identifiers"):
+                validate_configuration(environment, root)
+
+            environment = test_environment()
+            environment["GHIF_APP_GROUP_IDENTIFIER"] = "group.com.mojtabaarvin.callrecorder"
+            with self.assertRaisesRegex(ValueError, "App Group identifiers"):
+                validate_configuration(environment, root)
+
+    def test_test_assets_are_never_accepted_as_provided_brand_assets(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            create_test_brand_assets(root)
+            environment = test_environment()
+            environment.update(
+                {
+                    "GHIF_BRAND_ASSETS_MODE": "provided",
+                    "GHIF_BUNDLE_IDENTIFIER": "com.ghif.ios",
+                    "GHIF_APP_GROUP_IDENTIFIER": "group.com.ghif.ios",
+                    "GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE": "com.ghif.ios.remote-vault",
+                    "GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER": "com.ghif.ios.remote-vault.uploads",
+                }
+            )
+            with self.assertRaisesRegex(ValueError, "test branding fixture"):
+                validate_configuration(environment, root)
+
+    def test_generator_refuses_to_overwrite_existing_brand_assets(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            catalog = root / "Apps" / "Ghif" / "Resources" / "BrandAssets.xcassets"
+            catalog.mkdir(parents=True)
+            with self.assertRaisesRegex(FileExistsError, "Refusing to overwrite"):
+                create_test_brand_assets(root)
+
+
+if __name__ == "__main__":
+    unittest.main()
