@@ -5,6 +5,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
 python3 scripts/ios/validate_ghif_build_config.py
+GHIF_BUILD_ENABLED=true xcodegen generate
 DERIVED_DATA_PATH="${DERIVED_DATA_PATH:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/GhifDerivedData}"
 
 xcodebuild \
