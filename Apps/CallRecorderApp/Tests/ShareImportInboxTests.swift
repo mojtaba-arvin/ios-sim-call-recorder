@@ -82,4 +82,27 @@ final class ShareImportInboxTests: XCTestCase {
         XCTAssertThrowsError(try inbox.enqueue(from: source))
         XCTAssertTrue(try inbox.pendingItems().isEmpty)
     }
+
+    func testAppGroupIdentifierComesFromProductConfiguration() {
+        XCTAssertEqual(
+            ShareImportInbox.appGroupIdentifier(
+                infoDictionary: ["APP_GROUP_IDENTIFIER": "group.com.example.ghif"]
+            ),
+            "group.com.example.ghif"
+        )
+    }
+
+    func testAppGroupIdentifierRejectsMissingOrUnresolvedConfiguration() {
+        XCTAssertNil(ShareImportInbox.appGroupIdentifier(infoDictionary: [:]))
+        XCTAssertNil(
+            ShareImportInbox.appGroupIdentifier(
+                infoDictionary: ["APP_GROUP_IDENTIFIER": "$(GHIF_APP_GROUP_IDENTIFIER)"]
+            )
+        )
+        XCTAssertNil(
+            ShareImportInbox.appGroupIdentifier(
+                infoDictionary: ["APP_GROUP_IDENTIFIER": "com.example.not-an-app-group"]
+            )
+        )
+    }
 }
