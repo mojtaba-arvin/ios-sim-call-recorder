@@ -85,6 +85,7 @@ targets:
       - package: CallRecorderCore
         product: CallRecorderCore
     info:
+      path: Apps/ShareExtension/Resources/Info.plist
       properties:
         CFBundleDisplayName: $(APP_DISPLAY_NAME)
         APP_GROUP_IDENTIFIER: $(APP_GROUP_IDENTIFIER)
