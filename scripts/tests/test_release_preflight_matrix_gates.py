@@ -1,0 +1,55 @@
+from __future__ import annotations
+
+import re
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[2]
+WORKFLOW = ROOT / ".github" / "workflows" / "release-preflight.yml"
+
+
+def job_block(source: str, job_id: str) -> str:
+    match = re.search(
+        rf"(?ms)^  {re.escape(job_id)}:\n(?P<body>.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)",
+        source,
+    )
+    if match is None:
+        raise AssertionError(f"missing workflow job: {job_id}")
+    return match.group("body")
+
+
+class StableMatrixCheckTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.workflow = WORKFLOW.read_text(encoding="utf-8")
+
+    def assert_matrix_job_keeps_stable_check_name(self, job_id: str, expected_name: str, key: str) -> None:
+        block = job_block(self.workflow, job_id)
+        self.assertIn(f"name: {expected_name}", block)
+        self.assertNotRegex(block, r"(?m)^    if:")
+        self.assertIn(f"if: needs.classify.outputs.{key} != 'true'", block)
+        self.assertIn(f"if: needs.classify.outputs.{key} == 'true'", block)
+
+    def test_postgres_matrix_expands_required_contexts_even_when_skipped(self) -> None:
+        self.assert_matrix_job_keeps_stable_check_name(
+            "backend-postgres",
+            "backend-postgres (PostgreSQL ${{ matrix.postgres }})",
+            "backend_ci",
+        )
+
+    def test_xctest_matrix_expands_required_contexts_even_when_skipped(self) -> None:
+        self.assert_matrix_job_keeps_stable_check_name(
+            "xctest",
+            "xctest (${{ matrix.device }})",
+            "ios_ci",
+        )
+
+    def test_required_jobs_remain_fail_safe_on_workflow_changes(self) -> None:
+        classifier = (ROOT / "scripts" / "classify_ci.py").read_text(encoding="utf-8")
+        self.assertIn('path.startswith(".github/workflows/")', classifier)
+        self.assertIn('path=="scripts/classify_ci.py"', classifier)
+
+
+if __name__ == "__main__":
+    unittest.main()
