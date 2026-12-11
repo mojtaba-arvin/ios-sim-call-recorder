@@ -54,6 +54,54 @@ class GhifBuildConfigurationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "App Group identifiers"):
                 validate_configuration(environment, root)
 
+    def test_app_group_and_remote_vault_namespaces_must_be_resolved_identifiers(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            create_test_brand_assets(root)
+
+            environment = test_environment()
+            environment["GHIF_APP_GROUP_IDENTIFIER"] = "group."
+            with self.assertRaisesRegex(ValueError, "reverse-DNS identifier"):
+                validate_configuration(environment, root)
+
+            environment = test_environment()
+            environment["GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE"] = "$(GHIF_KEYCHAIN_SERVICE)"
+            with self.assertRaisesRegex(ValueError, "GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE"):
+                validate_configuration(environment, root)
+
+            environment = test_environment()
+            environment["GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER"] = "not-a-session-id"
+            with self.assertRaisesRegex(ValueError, "GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER"):
+                validate_configuration(environment, root)
+
+    def test_test_branding_requires_isolated_keychain_and_background_namespaces(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            create_test_brand_assets(root)
+            environment = test_environment()
+            environment["GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE"] = "com.example.ghif.remote-vault"
+            with self.assertRaisesRegex(ValueError, "test-only bundle, App Group, Keychain and background-session"):
+                validate_configuration(environment, root)
+
+    def test_provided_branding_rejects_test_only_remote_vault_namespaces(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            create_test_brand_assets(root)
+            marker = root / "Apps" / "Ghif" / "Resources" / ".ghif-test-brand-assets"
+            marker.unlink()
+            environment = test_environment()
+            environment.update(
+                {
+                    "GHIF_BRAND_ASSETS_MODE": "provided",
+                    "GHIF_BUNDLE_IDENTIFIER": "com.ghif.ios",
+                    "GHIF_APP_GROUP_IDENTIFIER": "group.com.ghif.ios",
+                    "GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE": "com.ghif.ios.test.remote-vault",
+                    "GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER": "com.ghif.ios.test.remote-vault.uploads",
+                }
+            )
+            with self.assertRaisesRegex(ValueError, "example/test identifiers"):
+                validate_configuration(environment, root)
+
     def test_test_assets_are_never_accepted_as_provided_brand_assets(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -140,9 +188,12 @@ class GhifBuildConfigurationTests(unittest.TestCase):
             self.assertIn("GHIF_BUILD_ENABLED=false xcodegen generate", workflow, path)
 
 
-    def test_app_info_plist_template_is_valid(self) -> None:
-        info = ROOT / "Apps" / "CallRecorderApp" / "Resources" / "Info.plist"
-        self.assertEqual(plistlib.loads(info.read_bytes()), {})
+    def test_app_and_extension_info_plist_templates_are_valid(self) -> None:
+        for path in (
+            ROOT / "Apps" / "CallRecorderApp" / "Resources" / "Info.plist",
+            ROOT / "Apps" / "ShareExtension" / "Resources" / "Info.plist",
+        ):
+            self.assertEqual(plistlib.loads(path.read_bytes()), {}, str(path))
 
     def test_runtime_namespaces_are_read_from_product_configuration(self) -> None:
         inbox = (ROOT / "Apps" / "Shared" / "ShareImportInbox.swift").read_text(encoding="utf-8")
