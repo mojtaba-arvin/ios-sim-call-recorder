@@ -90,6 +90,7 @@ class GhifBuildConfigurationTests(unittest.TestCase):
         self.assertIn("Ghif Release: release", project)
         self.assertIn("  Ghif:\n", project)
         self.assertIn("PRODUCT_BUNDLE_IDENTIFIER: $(GHIF_BUNDLE_IDENTIFIER)", project)
+        self.assertIn("path: Apps/CallRecorderApp/Resources/Info.plist", project)
         self.assertIn("CALLRECORDER_PRODUCT_VARIANT: ghif", project)
         self.assertIn("APP_PRODUCT_VARIANT: $(CALLRECORDER_PRODUCT_VARIANT)", project)
         self.assertIn("APP_GROUP_IDENTIFIER: $(GHIF_APP_GROUP_IDENTIFIER)", project)
