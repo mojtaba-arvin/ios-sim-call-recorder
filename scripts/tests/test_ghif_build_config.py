@@ -1,0 +1,160 @@
+from __future__ import annotations
+
+import plistlib
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts" / "ios"))
+
+from create_test_ghif_assets import create_test_brand_assets
+from validate_ghif_build_config import validate_configuration
+
+
+def test_environment() -> dict[str, str]:
+    return {
+        "GHIF_BUNDLE_IDENTIFIER": "com.example.ghif.test",
+        "GHIF_DISPLAY_NAME": "Ghif Test",
+        "GHIF_APP_GROUP_IDENTIFIER": "group.com.example.ghif.test",
+        "GHIF_ACCENT_COLOR_HEX": "#777777",
+        "GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE": "com.example.ghif.test.remote-vault",
+        "GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER": "com.example.ghif.test.remote-vault.uploads",
+        "GHIF_BRAND_ASSETS_MODE": "test",
+        "GHIF_ALLOW_TEST_BRANDING": "true",
+    }
+
+
+class GhifBuildConfigurationTests(unittest.TestCase):
+    def test_test_configuration_and_generated_icon_are_valid(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            create_test_brand_assets(root)
+            validate_configuration(test_environment(), root)
+
+    def test_missing_identity_inputs_fail_clearly(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            environment = test_environment()
+            del environment["GHIF_BUNDLE_IDENTIFIER"]
+            with self.assertRaisesRegex(ValueError, "GHIF_BUNDLE_IDENTIFIER"):
+                validate_configuration(environment, Path(temporary))
+
+    def test_standalone_bundle_and_group_cannot_be_reused(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            create_test_brand_assets(root)
+            environment = test_environment()
+            environment["GHIF_BUNDLE_IDENTIFIER"] = "com.mojtabaarvin.callrecorder"
+            with self.assertRaisesRegex(ValueError, "bundle identifiers"):
+                validate_configuration(environment, root)
+
+            environment = test_environment()
+            environment["GHIF_APP_GROUP_IDENTIFIER"] = "group.com.mojtabaarvin.callrecorder"
+            with self.assertRaisesRegex(ValueError, "App Group identifiers"):
+                validate_configuration(environment, root)
+
+    def test_test_assets_are_never_accepted_as_provided_brand_assets(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            create_test_brand_assets(root)
+            environment = test_environment()
+            environment.update(
+                {
+                    "GHIF_BRAND_ASSETS_MODE": "provided",
+                    "GHIF_BUNDLE_IDENTIFIER": "com.ghif.ios",
+                    "GHIF_APP_GROUP_IDENTIFIER": "group.com.ghif.ios",
+                    "GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE": "com.ghif.ios.remote-vault",
+                    "GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER": "com.ghif.ios.remote-vault.uploads",
+                }
+            )
+            with self.assertRaisesRegex(ValueError, "test branding fixture"):
+                validate_configuration(environment, root)
+
+
+    def test_generator_preserves_existing_complete_asset_catalog(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            catalog = create_test_brand_assets(root)
+            icon = catalog / "GhifAppIcon.appiconset" / "GhifAppIcon.png"
+            original = icon.read_bytes()
+            marker = root / "Apps" / "Ghif" / "Resources" / ".ghif-test-brand-assets"
+            marker.unlink()
+            self.assertEqual(create_test_brand_assets(root), catalog)
+            self.assertEqual(icon.read_bytes(), original)
+            self.assertFalse(marker.exists())
+
+
+    def test_project_declares_isolated_ghif_configurations_and_scheme(self) -> None:
+        project = (ROOT / "project.yml").read_text(encoding="utf-8")
+        self.assertIn("Ghif Debug: debug", project)
+        self.assertIn("Ghif Release: release", project)
+        self.assertIn("  Ghif:\n", project)
+        self.assertIn("PRODUCT_BUNDLE_IDENTIFIER: $(GHIF_BUNDLE_IDENTIFIER)", project)
+        self.assertIn("path: Apps/CallRecorderApp/Resources/Info.plist", project)
+        self.assertIn("path: Apps/ShareExtension/Resources/Info.plist", project)
+        self.assertTrue((ROOT / "Apps" / "CallRecorderApp" / "Resources" / "Info.plist").is_file())
+        self.assertTrue((ROOT / "Apps" / "ShareExtension" / "Resources" / "Info.plist").is_file())
+        self.assertIn("CALLRECORDER_PRODUCT_VARIANT: ghif", project)
+        self.assertIn("APP_PRODUCT_VARIANT: $(CALLRECORDER_PRODUCT_VARIANT)", project)
+        self.assertIn("APP_GROUP_IDENTIFIER: $(GHIF_APP_GROUP_IDENTIFIER)", project)
+        self.assertIn("ASSETCATALOG_COMPILER_APPICON_NAME: GhifAppIcon", project)
+        self.assertIn("path: project.ghif.yml", project)
+        self.assertIn("enable: ${GHIF_BUILD_ENABLED}", project)
+        ghif_project = (ROOT / "project.ghif.yml").read_text(encoding="utf-8")
+        self.assertIn("Apps/Ghif/Resources/BrandAssets.xcassets", ghif_project)
+        self.assertNotIn("Apps/Ghif/Resources/BrandAssets.xcassets", project)
+        self.assertIn("GhifApp.entitlements", project)
+        self.assertIn("GhifShareExtension.entitlements", project)
+        app_entitlements = (ROOT / "Apps" / "CallRecorderApp" / "Resources" / "GhifApp.entitlements").read_text(encoding="utf-8")
+        extension_entitlements = (ROOT / "Apps" / "ShareExtension" / "Resources" / "GhifShareExtension.entitlements").read_text(encoding="utf-8")
+        self.assertIn("$(GHIF_APP_GROUP_IDENTIFIER)", app_entitlements)
+        self.assertIn("$(GHIF_APP_GROUP_IDENTIFIER)", extension_entitlements)
+        self.assertIn("PRODUCT_BUNDLE_IDENTIFIER: com.mojtabaarvin.callrecorder", project)
+        self.assertIn("APP_GROUP_IDENTIFIER: group.com.mojtabaarvin.callrecorder", project)
+
+
+    def test_release_preflight_builds_ghif_with_test_only_inputs(self) -> None:
+        workflow = (ROOT / ".github" / "workflows" / "release-preflight.yml").read_text(encoding="utf-8")
+        self.assertIn("Prepare CI-only Ghif app icon fixture", workflow)
+        self.assertIn("Build Ghif simulator configuration", workflow)
+        self.assertIn("GHIF_BRAND_ASSETS_MODE: test", workflow)
+        wrapper = (ROOT / "scripts" / "ios" / "build_ghif_simulator.sh").read_text(encoding="utf-8")
+        self.assertIn("GHIF_BUILD_ENABLED=true xcodegen generate", wrapper)
+        self.assertIn('GHIF_ALLOW_TEST_BRANDING: "true"', workflow)
+        self.assertIn("matrix.device == 'iPhone 16'", workflow)
+
+
+    def test_standalone_workflows_disable_optional_ghif_spec_include(self) -> None:
+        for path in (
+            ".github/workflows/ios-app.yml",
+            ".github/workflows/ios-marketplace-archive.yml",
+            ".github/workflows/release-preflight.yml",
+            ".github/workflows/ios-device-release.yml",
+        ):
+            workflow = (ROOT / path).read_text(encoding="utf-8")
+            self.assertIn("GHIF_BUILD_ENABLED=false xcodegen generate", workflow, path)
+
+
+    def test_app_info_plist_template_is_valid(self) -> None:
+        info = ROOT / "Apps" / "CallRecorderApp" / "Resources" / "Info.plist"
+        self.assertEqual(plistlib.loads(info.read_bytes()), {})
+
+    def test_runtime_namespaces_are_read_from_product_configuration(self) -> None:
+        inbox = (ROOT / "Apps" / "Shared" / "ShareImportInbox.swift").read_text(encoding="utf-8")
+        services = (ROOT / "Apps" / "CallRecorderApp" / "Sources" / "RemoteVaultAppServices.swift").read_text(encoding="utf-8")
+        self.assertIn('infoDictionary["APP_GROUP_IDENTIFIER"]', inbox)
+        self.assertIn('"REMOTE_VAULT_KEYCHAIN_SERVICE"', services)
+        self.assertIn('"REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER"', services)
+
+    def test_generator_refuses_to_overwrite_existing_brand_assets(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            catalog = root / "Apps" / "Ghif" / "Resources" / "BrandAssets.xcassets"
+            catalog.mkdir(parents=True)
+            with self.assertRaisesRegex(FileExistsError, "Refusing to overwrite"):
+                create_test_brand_assets(root)
+
+
+if __name__ == "__main__":
+    unittest.main()
