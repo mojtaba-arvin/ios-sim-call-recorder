@@ -51,14 +51,22 @@ def validate_configuration(environment: Mapping[str, str], repository_root: Path
         raise ValueError("GHIF_BUNDLE_IDENTIFIER must be a reverse-DNS identifier.")
     if bundle_id == STANDALONE_BUNDLE_IDENTIFIER:
         raise ValueError("Ghif and standalone bundle identifiers must be different.")
-    if not app_group.startswith("group.") or "$(" in app_group:
-        raise ValueError("GHIF_APP_GROUP_IDENTIFIER must be a resolved group.* identifier.")
+    if not re.fullmatch(r"group\\.[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+", app_group) or "$(" in app_group:
+        raise ValueError("GHIF_APP_GROUP_IDENTIFIER must be a resolved group.* reverse-DNS identifier.")
     if app_group == STANDALONE_APP_GROUP_IDENTIFIER:
         raise ValueError("Ghif and standalone App Group identifiers must be different.")
     if not display_name or len(display_name) > 30 or any(ord(char) < 32 for char in display_name):
         raise ValueError("GHIF_DISPLAY_NAME must contain 1–30 printable characters.")
     if not re.fullmatch(r"#[0-9A-Fa-f]{6}", accent):
         raise ValueError("GHIF_ACCENT_COLOR_HEX must use #RRGGBB format.")
+
+    identifier_pattern = r"[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+"
+    for key, value in (
+        ("GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE", keychain_service),
+        ("GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER", background_session),
+    ):
+        if not re.fullmatch(identifier_pattern, value) or "$(" in value:
+            raise ValueError(f"{key} must be a resolved reverse-DNS identifier.")
     if keychain_service == STANDALONE_KEYCHAIN_SERVICE:
         raise ValueError("Ghif and standalone Keychain services must be different.")
     if background_session == STANDALONE_BACKGROUND_SESSION:
@@ -91,12 +99,13 @@ def validate_configuration(environment: Mapping[str, str], repository_root: Path
     if mode == "test":
         if environment.get("GHIF_ALLOW_TEST_BRANDING", "").lower() != "true":
             raise ValueError("Test branding is allowed only when GHIF_ALLOW_TEST_BRANDING=true.")
-        if ".test" not in bundle_id or ".test" not in app_group:
-            raise ValueError("Test branding requires test-only bundle and App Group identifiers.")
+        if any(".test" not in value for value in (bundle_id, app_group, keychain_service, background_session)):
+            raise ValueError("Test branding requires test-only bundle, App Group, Keychain and background-session identifiers.")
     else:
         if marker.exists():
             raise ValueError("CI test branding fixture cannot be used for a provided/production build.")
-        if "example" in bundle_id.lower() or ".test" in bundle_id or "example" in app_group.lower():
+        identifiers = (bundle_id, app_group, keychain_service, background_session)
+        if any("example" in value.lower() or ".test" in value for value in identifiers):
             raise ValueError("Provided Ghif builds cannot use example/test identifiers.")
 
 
