@@ -70,6 +70,19 @@ class GhifBuildConfigurationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "test branding fixture"):
                 validate_configuration(environment, root)
 
+
+    def test_generator_preserves_existing_complete_asset_catalog(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            catalog = create_test_brand_assets(root)
+            icon = catalog / "GhifAppIcon.appiconset" / "GhifAppIcon.png"
+            original = icon.read_bytes()
+            marker = root / "Apps" / "Ghif" / "Resources" / ".ghif-test-brand-assets"
+            marker.unlink()
+            self.assertEqual(create_test_brand_assets(root), catalog)
+            self.assertEqual(icon.read_bytes(), original)
+            self.assertFalse(marker.exists())
+
     def test_generator_refuses_to_overwrite_existing_brand_assets(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
