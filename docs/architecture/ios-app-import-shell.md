@@ -8,7 +8,7 @@ The Xcode project is generated from the root `project.yml` using XcodeGen. The a
 
 ```sh
 brew install xcodegen
-xcodegen generate
+GHIF_BUILD_ENABLED=false xcodegen generate
 xcodebuild -project CallRecorder.xcodeproj -scheme CallRecorderApp -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build
 ```
 
