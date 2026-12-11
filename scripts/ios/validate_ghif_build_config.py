@@ -29,6 +29,8 @@ def _png_dimensions(path: Path) -> tuple[int, int]:
     if len(data) < 24 or data[:8] != b"\x89PNG\r\n\x1a\n" or data[12:16] != b"IHDR":
         raise ValueError(f"{path} is not a valid PNG image")
     width, height = struct.unpack(">II", data[16:24])
+    if data[24] != 8 or data[25] != 2:
+        raise ValueError(f"{path} must be an opaque 8-bit RGB PNG")
     return width, height
 
 
