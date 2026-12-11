@@ -98,6 +98,14 @@
           "destination_commit": "bfa2aecc85c9ca6829c94bd2e6e37b8e98f06086",
           "reason": "The pinned upstream Markdown file lacked a final newline; the target's validate_docs.py requires one. The consumer copy was normalized without changing content or ownership.",
           "follow_up": "Apply the same newline correction upstream before a future Bootstrap source refresh."
+        },
+        ".agents/skills/branch-lifecycle/SKILL.md": {
+          "source_commit": "b4b801c73d60da822adf207815f9d1627efd7de8",
+          "source_sha256": "0be408b605407b140022089d3d7d7a7a4532c199d84618aed89af4d409bd5f4b",
+          "destination_sha256": "cbf590b0ccfe7c059502725228a0b058d39496162f942ccc30900a95ebeba381",
+          "destination_commit": "3b8675d047efdee654744fc100e9b8a510f8ffd3",
+          "reason": "The consumer payload installs the branch-lifecycle Skill but intentionally does not copy Bootstrap's pure reconciler and schema support files. Clarified that consumers must load those helper files from the exact applied_state.source_commit in the pinned Bootstrap source repository.",
+          "follow_up": "Keep the source helper and schema paths stable or include them in a future consumer payload if the Skill is made fully self-contained."
         }
       }
     }
@@ -400,7 +408,7 @@
       },
       ".agents/skills/branch-lifecycle/SKILL.md": {
         "owner": "bootstrap-managed",
-        "sha256": "0be408b605407b140022089d3d7d7a7a4532c199d84618aed89af4d409bd5f4b",
+        "sha256": "cbf590b0ccfe7c059502725228a0b058d39496162f942ccc30900a95ebeba381",
         "source_path": ".agents/skills/branch-lifecycle/SKILL.md"
       },
       ".agents/skills/branch-lifecycle/references/branch-disposition-playbook.md": {
@@ -477,10 +485,10 @@
   },
   "observed_state": {
     "status": "PARTIAL",
-    "observed_at": "2026-12-11T17:05:53Z",
+    "observed_at": "2026-12-11T17:15:00Z",
     "repository": {
       "default_branch": "main",
-      "manifest_blob_sha": "c647b9399b7e3ee83c3c3b235320bcf17b7f620b"
+      "manifest_blob_sha": "e7187e4df6f53da2b0bab42453203a0fc48d5a02"
     },
     "managed_paths": {
       ".github/agent-policy.json": {
@@ -671,7 +679,7 @@
       ".agents/skills/branch-lifecycle/SKILL.md": {
         "exists": true,
         "readable": true,
-        "sha256": "0be408b605407b140022089d3d7d7a7a4532c199d84618aed89af4d409bd5f4b"
+        "sha256": "cbf590b0ccfe7c059502725228a0b058d39496162f942ccc30900a95ebeba381"
       },
       ".agents/skills/branch-lifecycle/references/branch-disposition-playbook.md": {
         "exists": true,
@@ -930,6 +938,12 @@
         "action": "replace",
         "status": "applied",
         "expected_sha256": "e9c78f78fd4e56272122f5d19cd67071935b1eb1c2a0aab820fb77938fc77b99"
+      },
+      {
+        "path": ".agents/skills/branch-lifecycle/SKILL.md",
+        "action": "replace",
+        "status": "applied",
+        "expected_sha256": "cbf590b0ccfe7c059502725228a0b058d39496162f942ccc30900a95ebeba381"
       }
     ]
   },
