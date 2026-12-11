@@ -4,8 +4,8 @@ on:
   pull_request:
     paths:
       - ".github/workflows/ios-marketplace-archive.yml"
-      - "Apps/**"
-      - "Packages/**"
+      - "Apps/**/Resources/**"
+      - "Apps/**/Info.plist"
       - "project.yml"
       - "CallRecorder.xcodeproj/**"
   workflow_dispatch:
