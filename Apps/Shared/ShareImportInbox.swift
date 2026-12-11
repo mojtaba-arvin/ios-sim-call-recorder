@@ -30,7 +30,12 @@ enum ShareImportInboxError: LocalizedError {
 /// A private, app-group handoff queue. The extension only stages a user-selected
 /// file; the containing app remains the sole owner of media validation and catalog writes.
 struct ShareImportInbox {
-    static let appGroupIdentifier = "group.com.mojtabaarvin.callrecorder"
+    static func appGroupIdentifier(infoDictionary: [String: Any]) -> String? {
+        guard let value = infoDictionary["APP_GROUP_IDENTIFIER"] as? String else { return nil }
+        let identifier = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard identifier.hasPrefix("group."), !identifier.contains("$(") else { return nil }
+        return identifier
+    }
 
     private let rootURL: URL
     private let protectFiles: Bool
@@ -41,10 +46,11 @@ struct ShareImportInbox {
         self.protectFiles = protectFiles
     }
 
-    static func appGroup() throws -> ShareImportInbox {
-        guard let containerURL = FileManager.default.containerURL(
-            forSecurityApplicationGroupIdentifier: appGroupIdentifier
-        ) else {
+    static func appGroup(bundle: Bundle = .main) throws -> ShareImportInbox {
+        guard let identifier = appGroupIdentifier(infoDictionary: bundle.infoDictionary ?? [:]),
+              let containerURL = FileManager.default.containerURL(
+                forSecurityApplicationGroupIdentifier: identifier
+              ) else {
             throw ShareImportInboxError.unavailable
         }
         return ShareImportInbox(containerURL: containerURL)
