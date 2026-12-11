@@ -94,6 +94,10 @@ class GhifBuildConfigurationTests(unittest.TestCase):
         self.assertIn("ASSETCATALOG_COMPILER_APPICON_NAME: GhifAppIcon", project)
         self.assertIn("GhifApp.entitlements", project)
         self.assertIn("GhifShareExtension.entitlements", project)
+        app_entitlements = (ROOT / "Apps" / "CallRecorderApp" / "Resources" / "GhifApp.entitlements").read_text(encoding="utf-8")
+        extension_entitlements = (ROOT / "Apps" / "ShareExtension" / "Resources" / "GhifShareExtension.entitlements").read_text(encoding="utf-8")
+        self.assertIn("$(GHIF_APP_GROUP_IDENTIFIER)", app_entitlements)
+        self.assertIn("$(GHIF_APP_GROUP_IDENTIFIER)", extension_entitlements)
         self.assertIn("PRODUCT_BUNDLE_IDENTIFIER: com.mojtabaarvin.callrecorder", project)
         self.assertIn("APP_GROUP_IDENTIFIER: group.com.mojtabaarvin.callrecorder", project)
 
