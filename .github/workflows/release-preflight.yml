@@ -190,7 +190,7 @@ jobs:
         if: needs.classify.outputs.ios_ci == 'true' && matrix.device == 'iPhone 16'
         run: python3 scripts/ios/create_test_ghif_assets.py
       - name: Generate Xcode project
-        run: xcodegen generate
+        run: GHIF_BUILD_ENABLED=false xcodegen generate
       - name: Validate bundled privacy manifest
         run: plutil -lint Apps/CallRecorderApp/Resources/PrivacyInfo.xcprivacy
       - name: Record Xcode version
