@@ -1,4 +1,12 @@
 name: CallRecorder
+include:
+  - path: project.ghif.yml
+    enable: ${GHIF_BUILD_ENABLED}
+configs:
+  Debug: debug
+  Release: release
+  Ghif Debug: debug
+  Ghif Release: release
 options:
   minimumXcodeGenVersion: 2.41.0
   deploymentTarget:
@@ -14,6 +22,10 @@ targets:
   CallRecorderApp:
     type: application
     platform: iOS
+    info:
+      path: Apps/CallRecorderApp/Resources/Info.plist
+      properties:
+        APP_PRODUCT_VARIANT: $(CALLRECORDER_PRODUCT_VARIANT)
     sources:
       - path: Apps/CallRecorderApp/Sources
       - path: Apps/Shared
@@ -33,13 +45,30 @@ targets:
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: Call Recorder
+        CALLRECORDER_PRODUCT_VARIANT: standalone
+        APP_DISPLAY_NAME: Call Recorder
+        APP_GROUP_IDENTIFIER: group.com.mojtabaarvin.callrecorder
+        INFOPLIST_KEY_APP_GROUP_IDENTIFIER: $(APP_GROUP_IDENTIFIER)
+        INFOPLIST_KEY_CFBundleDisplayName: $(APP_DISPLAY_NAME)
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIUserInterfaceStyle: Automatic
         CODE_SIGNING_ALLOWED: NO
         CODE_SIGN_ENTITLEMENTS: Apps/CallRecorderApp/Resources/CallRecorderApp.entitlements
+      configs:
+        ghif:
+          PRODUCT_BUNDLE_IDENTIFIER: $(GHIF_BUNDLE_IDENTIFIER)
+          CALLRECORDER_PRODUCT_VARIANT: ghif
+          APP_DISPLAY_NAME: $(GHIF_DISPLAY_NAME)
+          APP_GROUP_IDENTIFIER: $(GHIF_APP_GROUP_IDENTIFIER)
+          INFOPLIST_KEY_APP_GROUP_IDENTIFIER: $(APP_GROUP_IDENTIFIER)
+          INFOPLIST_KEY_CFBundleDisplayName: $(APP_DISPLAY_NAME)
+          INFOPLIST_KEY_GHIF_ACCENT_COLOR_HEX: $(GHIF_ACCENT_COLOR_HEX)
+          INFOPLIST_KEY_REMOTE_VAULT_KEYCHAIN_SERVICE: $(GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE)
+          INFOPLIST_KEY_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER: $(GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER)
+          ASSETCATALOG_COMPILER_APPICON_NAME: GhifAppIcon
+          CODE_SIGN_ENTITLEMENTS: Apps/CallRecorderApp/Resources/GhifApp.entitlements
     scheme:
       testTargets:
         - CallRecorderAppTests
@@ -56,9 +85,10 @@ targets:
       - package: CallRecorderCore
         product: CallRecorderCore
     info:
-      path: Apps/ShareExtension/Resources/Info.plist
       properties:
-        CFBundleDisplayName: Call Recorder
+        CFBundleDisplayName: $(APP_DISPLAY_NAME)
+        APP_GROUP_IDENTIFIER: $(APP_GROUP_IDENTIFIER)
+        APP_PRODUCT_VARIANT: $(CALLRECORDER_PRODUCT_VARIANT)
         NSExtension:
           NSExtensionAttributes:
             NSExtensionActivationRule: 'SUBQUERY(extensionItems, $item, SUBQUERY($item.attachments, $attachment, (ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.mpeg-4-audio" OR ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.mp3" OR ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "com.microsoft.waveform-audio" OR ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "com.apple.coreaudio-format" OR ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.aiff-audio")).@count == 1).@count == 1'
@@ -74,7 +104,20 @@ targets:
         APPLICATION_EXTENSION_API_ONLY: YES
         SKIP_INSTALL: YES
         CODE_SIGNING_ALLOWED: NO
+        CALLRECORDER_PRODUCT_VARIANT: standalone
+        APP_DISPLAY_NAME: Call Recorder
+        APP_GROUP_IDENTIFIER: group.com.mojtabaarvin.callrecorder
+        INFOPLIST_KEY_APP_GROUP_IDENTIFIER: $(APP_GROUP_IDENTIFIER)
         CODE_SIGN_ENTITLEMENTS: Apps/ShareExtension/Resources/ShareExtension.entitlements
+      configs:
+        ghif:
+          PRODUCT_BUNDLE_IDENTIFIER: $(GHIF_BUNDLE_IDENTIFIER).share
+          CALLRECORDER_PRODUCT_VARIANT: ghif
+          APP_DISPLAY_NAME: $(GHIF_DISPLAY_NAME)
+          APP_GROUP_IDENTIFIER: $(GHIF_APP_GROUP_IDENTIFIER)
+          INFOPLIST_KEY_APP_GROUP_IDENTIFIER: $(APP_GROUP_IDENTIFIER)
+          INFOPLIST_KEY_CFBundleDisplayName: $(APP_DISPLAY_NAME)
+          CODE_SIGN_ENTITLEMENTS: Apps/ShareExtension/Resources/GhifShareExtension.entitlements
 
   CallRecorderAppTests:
     type: bundle.unit-test
@@ -93,7 +136,9 @@ targets:
         CODE_SIGNING_ALLOWED: NO
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/CallRecorder.app/CallRecorder"
         BUNDLE_LOADER: "$(TEST_HOST)"
-
+      configs:
+        ghif:
+          PRODUCT_BUNDLE_IDENTIFIER: $(GHIF_BUNDLE_IDENTIFIER).tests
 
   CallRecorderAppUITests:
     type: bundle.ui-testing
@@ -109,3 +154,22 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGNING_ALLOWED: NO
         TEST_TARGET_NAME: CallRecorderApp
+      configs:
+        ghif:
+          PRODUCT_BUNDLE_IDENTIFIER: $(GHIF_BUNDLE_IDENTIFIER).uitests
+
+schemes:
+  Ghif:
+    build:
+      config: Ghif Debug
+      targets:
+        CallRecorderApp: all
+    run:
+      config: Ghif Debug
+    test:
+      config: Ghif Debug
+      targets:
+        - CallRecorderAppTests
+        - CallRecorderAppUITests
+    archive:
+      config: Ghif Release
