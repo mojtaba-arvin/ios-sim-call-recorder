@@ -116,7 +116,7 @@ class CommitMessagePolicyTests(unittest.TestCase):
                     )
         self.assertIn(
             """  repository-policy:
-    needs: [commit-message, commit-identity]
+    needs: [classify, commit-message, commit-identity]
     if: always()""",
             workflow,
         )
