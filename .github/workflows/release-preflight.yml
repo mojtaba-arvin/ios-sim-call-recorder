@@ -184,6 +184,9 @@ jobs:
         run: command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
       - name: Test Remote Vault Swift package
         run: swift test --package-path Packages/RemoteVaultClient
+      - name: Prepare CI-only Ghif app icon fixture
+        if: needs.classify.outputs.ios_ci == 'true' && matrix.device == 'iPhone 16'
+        run: python3 scripts/ios/create_test_ghif_assets.py
       - name: Generate Xcode project
         run: xcodegen generate
       - name: Validate bundled privacy manifest
@@ -256,6 +259,18 @@ jobs:
           RESULT="xctest.xcresult"
           set -o pipefail
           xcodebuild -project CallRecorder.xcodeproj -scheme CallRecorderApp -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.device_id }}" -derivedDataPath "$RUNNER_TEMP/DerivedData" -parallel-testing-enabled NO -resultBundlePath "$RESULT" CODE_SIGNING_ALLOWED=NO test 2>&1 | tee xctest.log
+      - name: Build Ghif simulator configuration
+        if: always() && needs.classify.outputs.ios_ci == 'true' && matrix.device == 'iPhone 16'
+        env:
+          GHIF_BUNDLE_IDENTIFIER: com.example.ghif.test
+          GHIF_DISPLAY_NAME: Ghif Test
+          GHIF_APP_GROUP_IDENTIFIER: group.com.example.ghif.test
+          GHIF_ACCENT_COLOR_HEX: "#777777"
+          GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE: com.example.ghif.test.remote-vault
+          GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER: com.example.ghif.test.remote-vault.uploads
+          GHIF_BRAND_ASSETS_MODE: test
+          GHIF_ALLOW_TEST_BRANDING: "true"
+        run: bash scripts/ios/build_ghif_simulator.sh
       - name: Upload XCTest log
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
