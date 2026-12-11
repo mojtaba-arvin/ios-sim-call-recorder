@@ -12,6 +12,9 @@ EMAIL = "m.arvin@live.com"
 MARKER = "<!-- maintainer-directed-ai-work -->"
 AUTO_LABEL = "allow-automation-commits"
 AUTO_LOGINS = {"github-actions[bot]", "dependabot[bot]"}
+GATEWAY_AUTOMATION_LOGIN = "mojtaba-repository-automation[bot]"
+GATEWAY_AUTOMATION_ID = 365439602
+GATEWAY_BRANCH_UPDATE_MARKER = "<!-- allow-gateway-branch-update -->"
 BOT_MARKERS = ("[bot]", "ai agent", "ai-agent", "agent bot", "copilot", "claude",
                "cursor", "windsurf", "codex", "chatgpt", "gemini", "openai", "gpt", "ai assistant", "assistant bot")
 
@@ -37,11 +40,21 @@ def validate(pr, commits):
         gh = item.get("author") or {}
         name, email = a.get("name") or "", a.get("email") or ""
         login, typ = gh.get("login"), gh.get("type")
+        actor_id = gh.get("id")
+        message = c.get("message") or ""
         sha = (item.get("sha") or "unknown")[:12]
         if not name or not email:
             errors.append(sha + ": missing author name/email")
         if is_bot(name, email, login, typ):
-            allowed = allow_auto and login in AUTO_LOGINS and typ == "Bot"
+            gateway_branch_update = (
+                login == GATEWAY_AUTOMATION_LOGIN
+                and typ == "Bot"
+                and actor_id == GATEWAY_AUTOMATION_ID
+                and GATEWAY_BRANCH_UPDATE_MARKER in (pr.get("body") or "")
+                and message.startswith("Merge branch '")
+                and " into " in message
+            )
+            allowed = (allow_auto and login in AUTO_LOGINS and typ == "Bot") or gateway_branch_update
             if not allowed:
                 errors.append(f"{sha}: bot/agent author rejected: {name!r} <{email}> login={login!r}")
         if login == "mojtaba-arvin":
@@ -56,7 +69,7 @@ def validate(pr, commits):
                 f"{sha}: maintainer email must resolve to mojtaba-arvin, "
                 f"not {login!r}"
             )
-        for line in (c.get("message") or "").splitlines():
+        for line in message.splitlines():
             if line.lower().startswith("co-authored-by:"):
                 identity = line.split(":", 1)[1].strip()
                 if is_bot(identity, ""):
@@ -83,9 +96,12 @@ def get_json(url, token=None):
 
 
 def self_test():
-    def item(name, email, login, typ, message="feat: test"):
+    def item(name, email, login, typ, message="feat: test", actor_id=None):
+        author = {"login": login, "type": typ}
+        if actor_id is not None:
+            author["id"] = actor_id
         return {"sha": "a" * 40, "commit": {"author": {"name": name, "email": email},
-                "message": message}, "author": {"login": login, "type": typ}}
+                "message": message}, "author": author}
     assert not validate({"body": "", "labels": []}, [item(NAME, EMAIL, "mojtaba-arvin", "User")])
     assert not validate({"body": "", "labels": []}, [item("External Human", "x@example.org", "human", "User")])
     assert validate({"body": "", "labels": []}, [item("Copilot", "bot@example.org", "copilot[bot]", "Bot")])
@@ -109,6 +125,36 @@ def self_test():
     )
     assert not validate({"body": "", "labels": [{"name": AUTO_LABEL}]},
                         [item("github-actions[bot]", "bot@users.noreply.github.com", "github-actions[bot]", "Bot")])
+    maintainer = item(NAME, EMAIL, "mojtaba-arvin", "User")
+    gateway_merge = item(
+        "Mojtaba Repository Automation",
+        "bot@users.noreply.github.com",
+        GATEWAY_AUTOMATION_LOGIN,
+        "Bot",
+        "Merge branch 'main' into feat/example",
+        actor_id=GATEWAY_AUTOMATION_ID,
+    )
+    gateway_pr = {"body": MARKER + "\n" + GATEWAY_BRANCH_UPDATE_MARKER, "labels": []}
+    assert not validate(gateway_pr, [maintainer, gateway_merge])
+    assert validate({"body": MARKER, "labels": []}, [maintainer, gateway_merge])
+    wrong_gateway = item(
+        "Mojtaba Repository Automation",
+        "bot@users.noreply.github.com",
+        GATEWAY_AUTOMATION_LOGIN,
+        "Bot",
+        "Merge branch 'main' into feat/example",
+        actor_id=1,
+    )
+    assert validate(gateway_pr, [maintainer, wrong_gateway])
+    implementation = item(
+        "Mojtaba Repository Automation",
+        "bot@users.noreply.github.com",
+        GATEWAY_AUTOMATION_LOGIN,
+        "Bot",
+        "feat: add implementation",
+        actor_id=GATEWAY_AUTOMATION_ID,
+    )
+    assert validate(gateway_pr, [maintainer, implementation])
     print("PASS: commit identity policy self-tests")
 
 
