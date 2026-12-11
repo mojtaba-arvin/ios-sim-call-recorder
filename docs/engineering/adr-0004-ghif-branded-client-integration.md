@@ -1,6 +1,6 @@
 # ADR-0004: Build a Ghif-branded iOS client without a source fork
 
-- Status: Proposed
+- Status: Accepted by product direction
 - Date: 2026-12-11
 - Owners: iOS app repository; Ghif owns backend APIs and product data.
 - Related: [Issue #247](https://github.com/mojtaba-arvin/ios-sim-call-recorder/issues/247), [Issue #248](https://github.com/mojtaba-arvin/ios-sim-call-recorder/issues/248), [Ghif #174](https://github.com/mojtaba-arvin/ghif/issues/174), [Ghif #175](https://github.com/mojtaba-arvin/ghif/issues/175), [Remote Vault client #190](https://github.com/mojtaba-arvin/ios-sim-call-recorder/issues/190).
