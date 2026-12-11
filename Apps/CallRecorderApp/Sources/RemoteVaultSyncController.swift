@@ -83,7 +83,7 @@ final class RemoteVaultSyncController {
         let client = try DraftRemoteVaultHTTPClient(
             baseURL: baseURL,
             credentialStore: credentials,
-            backgroundUploader: .shared
+            backgroundUploader: RemoteVaultAppServices.backgroundUploader
         )
         try await client.downloadRecordingContent(recordingID: recordingID, to: fileURL)
         return fileURL
@@ -156,7 +156,7 @@ final class RemoteVaultSyncController {
         let client = try DraftRemoteVaultHTTPClient(
             baseURL: baseURL,
             credentialStore: credentials,
-            backgroundUploader: .shared
+            backgroundUploader: RemoteVaultAppServices.backgroundUploader
         )
         let queue = try VaultUploadQueue(
             api: client,
