@@ -97,6 +97,8 @@ targets:
       path: Apps/ShareExtension/Resources/Info.plist
       properties:
         CFBundleDisplayName: $(APP_DISPLAY_NAME)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         APP_GROUP_IDENTIFIER: $(APP_GROUP_IDENTIFIER)
         APP_PRODUCT_VARIANT: $(CALLRECORDER_PRODUCT_VARIANT)
         NSExtension:
