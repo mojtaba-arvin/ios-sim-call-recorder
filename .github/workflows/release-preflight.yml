@@ -43,7 +43,9 @@ jobs:
           python3 scripts/classify_ci.py \
             --event "${{ github.event_name }}" \
             --repository "${{ github.repository }}" \
-            --pull-request "${{ github.event.pull_request.number || '' }}"
+            --pull-request "${{ github.event.pull_request.number || '' }}" \\
+            --before "${{ github.event.before || '' }}" \\
+            --after "${{ github.sha }}"
 
   commit-message:
     if: github.event_name == 'pull_request'
@@ -319,7 +321,7 @@ jobs:
         run: docker run --rm -v "$PWD:/workspace" -w /workspace hashicorp/terraform:1.9.8 -chdir=infra/aws validate
 
   repository-policy:
-    needs: [commit-message, commit-identity]
+    needs: [classify, commit-message, commit-identity]
     if: always()
     name: repository-policy
     runs-on: ubuntu-latest
