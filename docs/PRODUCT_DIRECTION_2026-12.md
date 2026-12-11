@@ -114,3 +114,20 @@ This addendum supersedes the older PR counts, branch inventory and #232 pending/
   `gh api -X DELETE repos/mojtaba-arvin/ios-sim-call-recorder/git/refs/heads/feat%2Fissue-150-provider-command-error-telemetry-current-main`
 
 No branch was deleted, no protected rule was bypassed, and no physical/signing/marketplace/provider acceptance was inferred from CI.
+
+
+## Live reconciliation — 2026-12-11
+
+This addendum supersedes the older branch/PR counts and records the newly approved optional Ghif-client lane without changing the local-companion product boundary.
+
+- Protected `main` at this reconciliation: `3269f148234ea19b8b6761b6a94b226b40357e6e`.
+- The local offline companion remains a separate product. The Ghif client is an optional branded build/integration from the same source tree; it must not make local import, playback, export or deletion depend on Ghif, APNs, telemetry or network access.
+- **Ghif branding/build — #247:** ADR-0004 is recorded in PR #249. The repository has no Ghif logo/icon assets or documented iOS bundle ID/App Group/Keychain/URL-scheme identifiers. Configuration scaffolding may use explicit test-only values; production identity and brand validation require Ghif-owned inputs.
+- **Ghif account/product adapters — #248:** depends on Ghif #174 and #175. Ghif #174 remains open; its mobile OpenAPI is `1.0.0-draft.1` and is not yet a stable client contract. Ghif #175 remains open without a published mobile event-ingestion schema. Do not invent telemetry routes or properties. Remote Vault remains a separate provider-neutral integration.
+- **Remote Vault — #190:** the iOS client implementation from PR #235 is merged. Ghif PR #179 merged at `2761e713ca2e66efc03294603b9b38084af21c62`; its exact PR head `f497124684fc7a1e856fb666af0b14ebf8d2ec22` passed Go/Compose/container/policy checks in run #48775979710 and live Kotlin/Swift conformance against disposable Ghif/PostgreSQL/MinIO in run #48775979915. The independent contract remains `1.0.0-draft.7` with no stable release/tag, so #190 is deferred until stable v1 and exact-version conformance.
+- **Release/external acceptance:** #168, #218 and #219 are closed as `not_planned`; #170 is completed. These closures do not imply signed IPA, physical iPhone, SibApp or Sibche acceptance. #200 remains the deferred local-companion umbrella; the optional Ghif lane does not reopen it.
+- **Native SIM/accessory research and paid service operations:** #2, #3, #18, #20, #48, #121, #122, #123, #127, #149 and #150 remain separately deferred/owner-gated. No AWS spend, live PSTN call, physical capture route or carrier compatibility is inferred from CI.
+- **CI governance:** #251 tracks stable required matrix-check contexts for path-classified Release Preflight runs. PR #252 is the active repair; required checks remain intact and no ruleset bypass is permitted.
+- **Branch inventory:** the complete remote inventory contains `main` plus two non-main refs, each the head of one open PR (#249 and #252). Both contain unique work and remain active; no unassociated or terminal branch is currently a deletion candidate. Re-enumerate after the PRs merge.
+
+The repository consumer manifest does not yet include the Bootstrap `branch-lifecycle` skill. This reconciliation follows the current Bootstrap-published skill at commit `b4b801c73d60da822adf207815f9d1627efd7de8`; no bootstrap-managed files were modified in this PR.
