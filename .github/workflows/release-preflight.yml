@@ -195,9 +195,15 @@ jobs:
       - name: Test Remote Vault Swift package
         if: needs.classify.outputs.ios_ci == 'true'
         run: swift test --package-path Packages/RemoteVaultClient
+      - name: Test Ghif build configuration
+        if: needs.classify.outputs.ios_ci == 'true'
+        run: python3 -m unittest discover -s scripts/tests -p 'test_ghif_build_config.py'
+      - name: Prepare CI-only Ghif app icon fixture
+        if: needs.classify.outputs.ios_ci == 'true' && matrix.device == 'iPhone 16'
+        run: python3 scripts/ios/create_test_ghif_assets.py
       - name: Generate Xcode project
         if: needs.classify.outputs.ios_ci == 'true'
-        run: xcodegen generate
+        run: GHIF_BUILD_ENABLED=false xcodegen generate
       - name: Validate bundled privacy manifest
         if: needs.classify.outputs.ios_ci == 'true'
         run: plutil -lint Apps/CallRecorderApp/Resources/PrivacyInfo.xcprivacy
@@ -216,7 +222,7 @@ jobs:
         uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
         with:
           path: ${{ runner.temp }}/DerivedData
-          key: macos-15-${{ env.ImageVersion }}-deriveddata-${{ steps.xcode-version.outputs.version }}-${{ hashFiles('project.yml', 'Packages/**/Package.swift', 'Packages/**/*.swift', 'Apps/**/*.swift') }}
+          key: macos-15-${{ env.ImageVersion }}-deriveddata-${{ steps.xcode-version.outputs.version }}-${{ hashFiles('project.yml', 'project.ghif.yml', 'Packages/**/Package.swift', 'Packages/**/*.swift', 'Apps/**/*.swift') }}
       - name: Resolve required simulator destination
         if: needs.classify.outputs.ios_ci == 'true'
         id: simulator
@@ -272,6 +278,18 @@ jobs:
           RESULT="xctest.xcresult"
           set -o pipefail
           xcodebuild -project CallRecorder.xcodeproj -scheme CallRecorderApp -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.device_id }}" -derivedDataPath "$RUNNER_TEMP/DerivedData" -parallel-testing-enabled NO -resultBundlePath "$RESULT" CODE_SIGNING_ALLOWED=NO test 2>&1 | tee xctest.log
+      - name: Build Ghif simulator configuration
+        if: always() && needs.classify.outputs.ios_ci == 'true' && matrix.device == 'iPhone 16'
+        env:
+          GHIF_BUNDLE_IDENTIFIER: com.example.ghif.test
+          GHIF_DISPLAY_NAME: Ghif Test
+          GHIF_APP_GROUP_IDENTIFIER: group.com.example.ghif.test
+          GHIF_ACCENT_COLOR_HEX: "#777777"
+          GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE: com.example.ghif.test.remote-vault
+          GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER: com.example.ghif.test.remote-vault.uploads
+          GHIF_BRAND_ASSETS_MODE: test
+          GHIF_ALLOW_TEST_BRANDING: "true"
+        run: bash scripts/ios/build_ghif_simulator.sh
       - name: Upload XCTest log
         if: always() && needs.classify.outputs.ios_ci == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
