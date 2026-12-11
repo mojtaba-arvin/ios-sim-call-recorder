@@ -90,6 +90,8 @@ class GhifBuildConfigurationTests(unittest.TestCase):
         self.assertIn("Ghif Release: release", project)
         self.assertIn("  Ghif:\n", project)
         self.assertIn("PRODUCT_BUNDLE_IDENTIFIER: $(GHIF_BUNDLE_IDENTIFIER)", project)
+        self.assertIn("CALLRECORDER_PRODUCT_VARIANT: ghif", project)
+        self.assertIn("INFOPLIST_KEY_APP_PRODUCT_VARIANT: $(CALLRECORDER_PRODUCT_VARIANT)", project)
         self.assertIn("APP_GROUP_IDENTIFIER: $(GHIF_APP_GROUP_IDENTIFIER)", project)
         self.assertIn("ASSETCATALOG_COMPILER_APPICON_NAME: GhifAppIcon", project)
         self.assertIn("GhifApp.entitlements", project)
