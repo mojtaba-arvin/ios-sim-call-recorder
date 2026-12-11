@@ -34,7 +34,7 @@ def create_test_brand_assets(repository_root: Path) -> Path:
         if (iconset / "Contents.json").is_file() and (iconset / "GhifAppIcon.png").is_file():
             return catalog
         raise FileExistsError(
-            "Existing Ghif asset catalog is incomplete; refusing to overwrite owner-supplied assets."
+            "Refusing to overwrite an incomplete owner-supplied Ghif asset catalog."
         )
 
     iconset.mkdir(parents=True, exist_ok=True)
