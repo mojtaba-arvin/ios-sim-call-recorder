@@ -49,7 +49,7 @@ GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER="$GHIF_REMOTE_VAULT_BACKGROUND_S
 bash scripts/ios/build_ghif_simulator.sh
 ```
 
-The wrapper validates the configuration before invoking XcodeGen's `Ghif` scheme for an unsigned simulator build. This is not a signed archive, TestFlight upload, marketplace submission or physical-device acceptance.
+The wrapper validates the configuration, builds the `Ghif` scheme with `xcodebuild`, and verifies the generated app and Share Extension Info.plist identities. This is an unsigned simulator build, not a signed archive, TestFlight upload, marketplace submission or physical-device acceptance.
 
 ## CI test fixture
 
