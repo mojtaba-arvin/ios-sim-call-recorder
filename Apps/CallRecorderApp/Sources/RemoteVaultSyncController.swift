@@ -14,7 +14,7 @@ final class RemoteVaultSyncController {
     static let shared = RemoteVaultSyncController()
 
     private let preferences = VaultSyncPreferences()
-    private let credentials = KeychainVaultCredentialStore()
+    private let credentials = RemoteVaultAppServices.credentialStore
     private var cachedQueue: VaultUploadQueue?
     private var cachedEndpoint: String?
 
