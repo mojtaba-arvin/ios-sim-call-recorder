@@ -30,6 +30,8 @@ class StableMatrixCheckTests(unittest.TestCase):
         self.assertNotRegex(block, r"(?m)^    if:")
         self.assertIn(f"if: needs.classify.outputs.{key} != 'true'", block)
         self.assertIn(f"if: needs.classify.outputs.{key} == 'true'", block)
+        if job_id == "xctest":
+            self.assertIn("runs-on: ${{ needs.classify.outputs.ios_ci == 'true' && 'macos-15' || 'ubuntu-latest' }}", block)
 
     def test_postgres_matrix_expands_required_contexts_even_when_skipped(self) -> None:
         self.assert_matrix_job_keeps_stable_check_name(
