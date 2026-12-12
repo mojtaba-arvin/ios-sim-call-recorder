@@ -221,3 +221,19 @@ This section supersedes the older release-status, issue and branch snapshots abo
 - **Branch-lifecycle skill:** the target consumer manifest does not yet include `branch-lifecycle`; this gap is tracked in [#254](https://github.com/mojtaba-arvin/ios-sim-call-recorder/issues/254). This review follows the Bootstrap-published skill at commit `b4b801c73d60da822adf207815f9d1627efd7de8` (skill blob `95fbe162a2060200c402b5ed64e8550aeaffa7d1`); the target's bootstrap-managed files were not changed as part of this release reconciliation.
 
 **Execution rule:** finish the active CI/architecture/build PRs in dependency order. Keep #247 open until real Ghif-owned inputs are present. Keep #248 and #190 deferred until their external versioned contracts are stable. Do not create a release tag, sign an IPA, submit to a marketplace, make live provider calls or deploy AWS resources as an implied consequence of this roadmap refresh.
+
+## Current execution reconciliation — 2026-12-12
+
+This section supersedes the 2026-12-11 reconciliation above. Historical sections remain audit history, not current execution instructions.
+
+**Main at reconciliation:** `742d4e2144506ab09f159f9bb6820e420fd29c02`. **Release decision:** no public release is scheduled; no semantic-version product release tag has been created.
+
+- **Branch lifecycle:** PR #263 installed the Bootstrap-pinned `branch-lifecycle` skill and playbook; PR #264 added its repository-owned catalog entry and refreshed manifest verification evidence. Issue #254 is closed. The read-only task-v1 inspect smoke passed on the exact skill-install merge SHA `90a90f5c1e951bc5604c878077fd4ddb9fb59586` in run [#48946086800](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/48946086800), using `contents:read` and reporting a clean working tree.
+- **Branch inventory:** after PR #264, complete branch/PR pagination showed only `main`, zero open PRs and no orphan/unassociated branches. The PR #260, #263 and #264 heads were deleted after merge.
+- **Ghif branded build — #247:** PR #260 merged the isolated Ghif Xcode configuration and scheme at `ac74c519c01db68a57eed1e53652ef5022778310`. Keep #247 open only for Ghif-owned production bundle ID, App Group/Keychain group, URL scheme/entitlements, icon/logo assets and approved accent color. No production identity or branded acceptance is inferred.
+- **Ghif account/services — #248:** still depends on Ghif #174 (mobile session/device API contract) and #175 (product-event ingestion contract), both still open. Do not invent endpoints, event names or properties.
+- **Remote Vault — #190:** the independent contract remains `1.0.0-draft.7`; no stable v1 release/tag exists. Keep the optional iOS sync client deferred until stable immutable v1 and exact-version conformance.
+- **Local companion boundary:** the app remains a local audio-file import/library/playback/sharing utility. Native Phone.app/SIM call-audio capture is not implemented or claimed.
+- **Release/distribution:** #170 unsigned archive pipeline is complete; #168 signed IPA and #218/#219 marketplace/device tracks are `not_planned`. No signed IPA, TestFlight, physical-device, SibApp or Sibche acceptance is claimed.
+- **Service/operations lanes:** #121, #122, #123, #127, #149 and #150 remain separate owner-gated Twilio/AWS work. No paid resources, live PSTN calls, provider credential use, AWS deployment or customer acceptance is implied.
+- **Next READY work:** none is currently identified in the local app. Keep umbrella #200 open and deferred until a specific non-owner-controlled implementation slice becomes READY; preserve the owner-input and external-contract blockers above.

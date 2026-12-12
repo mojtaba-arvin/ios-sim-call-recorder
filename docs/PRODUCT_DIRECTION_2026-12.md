@@ -131,3 +131,16 @@ This addendum supersedes the older branch/PR counts and records the newly approv
 - **Branch inventory:** the complete remote inventory contains `main`, three open PR heads (#253, #255 and #256), and one closed/superseded branch `docs/issue-247-ghif-branded-client` at `e90da49ac96d9cb998f7708253d8ca4ff44cb5d5`. Its unique ADR/roadmap work is preserved in #256; deletion remains pending because this session's GitHub operations do not expose delete-ref. PR #252 merged at `53733429062ab3adf7e97e2c6d78092a250c921f`; PR #249 was closed as superseded by #256. PR #255 repairs the Bootstrap manifest observation schema before the #254 Gateway adoption Preview can be retried. No unassociated branch with unique unpreserved work is currently present.
 
 The repository consumer manifest does not yet include the Bootstrap `branch-lifecycle` skill; this gap is tracked in [#254](https://github.com/mojtaba-arvin/ios-sim-call-recorder/issues/254). This reconciliation follows the current Bootstrap-published skill at commit `b4b801c73d60da822adf207815f9d1627efd7de8` (skill blob `95fbe162a2060200c402b5ed64e8550aeaffa7d1`); no bootstrap-managed files were modified in this PR.
+
+## Live reconciliation — 2026-12-12
+
+This addendum supersedes the 2026-12-11 live reconciliation above. The release roadmap and [umbrella execution issue #200](https://github.com/mojtaba-arvin/ios-sim-call-recorder/issues/200) remain the execution indexes.
+
+- Protected `main` at this reconciliation: `742d4e2144506ab09f159f9bb6820e420fd29c02`.
+- **Branch governance:** Bootstrap `branch-lifecycle` is installed and indexed in the consumer Skill catalog. PR #263 and catalog/verification follow-up PR #264 are merged; #254 is closed. Task-v1 inspect smoke run #48946086800 validated the exact install SHA `90a90f5c1e951bc5604c878077fd4ddb9fb59586`, read-only permissions and clean working tree. Complete post-merge inventory contains only `main`.
+- **Local companion:** remains a standalone offline audio-file import/library/playback/sharing product. It does not claim native Phone.app/SIM call-audio capture.
+- **Ghif optional client:** PR #260 provides isolated build configuration. #247 remains open for real Ghif production identifiers and assets; #248 remains blocked by still-open Ghif API/event contracts #174/#175. Ghif integration must not become a dependency of the offline companion.
+- **Remote Vault:** remains an optional provider-neutral integration. The independent contract is still `1.0.0-draft.7` with no stable v1 release/tag; #190 remains deferred.
+- **Release and external acceptance:** #170 unsigned archive is complete; #168/#218/#219 are `not_planned`. No signed IPA, TestFlight, physical-device, SibApp or Sibche acceptance is claimed.
+- **Operations and research:** Twilio/AWS #121/#122/#123/#127/#149/#150 and native SIM/accessory #2/#3/#18/#20 remain owner-gated/deferred. No paid deployment, live PSTN call or physical capture route is inferred from simulator CI.
+- **Release decision:** no public release is scheduled. Do not create a semantic-version tag or imply external acceptance without explicit owner approval and exact evidence.

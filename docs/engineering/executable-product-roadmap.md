@@ -249,3 +249,17 @@ PR #45 (`fix/backend-consent-preflight`) was reviewed and squash-merged as `7bdf
 - Product boundary remains unchanged: the iOS app is a local audio-import/library utility; the Twilio service is an app-owned two-party Conference. Neither proves native Phone.app/SIM call-audio capture. Simulator CI, Terraform validation and unsigned archives do not establish physical-device, carrier, AWS deployment, live-provider, legal, customer or marketplace acceptance.
 
 **Next execution order:** (1) run the independent #3/#18/#20 hardware feasibility tracks and #48 customer/legal validation in parallel; (2) perform #127 only after #48 selects the launch market and lawful basis; (3) obtain owner approvals and verified alerts in #123, then provision and verify #122; (4) complete deployed #149/#150 operational acceptance and only then #121 live Twilio acceptance; (5) complete the separate Apple signing/device and marketplace acceptance tasks in #168/#170.
+
+## Verified execution snapshot — 2026-12-12 (branch-lifecycle adoption)
+
+**Main at snapshot:** `742d4e2144506ab09f159f9bb6820e420fd29c02`. This snapshot supersedes older branch and issue counts above; older sections remain historical evidence.
+
+- The Bootstrap `branch-lifecycle` skill and playbook are installed and cataloged. PRs #263 and #264 are merged; issue #254 is closed. Its read-only task-v1 inspect smoke passed against exact install SHA `90a90f5c1e951bc5604c878077fd4ddb9fb59586` (run #48946086800), with `contents:read` only and a clean working tree.
+- Complete branch and PR inventories after PR #264 show only protected `main`, no open PRs, and no orphan or unassociated branch.
+- **#247 Ghif build:** isolated branded-build scaffolding is merged. Production identifiers, entitlements and real brand assets remain Ghif-owned inputs; keep the issue open and do not fabricate them.
+- **#248 Ghif adapters:** blocked on Ghif #174 mobile session/device API and #175 event-ingestion contract. No speculative routes or telemetry schema should be added.
+- **#190 Remote Vault:** remains optional and deferred while the independent contract is `1.0.0-draft.7`; no stable v1 release/tag exists.
+- **#200 local companion:** remains open/deferred. The offline local audio-file workflow is the product boundary; native Phone.app/SIM call-audio capture is not implemented or claimed. No READY local-app software slice is currently identified.
+- **Distribution and service operations:** #170 unsigned archive is complete; #168/#218/#219 remain `not_planned`. Twilio/AWS tracks #121/#122/#123/#127/#149/#150 and native SIM/accessory research #2/#3/#18/#20 remain separately owner-gated or deferred. CI does not establish signing, physical-device, carrier, legal, marketplace, live-provider or deployment acceptance.
+
+**Execution rule:** do not create release tags, sign/distribute an IPA, invent Ghif production values or API contracts, perform live provider calls, or apply paid infrastructure without explicit owner authorization and the corresponding acceptance evidence.
