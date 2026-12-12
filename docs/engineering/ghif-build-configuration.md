@@ -1,5 +1,7 @@
 # Ghif build configuration
 
+**Canonical cross-platform profile:** [Ghif brand profile contract](https://github.com/mojtaba-arvin/ghif/blob/main/docs/white-label/README.md) and [JSON Schema](https://github.com/mojtaba-arvin/ghif/blob/main/docs/white-label/brand-profile.schema.json) (`ghif.brand-profile/v1`). This Ghif-owned profile is the source of truth for approved display name, platform identifiers, palette, asset digests and public runtime configuration. This repository remains responsible for validating and packaging the iOS-specific values below. Do not copy placeholder/test identifiers into a production profile.
+
 The `Ghif` scheme builds the same app and Share Extension targets as the standalone `CallRecorderApp` scheme. It does not fork the Swift recording core or make the offline library depend on Ghif.
 
 ## Identity separation
