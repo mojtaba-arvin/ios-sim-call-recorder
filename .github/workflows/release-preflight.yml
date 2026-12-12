@@ -147,23 +147,27 @@ jobs:
 
   swift-core:
     needs: classify
-    if: needs.classify.outputs.swift_ci == 'true'
     name: swift-core
     runs-on: ubuntu-latest
     container:
       image: swift:6.2
     timeout-minutes: 15
     steps:
+      - name: Skip Swift core tests when unrelated
+        if: needs.classify.outputs.swift_ci != 'true'
+        run: echo "Swift core tests are not required for this change."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.classify.outputs.swift_ci == 'true'
         with:
           persist-credentials: false
       - name: Run Swift package tests
+        if: needs.classify.outputs.swift_ci == 'true'
         shell: bash
         run: |
           set -o pipefail
           swift test --package-path Packages/CallRecorderCore 2>&1 | tee swift-core.log
       - name: Upload Swift test log
-        if: always()
+        if: always() && needs.classify.outputs.swift_ci == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: swift-core-logs
@@ -309,21 +313,25 @@ jobs:
 
   audio-analyzer:
     needs: classify
-    if: needs.classify.outputs.audio_ci == 'true'
     name: audio-analyzer
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
+      - name: Skip audio analyzer tests when unrelated
+        if: needs.classify.outputs.audio_ci != 'true'
+        run: echo "Audio analyzer tests are not required for this change."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.classify.outputs.audio_ci == 'true'
         with:
           persist-credentials: false
       - name: Run WAV analyzer tests
+        if: needs.classify.outputs.audio_ci == 'true'
         shell: bash
         run: |
           set -o pipefail
           python3 -m unittest discover -s scripts/tests -p 'test_analyze_call_audio.py' -v 2>&1 | tee audio-analyzer.log
       - name: Upload analyzer log
-        if: always()
+        if: always() && needs.classify.outputs.audio_ci == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: audio-analyzer-logs
@@ -333,25 +341,32 @@ jobs:
 
   terraform-validate:
     needs: classify
-    if: needs.classify.outputs.terraform_ci == 'true'
     name: terraform-validate
     runs-on: ubuntu-latest
     timeout-minutes: 12
     env:
       TF_IN_AUTOMATION: "true"
     steps:
+      - name: Skip Terraform validation when unrelated
+        if: needs.classify.outputs.terraform_ci != 'true'
+        run: echo "Terraform validation is not required for this change."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.classify.outputs.terraform_ci == 'true'
         with:
           persist-credentials: false
       - name: Configure Terraform provider cache
+        if: needs.classify.outputs.terraform_ci == 'true'
         run: |
           echo "TF_PLUGIN_CACHE_DIR=$RUNNER_TEMP/terraform-plugin-cache" >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/terraform-plugin-cache"
       - name: Check Terraform formatting
+        if: needs.classify.outputs.terraform_ci == 'true'
         run: docker run --rm -v "$PWD:/workspace" -w /workspace hashicorp/terraform:1.9.8 fmt -check -diff -recursive infra/aws
       - name: Initialize providers without remote backend
+        if: needs.classify.outputs.terraform_ci == 'true'
         run: docker run --rm -v "$PWD:/workspace" -w /workspace hashicorp/terraform:1.9.8 -chdir=infra/aws init -backend=false -input=false
       - name: Validate Terraform configuration
+        if: needs.classify.outputs.terraform_ci == 'true'
         run: docker run --rm -v "$PWD:/workspace" -w /workspace hashicorp/terraform:1.9.8 -chdir=infra/aws validate
 
   repository-policy:
