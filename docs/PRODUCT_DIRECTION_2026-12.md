@@ -144,3 +144,14 @@ This addendum supersedes the 2026-12-11 live reconciliation above. The release r
 - **Release and external acceptance:** #170 unsigned archive is complete; #168/#218/#219 are `not_planned`. No signed IPA, TestFlight, physical-device, SibApp or Sibche acceptance is claimed.
 - **Operations and research:** Twilio/AWS #121/#122/#123/#127/#149/#150 and native SIM/accessory #2/#3/#18/#20 remain owner-gated/deferred. No paid deployment, live PSTN call or physical capture route is inferred from simulator CI.
 - **Release decision:** no public release is scheduled. Do not create a semantic-version tag or imply external acceptance without explicit owner approval and exact evidence.
+
+
+## Live reconciliation — 2026-12-12 after PR #266
+
+- Current protected `main`: `2de39330c91aa7ba225b93e104a60670d18db30c`.
+- PR #260's isolated Ghif build scheme is merged at `ac74c519c01db68a57eed1e53652ef5022778310`. Exact PR head `bbf21ca26c01ac57f6e7d77f9360f5853f4539a9` passed the full Release Preflight, including the two simulator suites, Swift core, backend PostgreSQL 16/17, Terraform, audio analyzer, repository policy, commit identity and commit message. Its post-merge mainline run #48943794092 also passed.
+- PR #266 links the iOS packaging guide to Ghif's canonical `ghif.brand-profile/v1` profile and schema. The Ghif-owned profile is authoritative for approved cross-platform brand values; this repository remains responsible for iOS validation and packaging.
+- The latest main push run #48968683016 passed as a documentation-only run; path-classified product suites were skipped. Do not describe that run as a fresh simulator or application test.
+- Complete live branch/PR pagination now shows only protected `main`, zero open PRs and no orphan refs. No historical branch has unique, unmerged work currently reachable as a live branch; superseded PRs are retained as history rather than replayed.
+- #247 is blocked only on Ghif production identity, entitlements/namespaces and real brand assets. #248 remains blocked on upstream Ghif #174/#175 stable contracts. #190 remains deferred on Remote Vault stable v1.
+- The offline companion remains usable without Ghif, Remote Vault, AWS, Twilio or network access. No native Phone.app/SIM capture, physical-device validation, signed distribution or marketplace acceptance is claimed.
