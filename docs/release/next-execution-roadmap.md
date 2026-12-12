@@ -237,3 +237,17 @@ This section supersedes the 2026-12-11 reconciliation above. Historical sections
 - **Release/distribution:** #170 unsigned archive pipeline is complete; #168 signed IPA and #218/#219 marketplace/device tracks are `not_planned`. No signed IPA, TestFlight, physical-device, SibApp or Sibche acceptance is claimed.
 - **Service/operations lanes:** #121, #122, #123, #127, #149 and #150 remain separate owner-gated Twilio/AWS work. No paid resources, live PSTN calls, provider credential use, AWS deployment or customer acceptance is implied.
 - **Next READY work:** none is currently identified in the local app. Keep umbrella #200 open and deferred until a specific non-owner-controlled implementation slice becomes READY; preserve the owner-input and external-contract blockers above.
+
+
+## Verified execution reconciliation — after PR #266 (2026-12-12)
+
+**Current protected main:** `2de39330c91aa7ba225b93e104a60670d18db30c`.
+
+- PR #260 merged the optional Ghif Xcode scheme/configuration at `ac74c519c01db68a57eed1e53652ef5022778310`. Exact PR head `bbf21ca26c01ac57f6e7d77f9360f5853f4539a9` passed Release Preflight run #48835878055 across all required checks, including both simulator XCTest jobs, Swift core, PostgreSQL 16/17, Terraform, audio analyzer, repository policy and commit validation. The separate unsigned archive and signing-fixture runs #48835878083 and #48835877999 passed. Post-merge Release Preflight #48943794092 passed on the merge commit.
+- PR #266 merged the canonical Ghif brand-profile and JSON Schema links into the iOS build guide. The profile contract is Ghif-owned; production identifiers, namespaces, approved palette and real assets must come from Ghif.
+- Main's latest push run #48968683016 passed as a documentation-only run. Simulator, Swift, backend and Terraform suites were correctly skipped by path classification; this run is not fresh product-test evidence.
+- Branch Lifecycle inventory is complete: only protected `main` remains; branch page 2 and open-PR pages are empty; there are no orphan branches or open PRs. No branch cleanup or merge action remains.
+- #247 remains blocked on real Ghif production inputs; #248 remains blocked on Ghif #174/#175 stable API/event contracts; #190 remains deferred pending Remote Vault stable v1.
+- No READY local-companion implementation slice is currently identified. Keep #200 open/deferred. Physical iPhone, carrier, signing, marketplace, live Twilio, AWS and legal/customer acceptance remain separate evidence gates; none is inferred from simulator CI.
+
+No release tag was created, no paid infrastructure or provider calls were initiated, and no protected-branch or CI control was bypassed.
