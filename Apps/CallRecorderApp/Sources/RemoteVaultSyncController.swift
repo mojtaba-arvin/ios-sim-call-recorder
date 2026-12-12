@@ -14,7 +14,7 @@ final class RemoteVaultSyncController {
     static let shared = RemoteVaultSyncController()
 
     private let preferences = VaultSyncPreferences()
-    private let credentials = KeychainVaultCredentialStore()
+    private let credentials = RemoteVaultAppServices.credentialStore
     private var cachedQueue: VaultUploadQueue?
     private var cachedEndpoint: String?
 
@@ -83,7 +83,7 @@ final class RemoteVaultSyncController {
         let client = try DraftRemoteVaultHTTPClient(
             baseURL: baseURL,
             credentialStore: credentials,
-            backgroundUploader: .shared
+            backgroundUploader: RemoteVaultAppServices.backgroundUploader
         )
         try await client.downloadRecordingContent(recordingID: recordingID, to: fileURL)
         return fileURL
@@ -96,7 +96,7 @@ final class RemoteVaultSyncController {
 
     func pause() async {
         if let cachedQueue { try? await cachedQueue.pauseAll() }
-        await BackgroundURLSessionUploader.shared.cancelAllTasks()
+        await RemoteVaultAppServices.backgroundUploader.cancelAllTasks()
     }
 
     func cancelPendingUpload(for recordingID: UUID) async {
@@ -156,7 +156,7 @@ final class RemoteVaultSyncController {
         let client = try DraftRemoteVaultHTTPClient(
             baseURL: baseURL,
             credentialStore: credentials,
-            backgroundUploader: .shared
+            backgroundUploader: RemoteVaultAppServices.backgroundUploader
         )
         let queue = try VaultUploadQueue(
             api: client,
