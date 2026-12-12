@@ -263,3 +263,19 @@ PR #45 (`fix/backend-consent-preflight`) was reviewed and squash-merged as `7bdf
 - **Distribution and service operations:** #170 unsigned archive is complete; #168/#218/#219 remain `not_planned`. Twilio/AWS tracks #121/#122/#123/#127/#149/#150 and native SIM/accessory research #2/#3/#18/#20 remain separately owner-gated or deferred. CI does not establish signing, physical-device, carrier, legal, marketplace, live-provider or deployment acceptance.
 
 **Execution rule:** do not create release tags, sign/distribute an IPA, invent Ghif production values or API contracts, perform live provider calls, or apply paid infrastructure without explicit owner authorization and the corresponding acceptance evidence.
+
+
+## Verified execution snapshot — 2026-12-12 (after PR #266)
+
+**Current protected main:** `2de39330c91aa7ba225b93e104a60670d18db30c`.
+
+- PR #260 merged the isolated Ghif build configuration at `ac74c519c01db68a57eed1e53652ef5022778310`. Its exact head `bbf21ca26c01ac57f6e7d77f9360f5853f4539a9` passed the complete Release Preflight (run #48835878055): commit identity, commit message, change classification, PostgreSQL 16/17, audio analyzer, Terraform, Swift core, both iPhone simulator XCTest jobs and repository policy. The separate unsigned archive and signing-verifier fixture workflows also passed (#48835878083 and #48835877999). The post-merge mainline Release Preflight passed on the merge SHA (run #48943794092).
+- PR #266 merged at the current main SHA and links the iOS build guide to Ghif's canonical `ghif.brand-profile/v1` profile and JSON Schema. Ghif remains the source of truth for approved display name, platform identifiers, palette and asset digests; iOS validates/packages platform-specific values.
+- The latest main push run #48968683016 completed successfully. It was correctly classified as documentation-only: simulator, Swift, backend and Terraform suites were skipped, so it is not a new product-test pass. The latest full implementation evidence remains PR #260's exact-head run and its post-merge mainline run.
+- Branch Lifecycle was re-run against live GitHub state. Before this documentation task, the complete inventory contained only protected `main` and no open PRs. The current complete inventory contains `main` plus this PR #267 branch; the exact head ref resolves to the same SHA recorded by the PR, and the pinned reconciler returns `MATCHED`. There are no orphan or unassociated refs. This roadmap refresh is the only active non-main work; historical closed PRs remain as audit records and superseded attempts are not replayed over their merged replacements.
+- **#247:** reusable Ghif build scaffolding and canonical profile/schema links are merged. Production bundle ID, App Group/Keychain/background-session identifiers, URL scheme/entitlements, approved palette and real icon/logo assets remain Ghif-owned inputs. Keep the issue blocked on those exact inputs; do not substitute test fixtures.
+- **#248:** remains blocked on Ghif #174 (stable mobile session/device contract) and #175 (product-event ingestion schema). No routes, payloads or KPI semantics may be invented.
+- **#190:** remains deferred until the independent Remote Vault contract publishes stable immutable v1 and exact-version conformance.
+- **Local companion:** no new READY, repository-owned implementation slice is identified. Keep #200 deferred; do not add speculative features to create activity. Native Phone.app/SIM call-audio capture, physical-device acceptance, signing, marketplace acceptance and live provider acceptance remain unclaimed.
+
+No protected branch was rewritten, no required check was bypassed, and no release tag or external acceptance was inferred from CI.
