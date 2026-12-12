@@ -37,7 +37,7 @@ jobs:
           xcodegen version
 
       - name: Generate Xcode project
-        run: xcodegen generate
+        run: GHIF_BUILD_ENABLED=false xcodegen generate
 
       - name: Validate privacy manifest
         run: plutil -lint Apps/CallRecorderApp/Resources/PrivacyInfo.xcprivacy

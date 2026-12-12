@@ -6,6 +6,6 @@ struct CallRecorderApp: App {
     @UIApplicationDelegateAdaptor(RemoteVaultAppDelegate.self) private var appDelegate
 
     var body: some Scene {
-        WindowGroup { RecordingLibraryView() }
+        WindowGroup { RecordingLibraryView().tint(AppBrandConfiguration.tintColor) }
     }
 }
