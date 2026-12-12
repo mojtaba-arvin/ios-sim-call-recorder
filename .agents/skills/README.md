@@ -42,6 +42,7 @@ Repository guidance contains the minimum always-on GitHub routing invariants. Th
 ## GitHub Actions and change governance
 
 | Skill | Trigger | Non-trigger |
+| [Branch Lifecycle](branch-lifecycle/SKILL.md) | Reconcile branch refs, resolve every branch to merge/update/repair/close/preserve/archive/delete, complete PR stacks, or perform verified branch cleanup. | Routine single-branch operations with no lifecycle decision. |
 |---|---|---|
 | [Actions Policy Blocker Remediation](actions-policy-blocker-remediation/SKILL.md) | Reproducible evidence shows an Actions event policy rejects a run before job execution. | Test failures, workflow bugs, runner outages, missing secrets, or quota exhaustion. |
 | [Commit Message Audit](commit-message-audit/SKILL.md) | Audit commit subjects/PR titles, remediate safe unmerged history, or implement target-adapted enforcement. | Writing one new commit message or rewriting merged history. |
