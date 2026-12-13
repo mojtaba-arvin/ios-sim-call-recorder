@@ -18,9 +18,12 @@ public struct GhifOtpChallengeRequest: Encodable, Sendable {
         guard (3...32).contains(trimmedPhone.count) else {
             throw GhifMobileAPIModelError.invalidPhone
         }
-        if let region,
-           region.count != 2 || region.unicodeScalars.contains(where: { !CharacterSet.letters.contains($0) }) {
-            throw GhifMobileAPIModelError.invalidRegion
+        if let region {
+            let normalized = region.uppercased()
+            guard normalized.unicodeScalars.count == 2,
+                  normalized.unicodeScalars.allSatisfy({ (65...90).contains(Int($0.value)) }) else {
+                throw GhifMobileAPIModelError.invalidRegion
+            }
         }
         self.phone = trimmedPhone
         self.region = region?.uppercased()
