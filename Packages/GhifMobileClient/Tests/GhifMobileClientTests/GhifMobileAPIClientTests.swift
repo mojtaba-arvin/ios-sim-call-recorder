@@ -335,6 +335,36 @@ final class GhifMobileAPIClientTests: XCTestCase {
         }
     }
 
+
+    func testLogoutClearsLocalCredentialsWhenServerCannotConfirmRevocation() async throws {
+        let store = MemoryGhifCredentialStore(try credentials())
+        let transport = StubGhifTransport(responses: [
+            GhifHTTPResponse(statusCode: 503, body: Data(#"{"error":"delivery_unavailable"}"#.utf8))
+        ])
+        let api = try client(transport: transport, store: store)
+
+        do {
+            try await api.logoutCurrentSession()
+            XCTFail("Expected remote revocation failure.")
+        } catch {
+            XCTAssertEqual(error as? GhifMobileAPIError, .httpFailure(status: 503, serverCode: "delivery_unavailable"))
+        }
+        XCTAssertNil(try store.load())
+    }
+
+    func testInvalidPhoneCharactersAreRejectedBeforeNetwork() async throws {
+        let transport = StubGhifTransport(responses: [])
+        let api = try client(transport: transport)
+        do {
+            _ = try await api.requestOTP(phone: "+1-202-555-ABCD")
+            XCTFail("Phone input must not contain letters.")
+        } catch {
+            XCTAssertEqual(error as? GhifMobileAPIModelError, .invalidPhone)
+        }
+        let requests = await transport.recordedRequests()
+        XCTAssertTrue(requests.isEmpty)
+    }
+
     func testInvalidOTPAndRegionAreRejectedBeforeNetwork() async throws {
         let transport = StubGhifTransport(responses: [])
         let api = try client(transport: transport)
