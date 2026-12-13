@@ -5,6 +5,7 @@ import XCTest
 private actor StubGhifTransport: GhifHTTPTransport {
     private var responses: [GhifHTTPResponse]
     private var requests: [GhifHTTPRequest] = []
+    private var requestWaiters: [(Int, CheckedContinuation<Void, Never>)] = []
     private let firstRequestDelay: UInt64
 
     init(responses: [GhifHTTPResponse], firstRequestDelay: UInt64 = 0) {
@@ -14,11 +15,22 @@ private actor StubGhifTransport: GhifHTTPTransport {
 
     func send(_ request: GhifHTTPRequest) async throws -> GhifHTTPResponse {
         requests.append(request)
+        guard !responses.isEmpty else { throw GhifHTTPTransportError.nonHTTPResponse }
+        let response = responses.removeFirst()
+        let ready = requestWaiters.filter { requests.count >= $0.0 }
+        requestWaiters.removeAll { requests.count >= $0.0 }
+        for waiter in ready { waiter.1.resume() }
         if requests.count == 1, firstRequestDelay > 0 {
             try await Task.sleep(nanoseconds: firstRequestDelay)
         }
-        guard !responses.isEmpty else { throw GhifHTTPTransportError.nonHTTPResponse }
-        return responses.removeFirst()
+        return response
+    }
+
+    func waitForRequestCount(_ count: Int) async {
+        if requests.count >= count { return }
+        await withCheckedContinuation { continuation in
+            requestWaiters.append((count, continuation))
+        }
     }
 
     func recordedRequests() -> [GhifHTTPRequest] { requests }
@@ -246,6 +258,50 @@ final class GhifMobileAPIClientTests: XCTestCase {
         let requests = await transport.recordedRequests()
         XCTAssertEqual(requests.filter { $0.url.path == "/v1/auth/refresh" }.count, 1)
         XCTAssertEqual(requests.filter { $0.url.path == "/v1/auth/session" }.count, 2)
+    }
+
+
+    func testAccountSwitchCannotReceiveOrOverwriteInFlightRefreshResult() async throws {
+        let store = MemoryGhifCredentialStore(try credentials(expiry: fixedNow.addingTimeInterval(-1)))
+        let transport = StubGhifTransport(
+            responses: [
+                try response(200, TokenFixture(
+                    accessToken: "old-account-rotated",
+                    refreshToken: String(repeating: "o", count: 48),
+                    expiresAt: fixedNow.addingTimeInterval(900)
+                )),
+                try response(200, TokenFixture(
+                    accessToken: "new-account-access",
+                    refreshToken: String(repeating: "n", count: 48),
+                    expiresAt: fixedNow.addingTimeInterval(900)
+                ))
+            ],
+            firstRequestDelay: 300_000_000
+        )
+        let api = try client(
+            transport: transport,
+            store: store,
+            installationStore: FixedInstallationIdentifierStore(
+                identifier: "d3d9b40a-9b57-4d3d-bd83-7f6d2e8a4c10"
+            )
+        )
+
+        let oldSessionRequest = Task { try await api.inspectCurrentSession() }
+        await transport.waitForRequestCount(1)
+        try await api.verifyOTP(
+            challengeID: UUID(uuidString: "7d64e8b0-2b44-4c8f-a5e1-4f4a0f2c1001")!,
+            code: "123456"
+        )
+
+        do {
+            _ = try await oldSessionRequest.value
+            XCTFail("An in-flight request from the previous account must not continue.")
+        } catch {
+            XCTAssertEqual(error as? GhifMobileAPIError, .sessionChanged)
+        }
+        XCTAssertEqual(try store.load()?.accessToken, "new-account-access")
+        let requests = await transport.recordedRequests()
+        XCTAssertEqual(requests.map(\.url.path), ["/v1/auth/refresh", "/v1/auth/otp/verify"])
     }
 
     func testUnauthorizedRequestRefreshesOnceAndRetriesWithNewBearer() async throws {
