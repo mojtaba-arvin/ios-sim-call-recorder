@@ -76,7 +76,12 @@ public actor GhifTelemetryQueue {
         self.enabled = enabled
         self.limits = limits
 
-        if FileManager.default.fileExists(atPath: storageURL.path) {
+        if !enabled {
+            state = GhifTelemetryQueueState()
+            if FileManager.default.fileExists(atPath: storageURL.path) {
+                try FileManager.default.removeItem(at: storageURL)
+            }
+        } else if FileManager.default.fileExists(atPath: storageURL.path) {
             do {
                 let data = try Data(contentsOf: storageURL)
                 let decoder = JSONDecoder()
@@ -99,6 +104,7 @@ public actor GhifTelemetryQueue {
         _ accountBinding: String,
         onMismatch policy: GhifTelemetryAccountSwitchPolicy = .requireFlushOrDiscard
     ) throws {
+        guard enabled else { return }
         guard !accountBinding.isEmpty,
               accountBinding == accountBinding.trimmingCharacters(in: .whitespacesAndNewlines) else {
             throw GhifTelemetryQueueError.accountMismatch
@@ -121,6 +127,7 @@ public actor GhifTelemetryQueue {
     /// Clears account-scoped events before logout. This is intentionally explicit;
     /// the queue never silently reassigns events to a subsequent login.
     public func unbindAccount(discardPendingEvents: Bool) throws {
+        guard enabled else { return }
         if !state.events.isEmpty && !discardPendingEvents {
             throw GhifTelemetryQueueError.accountMismatch
         }
@@ -144,10 +151,15 @@ public actor GhifTelemetryQueue {
     ) throws -> GhifTelemetryEvent? {
         guard enabled else { return nil }
         guard state.accountBinding != nil else { throw GhifTelemetryQueueError.accountNotBound }
-        guard state.nextSequence < 9_007_199_254_740_991 else {
+        guard state.nextSequence <= 9_007_199_254_740_991 else {
             throw GhifTelemetryQueueError.sequenceExhausted
         }
 
+        let now = Date()
+        guard occurredAt >= now.addingTimeInterval(-limits.maximumAge),
+              occurredAt <= now.addingTimeInterval(5 * 60) else {
+            throw GhifTelemetryEventError.invalidEventTime
+        }
         let event = try GhifTelemetryEvent(
             sequence: state.nextSequence,
             eventType: eventType,
@@ -199,6 +211,7 @@ public actor GhifTelemetryQueue {
         eventIDs: Set<UUID>,
         for accountBinding: String
     ) throws {
+        guard enabled else { return }
         try requireAccount(accountBinding)
         state.events.removeAll { eventIDs.contains($0.eventID) }
         resetRetryState()
@@ -246,8 +259,10 @@ public actor GhifTelemetryQueue {
     }
 
     private func trimToLimits() throws {
-        while !state.events.isEmpty &&
-            (state.events.count > limits.maximumEvents || try encodedEventBytes() > limits.maximumBytes) {
+        while !state.events.isEmpty {
+            let exceedsCount = state.events.count > limits.maximumEvents
+            let exceedsBytes = try encodedEventBytes() > limits.maximumBytes
+            guard exceedsCount || exceedsBytes else { break }
             state.events.removeFirst()
             state.droppedEventCount += 1
         }
