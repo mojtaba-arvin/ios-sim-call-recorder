@@ -1,0 +1,453 @@
+#!/usr/bin/env python3
+"""Build the iOS Ghif variant from a pinned shared brand profile.
+
+The profile and iOS asset archive are fetched from the same immutable Ghif commit.
+This tool never accepts a branch or tag as a source pin and never overwrites
+maintainer-supplied assets.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import hmac
+import json
+import os
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import urllib.parse
+import urllib.request
+import zipfile
+from pathlib import Path, PurePosixPath
+from typing import Any, Callable
+
+PROFILE_SCHEMA = "ghif.brand-profile/v1"
+ALLOWED_HOSTS = {"raw.githubusercontent.com"}
+MAX_PROFILE_BYTES = 256 * 1024
+MAX_ARCHIVE_BYTES = 10 * 1024 * 1024
+MAX_ENTRIES = 256
+MAX_ENTRY_BYTES = 5 * 1024 * 1024
+MAX_EXPANDED_BYTES = 20 * 1024 * 1024
+MAX_COMPRESSION_RATIO = 100
+IOS_ASSET_DESTINATION = Path("Apps/Ghif/Resources/BrandAssets.xcassets")
+STANDALONE_BUNDLE_ID = "com.example.callrecorder"
+STANDALONE_APP_GROUP = "group.com.example.callrecorder"
+PROFILE_REVISION_RE = re.compile(r"^[0-9]{4}\.[0-9]{2}\.[1-9][0-9]*$")
+IDENTIFIER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.-]{1,254}$")
+CLIENT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+
+
+class ProfileError(ValueError):
+    """Invalid or unsafe profile input."""
+
+
+def _object(value: Any, label: str, required: set[str], optional: set[str] | None = None) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise ProfileError(f"{label} must be an object")
+    optional = optional or set()
+    missing = required - value.keys()
+    unknown = value.keys() - required - optional
+    if missing:
+        raise ProfileError(f"{label} is missing required fields: {', '.join(sorted(missing))}")
+    if unknown:
+        raise ProfileError(f"{label} contains unknown fields: {', '.join(sorted(unknown))}")
+    return value
+
+
+def _string(value: Any, label: str, minimum: int = 1, maximum: int = 512) -> str:
+    if not isinstance(value, str) or not minimum <= len(value) <= maximum:
+        raise ProfileError(f"{label} must be a string between {minimum} and {maximum} characters")
+    if value != value.strip() or any(ord(char) < 0x20 for char in value):
+        raise ProfileError(f"{label} contains whitespace padding or control characters")
+    return value
+
+
+def _relative_path(value: Any, label: str, suffix: str | None = None) -> str:
+    raw = _string(value, label, maximum=512)
+    if "\\" in raw or raw.startswith("/") or re.match(r"^[A-Za-z]:", raw):
+        raise ProfileError(f"{label} must be a repository-relative POSIX path")
+    path = PurePosixPath(raw)
+    if not path.parts or any(part in {"", ".", ".."} for part in path.parts):
+        raise ProfileError(f"{label} contains an unsafe path segment")
+    if path.as_posix() != raw:
+        raise ProfileError(f"{label} is not normalized")
+    if suffix and not raw.endswith(suffix):
+        raise ProfileError(f"{label} must end with {suffix}")
+    return raw
+
+
+def _identifier(value: Any, label: str, minimum_parts: int = 2) -> str:
+    text = _string(value, label, maximum=255)
+    if not IDENTIFIER_RE.fullmatch(text) or len(text.split(".")) < minimum_parts:
+        raise ProfileError(f"{label} is not a valid reverse-DNS identifier")
+    if "example" in text.lower() or ".test" in text.lower():
+        raise ProfileError(f"{label} contains a reserved test identifier")
+    return text
+
+
+def _color(value: Any, label: str) -> str:
+    text = _string(value, label, maximum=7)
+    if not re.fullmatch(r"#[0-9A-Fa-f]{6}", text):
+        raise ProfileError(f"{label} must be a #RRGGBB color")
+    return text.upper()
+
+
+def parse_json_strict(data: bytes, label: str) -> Any:
+    if len(data) > MAX_PROFILE_BYTES:
+        raise ProfileError(f"{label} exceeds the {MAX_PROFILE_BYTES}-byte limit")
+    try:
+        text = data.decode("utf-8", errors="strict")
+    except UnicodeDecodeError as exc:
+        raise ProfileError(f"{label} is not valid UTF-8") from exc
+
+    def reject_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        result: dict[str, Any] = {}
+        for key, value in pairs:
+            if key in result:
+                raise ProfileError(f"{label} contains duplicate JSON key {key!r}")
+            result[key] = value
+        return result
+
+    def reject_constant(value: str) -> None:
+        raise ProfileError(f"{label} contains non-finite JSON number {value}")
+
+    try:
+        return json.loads(text, object_pairs_hook=reject_duplicates, parse_constant=reject_constant)
+    except json.JSONDecodeError as exc:
+        raise ProfileError(f"{label} is not valid JSON: {exc.msg}") from exc
+
+
+def validate_profile(profile: Any) -> dict[str, Any]:
+    profile = _object(
+        profile,
+        "profile",
+        {"schemaVersion", "profileRevision", "brandId", "displayName", "platforms", "palette", "assets", "features"},
+        {"runtime"},
+    )
+    if profile["schemaVersion"] != PROFILE_SCHEMA:
+        raise ProfileError(f"schemaVersion must be {PROFILE_SCHEMA}")
+    revision = _string(profile["profileRevision"], "profileRevision", maximum=32)
+    if not PROFILE_REVISION_RE.fullmatch(revision):
+        raise ProfileError("profileRevision must use YYYY.MM.N")
+    if profile["brandId"] != "ghif":
+        raise ProfileError("brandId must be ghif")
+    display_name = _string(profile["displayName"], "displayName", maximum=30)
+    if not display_name:
+        raise ProfileError("displayName must not be empty")
+
+    platforms = _object(profile["platforms"], "platforms", {"android", "ios"})
+    android = _object(platforms["android"], "platforms.android", {"applicationId"})
+    _identifier(android["applicationId"], "platforms.android.applicationId")
+
+    ios = _object(
+        platforms["ios"],
+        "platforms.ios",
+        {"bundleIdentifier", "appGroupIdentifier", "keychainService", "backgroundSessionIdentifier"},
+    )
+    bundle_id = _identifier(ios["bundleIdentifier"], "platforms.ios.bundleIdentifier")
+    app_group = _string(ios["appGroupIdentifier"], "platforms.ios.appGroupIdentifier", maximum=255)
+    if not app_group.startswith("group.") or not IDENTIFIER_RE.fullmatch(app_group):
+        raise ProfileError("platforms.ios.appGroupIdentifier must be a valid group.* identifier")
+    if bundle_id == STANDALONE_BUNDLE_ID or app_group == STANDALONE_APP_GROUP:
+        raise ProfileError("Ghif identifiers must remain isolated from the standalone app")
+    _identifier(ios["keychainService"], "platforms.ios.keychainService")
+    _identifier(ios["backgroundSessionIdentifier"], "platforms.ios.backgroundSessionIdentifier")
+
+    palette = _object(profile["palette"], "palette", {"primary", "onPrimary", "secondary"})
+    for key in ("primary", "onPrimary", "secondary"):
+        _color(palette[key], f"palette.{key}")
+
+    assets = _object(profile["assets"], "assets", {"android", "ios"})
+    android_assets = _object(assets["android"], "assets.android", {"archivePath", "resourceDirectory", "sha256"})
+    _relative_path(android_assets["archivePath"], "assets.android.archivePath", ".zip")
+    _relative_path(android_assets["resourceDirectory"], "assets.android.resourceDirectory")
+    if not SHA256_RE.fullmatch(_string(android_assets["sha256"], "assets.android.sha256", 64, 64)):
+        raise ProfileError("assets.android.sha256 must be lowercase SHA-256 hex")
+
+    ios_assets = _object(assets["ios"], "assets.ios", {"archivePath", "assetCatalogPath", "sha256"})
+    _relative_path(ios_assets["archivePath"], "assets.ios.archivePath", ".zip")
+    _relative_path(ios_assets["assetCatalogPath"], "assets.ios.assetCatalogPath", ".xcassets")
+    if not SHA256_RE.fullmatch(_string(ios_assets["sha256"], "assets.ios.sha256", 64, 64)):
+        raise ProfileError("assets.ios.sha256 must be lowercase SHA-256 hex")
+
+    runtime = profile.get("runtime")
+    if runtime is not None:
+        runtime = _object(runtime, "runtime", set(), {"ghifApiBaseUrl", "ghifClientId"})
+        if set(runtime) != {"ghifApiBaseUrl", "ghifClientId"}:
+            raise ProfileError("runtime.ghifApiBaseUrl and runtime.ghifClientId must be supplied together")
+        api_url = _string(runtime["ghifApiBaseUrl"], "runtime.ghifApiBaseUrl", maximum=2048)
+        parsed = urllib.parse.urlsplit(api_url)
+        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
+            raise ProfileError("runtime.ghifApiBaseUrl must be an HTTPS origin or base path without credentials, query or fragment")
+        _string(runtime["ghifClientId"], "runtime.ghifClientId", maximum=128)
+        if not CLIENT_ID_RE.fullmatch(runtime["ghifClientId"]):
+            raise ProfileError("runtime.ghifClientId contains unsupported characters")
+
+    features = _object(profile["features"], "features", {"identityDevice", "telemetry", "push", "remoteVault"})
+    for key in ("identityDevice", "telemetry", "push"):
+        if not isinstance(features[key], bool):
+            raise ProfileError(f"features.{key} must be boolean")
+        if features[key]:
+            raise ProfileError(f"features.{key} cannot be enabled until its mobile contract and consumer acceptance are stable")
+    remote_vault = _object(features["remoteVault"], "features.remoteVault", {"enabled"}, {"baseUrl", "contractVersion"})
+    if not isinstance(remote_vault["enabled"], bool):
+        raise ProfileError("features.remoteVault.enabled must be boolean")
+    if remote_vault["enabled"]:
+        raise ProfileError("features.remoteVault cannot be enabled by the brand profile; backup/restore acceptance is a separate gate")
+    if "baseUrl" in remote_vault:
+        base_url = _string(remote_vault["baseUrl"], "features.remoteVault.baseUrl", maximum=2048)
+        parsed = urllib.parse.urlsplit(base_url)
+        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
+            raise ProfileError("features.remoteVault.baseUrl must be an HTTPS base URL")
+    if "contractVersion" in remote_vault:
+        _string(remote_vault["contractVersion"], "features.remoteVault.contractVersion", maximum=64)
+
+    return profile
+
+
+def raw_url(repository: str, commit: str, path: str) -> str:
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
+        raise ProfileError("repository must be owner/name")
+    if not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise ProfileError("commit must be a full lowercase 40-character SHA")
+    safe_path = urllib.parse.quote(path, safe="/")
+    return f"https://raw.githubusercontent.com/{repository}/{commit}/{safe_path}"
+
+
+def fetch_pinned_file(url: str, limit: int, label: str, opener: Callable[..., Any] = urllib.request.urlopen) -> bytes:
+    parsed = urllib.parse.urlsplit(url)
+    if parsed.scheme != "https" or parsed.hostname not in ALLOWED_HOSTS or parsed.username or parsed.password:
+        raise ProfileError(f"{label} URL is not on the pinned HTTPS host allowlist")
+    request = urllib.request.Request(url, headers={"User-Agent": "ios-sim-call-recorder-ghif-profile/1", "Accept": "application/octet-stream"})
+    try:
+        with opener(request, timeout=30) as response:
+            final = urllib.parse.urlsplit(response.geturl())
+            if final.scheme != "https" or final.hostname not in ALLOWED_HOSTS:
+                raise ProfileError(f"{label} redirected outside the pinned HTTPS host allowlist")
+            data = response.read(limit + 1)
+    except ProfileError:
+        raise
+    except Exception as exc:
+        raise ProfileError(f"could not fetch {label}: {type(exc).__name__}") from exc
+    if len(data) > limit:
+        raise ProfileError(f"{label} exceeds the {limit}-byte limit")
+    return data
+
+
+def safe_zip_path(name: str) -> PurePosixPath:
+    if not name or "\\" in name or name.startswith("/") or re.match(r"^[A-Za-z]:", name):
+        raise ProfileError(f"archive contains unsafe path {name!r}")
+    normalized = name[:-1] if name.endswith("/") else name
+    path = PurePosixPath(normalized)
+    if not path.parts or any(part in {"", ".", ".."} for part in path.parts):
+        raise ProfileError(f"archive contains unsafe path {name!r}")
+    if any(":" in part or part.endswith((" ", ".")) for part in path.parts):
+        raise ProfileError(f"archive contains non-portable path {name!r}")
+    if any(ord(char) < 0x20 for char in name):
+        raise ProfileError(f"archive contains control characters in path {name!r}")
+    return path
+
+
+def validate_ios_asset_catalog(root: Path) -> None:
+    if not root.is_dir() or root.is_symlink():
+        raise ProfileError("iOS assetCatalogPath is not a regular directory")
+    if (root / ".ghif-test-brand-assets").exists():
+        raise ProfileError("test-only brand assets cannot be used by a pinned production profile")
+    root_manifest = root / "Contents.json"
+    icon_manifest = root / "GhifAppIcon.appiconset" / "Contents.json"
+    icon_file = root / "GhifAppIcon.appiconset" / "GhifAppIcon.png"
+    if not root_manifest.is_file() or root_manifest.is_symlink():
+        raise ProfileError("iOS asset catalog is missing its root Contents.json")
+    if not icon_manifest.is_file() or icon_manifest.is_symlink():
+        raise ProfileError("iOS asset catalog is missing GhifAppIcon.appiconset/Contents.json")
+    root_json = parse_json_strict(root_manifest.read_bytes(), "asset catalog Contents.json")
+    _object(root_json, "asset catalog Contents.json", {"info"})
+    icon_json = parse_json_strict(icon_manifest.read_bytes(), "GhifAppIcon Contents.json")
+    _object(icon_json, "GhifAppIcon Contents.json", {"images", "info"})
+    images = icon_json["images"]
+    if not isinstance(images, list) or len(images) != 1 or not isinstance(images[0], dict):
+        raise ProfileError("GhifAppIcon must declare exactly one universal 1024x1024 image")
+    image = images[0]
+    if image.get("filename") != "GhifAppIcon.png" or image.get("idiom") != "universal" or image.get("platform") != "ios" or image.get("size") != "1024x1024":
+        raise ProfileError("GhifAppIcon manifest must reference the universal 1024x1024 GhifAppIcon.png")
+    if not icon_file.is_file() or icon_file.is_symlink():
+        raise ProfileError("GhifAppIcon.png is missing or is not a regular file")
+    data = icon_file.read_bytes()
+    if len(data) < 26 or data[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ProfileError("GhifAppIcon.png is not a valid PNG")
+    width = int.from_bytes(data[16:20], "big")
+    height = int.from_bytes(data[20:24], "big")
+    bit_depth, color_type = data[24], data[25]
+    if (width, height, bit_depth, color_type) != (1024, 1024, 8, 2):
+        raise ProfileError("GhifAppIcon.png must be an opaque 1024x1024 8-bit RGB PNG")
+
+
+def verify_and_extract_archive(archive_bytes: bytes, expected_sha256: str, asset_catalog_path: str, destination: Path) -> Path:
+    if len(archive_bytes) > MAX_ARCHIVE_BYTES:
+        raise ProfileError(f"iOS asset archive exceeds the {MAX_ARCHIVE_BYTES}-byte limit")
+    actual_sha256 = hashlib.sha256(archive_bytes).hexdigest()
+    if not hmac.compare_digest(actual_sha256, expected_sha256):
+        raise ProfileError("iOS asset archive SHA-256 does not match the pinned profile")
+    catalog_path = _relative_path(asset_catalog_path, "assets.ios.assetCatalogPath", ".xcassets")
+    prefix = catalog_path + "/"
+    try:
+        archive = zipfile.ZipFile(__import__("io").BytesIO(archive_bytes))
+    except (zipfile.BadZipFile, OSError) as exc:
+        raise ProfileError("iOS asset archive is not a valid ZIP file") from exc
+    with archive:
+        if archive.comment:
+            raise ProfileError("iOS asset archive must not contain a ZIP comment")
+        infos = archive.infolist()
+        if not infos or len(infos) > MAX_ENTRIES:
+            raise ProfileError(f"iOS asset archive must contain between 1 and {MAX_ENTRIES} entries")
+        names = [info.filename for info in infos]
+        if names != sorted(names, key=lambda value: value.encode("utf-8")):
+            raise ProfileError("iOS asset archive entries must be sorted by UTF-8 path")
+        if len(set(names)) != len(names):
+            raise ProfileError("iOS asset archive contains duplicate paths")
+        total_size = 0
+        validated: list[tuple[zipfile.ZipInfo, PurePosixPath]] = []
+        for info in infos:
+            path = safe_zip_path(info.filename)
+            raw_name = info.filename[:-1] if info.filename.endswith("/") else info.filename
+            if raw_name != catalog_path and not raw_name.startswith(prefix):
+                raise ProfileError("iOS asset archive contains files outside the declared assetCatalogPath")
+            if info.flag_bits & 0x1:
+                raise ProfileError("encrypted ZIP entries are not allowed")
+            if info.date_time != (1980, 1, 1, 0, 0, 0):
+                raise ProfileError("iOS asset archive timestamps must use the canonical ZIP epoch")
+            if info.create_system != 3 or info.extra or info.comment:
+                raise ProfileError("iOS asset archive entries must use canonical Unix metadata without extras")
+            mode = (info.external_attr >> 16) & 0xFFFF
+            file_type = stat.S_IFMT(mode)
+            permissions = stat.S_IMODE(mode)
+            if info.is_dir():
+                if file_type != stat.S_IFDIR or permissions != 0o755:
+                    raise ProfileError("iOS asset archive directories must be regular 0755 directories")
+            else:
+                if file_type != stat.S_IFREG or permissions != 0o644:
+                    raise ProfileError("iOS asset archive files must be regular 0644 files")
+                if info.compress_type != zipfile.ZIP_DEFLATED:
+                    raise ProfileError("iOS asset archive files must use DEFLATE compression")
+                if info.file_size > MAX_ENTRY_BYTES:
+                    raise ProfileError(f"iOS asset archive entry {info.filename!r} exceeds the per-file limit")
+                total_size += info.file_size
+                if info.compress_size == 0 and info.file_size:
+                    raise ProfileError("iOS asset archive contains an invalid compressed entry")
+                if info.compress_size and info.file_size / info.compress_size > MAX_COMPRESSION_RATIO:
+                    raise ProfileError("iOS asset archive contains an excessive compression ratio")
+            if info.compress_type not in {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED}:
+                raise ProfileError("iOS asset archive uses an unsupported compression method")
+            validated.append((info, path))
+        if total_size > MAX_EXPANDED_BYTES:
+            raise ProfileError(f"iOS asset archive expands beyond the {MAX_EXPANDED_BYTES}-byte limit")
+
+        if destination.exists():
+            raise ProfileError("temporary extraction destination already exists")
+        destination.mkdir(parents=True)
+        for info, path in validated:
+            target = destination.joinpath(*path.parts)
+            if info.is_dir():
+                target.mkdir(parents=True, exist_ok=True)
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            data = archive.read(info)
+            if len(data) != info.file_size:
+                raise ProfileError(f"iOS asset archive entry {info.filename!r} has an inconsistent size")
+            with target.open("xb") as handle:
+                handle.write(data)
+
+    catalog_root = destination.joinpath(*PurePosixPath(catalog_path).parts)
+    validate_ios_asset_catalog(catalog_root)
+    return catalog_root
+
+
+def build_environment(profile: dict[str, Any], profile_sha256: str, source_commit: str, archive_sha256: str) -> dict[str, str]:
+    ios = profile["platforms"]["ios"]
+    palette = profile["palette"]
+    runtime = profile.get("runtime", {})
+    env = os.environ.copy()
+    env.pop("GHIF_ALLOW_TEST_BRANDING", None)
+    env.update({
+        "GHIF_BUILD_ENABLED": "true",
+        "GHIF_BRAND_ASSETS_MODE": "provided",
+        "GHIF_BUNDLE_IDENTIFIER": ios["bundleIdentifier"],
+        "GHIF_DISPLAY_NAME": profile["displayName"],
+        "GHIF_APP_GROUP_IDENTIFIER": ios["appGroupIdentifier"],
+        "GHIF_ACCENT_COLOR_HEX": palette["primary"],
+        "GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE": ios["keychainService"],
+        "GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER": ios["backgroundSessionIdentifier"],
+        "GHIF_BRAND_ID": profile["brandId"],
+        "GHIF_BRAND_PROFILE_REVISION": profile["profileRevision"],
+        "GHIF_BRAND_PROFILE_SOURCE_COMMIT": source_commit,
+        "GHIF_BRAND_PROFILE_SHA256": profile_sha256,
+        "GHIF_BRAND_ARCHIVE_SHA256": archive_sha256,
+        "GHIF_BRAND_ON_PRIMARY_HEX": palette["onPrimary"],
+        "GHIF_BRAND_SECONDARY_HEX": palette["secondary"],
+        "GHIF_API_BASE_URL": runtime.get("ghifApiBaseUrl", ""),
+        "GHIF_CLIENT_ID": runtime.get("ghifClientId", ""),
+    })
+    return env
+
+
+def prepare_and_build(repository: str, commit: str, profile_path: str, repo_root: Path, fetcher: Callable[[str, int, str], bytes] = fetch_pinned_file, runner: Callable[..., Any] = subprocess.run) -> None:
+    _relative_path(profile_path, "profile path", ".json")
+    profile_url = raw_url(repository, commit, profile_path)
+    profile_bytes = fetcher(profile_url, MAX_PROFILE_BYTES, "brand profile")
+    profile = validate_profile(parse_json_strict(profile_bytes, "brand profile"))
+    ios_assets = profile["assets"]["ios"]
+    archive_url = raw_url(repository, commit, ios_assets["archivePath"])
+    archive_bytes = fetcher(archive_url, MAX_ARCHIVE_BYTES, "iOS asset archive")
+    profile_sha256 = hashlib.sha256(profile_bytes).hexdigest()
+    archive_sha256 = ios_assets["sha256"]
+
+    build_root = repo_root / "build"
+    build_root.mkdir(parents=True, exist_ok=True)
+    destination = repo_root / IOS_ASSET_DESTINATION
+    if destination.exists() or (destination.parent / ".ghif-test-brand-assets").exists():
+        raise ProfileError("refusing to overwrite existing or test-only Ghif brand assets")
+    with tempfile.TemporaryDirectory(prefix="ghif-profile-", dir=build_root) as temporary:
+        extracted = Path(temporary) / "extracted"
+        catalog_root = verify_and_extract_archive(archive_bytes, archive_sha256, ios_assets["assetCatalogPath"], extracted)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(catalog_root, destination)
+        try:
+            env = build_environment(profile, profile_sha256, commit, archive_sha256)
+            result = runner(["bash", "scripts/ios/build_ghif_simulator.sh"], cwd=repo_root, env=env, check=False)
+            if result.returncode != 0:
+                raise ProfileError(f"Ghif simulator build failed with exit code {result.returncode}")
+        finally:
+            shutil.rmtree(destination, ignore_errors=True)
+            try:
+                destination.parent.rmdir()
+            except OSError:
+                pass
+    print(
+        f"Built Ghif iOS profile {profile['profileRevision']} from {repository}@{commit}; "
+        f"profile_sha256={profile_sha256}; asset_archive_sha256={archive_sha256}"
+    )
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repository", required=True, help="Ghif repository in owner/name form")
+    parser.add_argument("--commit", required=True, help="full immutable 40-character lowercase commit SHA")
+    parser.add_argument("--profile-path", required=True, help="repository-relative JSON profile path")
+    parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parents[2])
+    args = parser.parse_args()
+    try:
+        if not re.fullmatch(r"[0-9a-f]{40}", args.commit):
+            raise ProfileError("--commit must be a full lowercase 40-character SHA")
+        prepare_and_build(args.repository, args.commit, args.profile_path, args.repo_root.resolve())
+    except ProfileError as exc:
+        print(f"GHIF_IOS_PROFILE_BUILD_FAILED: {exc}", file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
