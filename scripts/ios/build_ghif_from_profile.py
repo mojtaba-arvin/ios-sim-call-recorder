@@ -220,7 +220,7 @@ def raw_url(repository: str, commit: str, path: str) -> str:
         raise ProfileError("repository must be owner/name")
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise ProfileError("commit must be a full lowercase 40-character SHA")
-    safe_path = urllib.parse.quote(path, safe="/")
+    safe_path = urllib.parse.quote(_relative_path(path, "raw URL path"), safe="/")
     return f"https://raw.githubusercontent.com/{repository}/{commit}/{safe_path}"
 
 
@@ -321,6 +321,9 @@ def verify_and_extract_archive(archive_bytes: bytes, expected_sha256: str, asset
         casefolded = [name.casefold() for name in names]
         if len(set(casefolded)) != len(casefolded):
             raise ProfileError("iOS asset archive contains case-insensitive path collisions")
+        normalized_names = [safe_zip_path(name).as_posix().casefold() for name in names]
+        if len(set(normalized_names)) != len(normalized_names):
+            raise ProfileError("iOS asset archive contains duplicate normalized paths")
         total_size = 0
         validated: list[tuple[zipfile.ZipInfo, PurePosixPath]] = []
         for info in infos:
@@ -428,8 +431,8 @@ def prepare_and_build(repository: str, commit: str, profile_path: str, repo_root
         created_destination = False
         try:
             destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copytree(catalog_root, destination)
             created_destination = True
+            shutil.copytree(catalog_root, destination)
             env = build_environment(profile, profile_sha256, commit, archive_sha256)
             try:
                 result = runner(["bash", "scripts/ios/build_ghif_simulator.sh"], cwd=repo_root, env=env, check=False)
