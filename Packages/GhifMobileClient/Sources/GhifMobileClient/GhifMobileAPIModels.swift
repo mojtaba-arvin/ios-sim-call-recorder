@@ -44,9 +44,20 @@ public struct GhifOtpChallenge: Decodable, Sendable {
     public let challengeID: UUID
     public let expiresAt: Date
 
-    private enum CodingKeys: String, CodingKey {
+    private enum CodingKeys: String, CodingKey, CaseIterable {
         case challengeID = "challenge_id"
         case expiresAt = "expires_at"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let dynamic = try decoder.container(keyedBy: GhifAPIDynamicCodingKey.self)
+        let allowed = Set(CodingKeys.allCases.map(\.rawValue))
+        guard dynamic.allKeys.allSatisfy({ allowed.contains($0.stringValue) }) else {
+            throw GhifMobileAPIModelError.unknownResponseFields
+        }
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        challengeID = try container.decode(UUID.self, forKey: .challengeID)
+        expiresAt = try container.decode(Date.self, forKey: .expiresAt)
     }
 }
 
@@ -96,7 +107,7 @@ struct GhifTokenSet: Decodable, Sendable {
     let tokenType: String
     let expiresAt: Date
 
-    private enum CodingKeys: String, CodingKey {
+    private enum CodingKeys: String, CodingKey, CaseIterable {
         case accessToken = "access_token"
         case refreshToken = "refresh_token"
         case tokenType = "token_type"
@@ -104,6 +115,11 @@ struct GhifTokenSet: Decodable, Sendable {
     }
 
     init(from decoder: Decoder) throws {
+        let dynamic = try decoder.container(keyedBy: GhifAPIDynamicCodingKey.self)
+        let allowed = Set(CodingKeys.allCases.map(\.rawValue))
+        guard dynamic.allKeys.allSatisfy({ allowed.contains($0.stringValue) }) else {
+            throw GhifMobileAPIModelError.unknownResponseFields
+        }
         let container = try decoder.container(keyedBy: CodingKeys.self)
         accessToken = try container.decode(String.self, forKey: .accessToken)
         refreshToken = try container.decode(String.self, forKey: .refreshToken)
@@ -124,7 +140,7 @@ public struct GhifSessionProjection: Decodable, Sendable {
     public let expiresAt: Date
     public let active: Bool
 
-    private enum CodingKeys: String, CodingKey {
+    private enum CodingKeys: String, CodingKey, CaseIterable {
         case sessionID = "session_id"
         case deviceID = "device_id"
         case expiresAt = "expires_at"
@@ -132,9 +148,15 @@ public struct GhifSessionProjection: Decodable, Sendable {
     }
 
     public init(from decoder: Decoder) throws {
+        let dynamic = try decoder.container(keyedBy: GhifAPIDynamicCodingKey.self)
+        let allowed = Set(CodingKeys.allCases.map(\.rawValue))
+        guard dynamic.allKeys.allSatisfy({ allowed.contains($0.stringValue) }) else {
+            throw GhifMobileAPIModelError.unknownResponseFields
+        }
         let container = try decoder.container(keyedBy: CodingKeys.self)
         sessionID = try container.decode(UUID.self, forKey: .sessionID)
-        deviceID = try container.decodeIfPresent(UUID.self, forKey: .deviceID)
+        // The contract requires this key even when no device is bound.
+        deviceID = try container.decode(Optional<UUID>.self, forKey: .deviceID)
         expiresAt = try container.decode(Date.self, forKey: .expiresAt)
         active = try container.decode(Bool.self, forKey: .active)
         guard active else { throw GhifMobileAPIModelError.inactiveSessionResponse }
@@ -201,4 +223,21 @@ public enum GhifMobileAPIModelError: Error, Equatable {
     case invalidDisplayName
     case invalidTokenResponse
     case inactiveSessionResponse
+    case unknownResponseFields
+}
+
+
+private struct GhifAPIDynamicCodingKey: CodingKey {
+    let stringValue: String
+    let intValue: Int?
+
+    init?(stringValue: String) {
+        self.stringValue = stringValue
+        self.intValue = nil
+    }
+
+    init?(intValue: Int) {
+        self.stringValue = String(intValue)
+        self.intValue = intValue
+    }
 }
