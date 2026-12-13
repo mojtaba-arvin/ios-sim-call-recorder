@@ -169,9 +169,11 @@ public actor GhifMobileAPIClient {
         )
 
         if response.statusCode == 401 {
-            let latest = try credentialStore.load()
+            guard let latest = try credentialStore.load() else {
+                throw GhifMobileAPIError.unauthorized
+            }
             let refreshed: GhifStoredCredentials
-            if let latest, latest.refreshToken != initial.refreshToken {
+            if latest.refreshToken != initial.refreshToken {
                 // Another concurrent request already rotated this one-time token.
                 refreshed = latest
             } else {
@@ -208,7 +210,11 @@ public actor GhifMobileAPIClient {
         guard let current = try credentialStore.load() else {
             throw GhifMobileAPIError.notAuthenticated
         }
-        let refreshToken = suppliedRefreshToken ?? current.refreshToken
+        if let suppliedRefreshToken, suppliedRefreshToken != current.refreshToken {
+            // The token was already rotated by another request; never reuse it.
+            return current
+        }
+        let refreshToken = current.refreshToken
         let task = Task { try await self.performRefresh(using: refreshToken) }
         refreshTask = task
         do {
