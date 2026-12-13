@@ -155,6 +155,68 @@ final class GhifTelemetryQueueTests: XCTestCase {
         XCTAssertEqual(second.sequence, 2)
     }
 
+
+    func testDecodesPublishedGhifTelemetryV1FixtureShape() throws {
+        let fixture = """
+        {
+          "schema_version": 1,
+          "events": [{
+            "event_id": "7d64e8b0-2b44-4c8f-a5e1-4f4a0f2c1001",
+            "sequence": 1,
+            "event_type": "app_opened",
+            "occurred_at": "2026-12-12T12:00:00Z",
+            "app_version": "1.2.3",
+            "platform": "ios",
+            "properties": {"launch_source": "launcher"}
+          }]
+        }
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let batch = try decoder.decode(GhifTelemetryBatch.self, from: Data(fixture.utf8))
+        XCTAssertEqual(batch.schemaVersion, 1)
+        XCTAssertEqual(batch.events.first?.eventType, .appOpened)
+        XCTAssertEqual(batch.events.first?.properties["launch_source"], "launcher")
+    }
+
+    func testDecoderRejectsServerOwnedIdentityAndForbiddenProperties() throws {
+        let fixture = """
+        {
+          "schema_version": 1,
+          "events": [{
+            "event_id": "7d64e8b0-2b44-4c8f-a5e1-4f4a0f2c1040",
+            "sequence": 40,
+            "event_type": "app_opened",
+            "occurred_at": "2026-12-12T12:40:00Z",
+            "app_version": "1.2.3",
+            "platform": "ios",
+            "user_id": "00000000-0000-4000-8000-000000000001",
+            "device_id": "00000000-0000-4000-8000-000000000002",
+            "properties": {"launch_source": "launcher"}
+          }]
+        }
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        XCTAssertThrowsError(try decoder.decode(GhifTelemetryBatch.self, from: Data(fixture.utf8)))
+    }
+
+    func testBatchEnforcesServerMaximumPayloadSize() async throws {
+        let queue = try GhifTelemetryQueue(
+            storageURL: try temporaryStore(),
+            enabled: true,
+            limits: GhifTelemetryQueueLimits(maximumBatchBytes: 1)
+        )
+        try await queue.bindAccount("account-a")
+        _ = try await enqueueAppOpen(queue)
+        do {
+            _ = try await queue.nextBatch(for: "account-a")
+            XCTFail("An event that cannot fit the request limit must not be sent.")
+        } catch {
+            XCTAssertEqual(error as? GhifTelemetryQueueError, .eventTooLarge)
+        }
+    }
+
     func testEventRejectsUnknownOrForbiddenProperties() throws {
         XCTAssertThrowsError(try GhifTelemetryEvent(
             sequence: 1,
