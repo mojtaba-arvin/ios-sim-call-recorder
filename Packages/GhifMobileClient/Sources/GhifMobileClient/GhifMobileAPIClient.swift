@@ -29,13 +29,32 @@ public actor GhifMobileAPIClient {
     private let now: @Sendable () -> Date
     private var refreshTask: Task<GhifStoredCredentials, Error>?
 
-    public init(
+    /// Uses the app's device-only Keychain stores and a redirect-rejecting HTTPS transport.
+    public init(baseURL: URL) throws {
+        self.baseURL = try Self.validateBaseURL(baseURL)
+        self.transport = URLSessionGhifHTTPTransport()
+        self.credentialStore = try KeychainGhifCredentialStore()
+        self.installationIdentifierStore = try KeychainGhifInstallationIdentifierStore()
+        self.now = { Date() }
+    }
+
+    /// Internal injection seam for deterministic tests; credential material is never
+    /// part of the public app-facing API.
+    init(
         baseURL: URL,
-        transport: any GhifHTTPTransport = URLSessionGhifHTTPTransport(),
+        transport: any GhifHTTPTransport,
         credentialStore: any GhifCredentialStore,
         installationIdentifierStore: (any GhifInstallationIdentifierStore)? = nil,
         now: @escaping @Sendable () -> Date = { Date() }
     ) throws {
+        self.baseURL = try Self.validateBaseURL(baseURL)
+        self.transport = transport
+        self.credentialStore = credentialStore
+        self.installationIdentifierStore = installationIdentifierStore
+        self.now = now
+    }
+
+    private static func validateBaseURL(_ baseURL: URL) throws -> URL {
         guard let components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false),
               components.scheme?.lowercased() == "https",
               let host = components.host, !host.isEmpty,
@@ -45,11 +64,7 @@ public actor GhifMobileAPIClient {
               components.fragment == nil else {
             throw GhifMobileAPIError.invalidBaseURL
         }
-        self.baseURL = baseURL
-        self.transport = transport
-        self.credentialStore = credentialStore
-        self.installationIdentifierStore = installationIdentifierStore
-        self.now = now
+        return baseURL
     }
 
     /// The API intentionally returns the same response shape for known and unknown numbers.
