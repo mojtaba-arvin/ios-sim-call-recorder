@@ -360,7 +360,10 @@ public actor GhifMobileAPIClient {
             let retryAfter = response.header("retry-after").flatMap(TimeInterval.init) ?? 60
             throw GhifMobileAPIError.rateLimited(retryAfter: max(1, retryAfter))
         }
-        let serverCode = try? decode(GhifAPIErrorEnvelope.self, from: response.body).error
+        let candidate = try? decode(GhifAPIErrorEnvelope.self, from: response.body).error
+        let serverCode = candidate.flatMap {
+            $0.range(of: #"^[a-z0-9_]{1,64}$"#, options: .regularExpression) == nil ? nil : $0
+        }
         throw GhifMobileAPIError.httpFailure(status: response.statusCode, serverCode: serverCode)
     }
 
