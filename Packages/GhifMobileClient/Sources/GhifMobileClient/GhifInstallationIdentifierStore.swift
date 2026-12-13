@@ -2,6 +2,7 @@ import Foundation
 
 #if canImport(Security)
 import Security
+import CoreFoundation
 #endif
 
 protocol GhifInstallationIdentifierStore: Sendable {
