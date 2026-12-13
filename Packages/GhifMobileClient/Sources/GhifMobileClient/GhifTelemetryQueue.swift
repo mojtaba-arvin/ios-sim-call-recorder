@@ -174,7 +174,7 @@ public actor GhifTelemetryQueue {
 
         state.nextSequence += 1
         state.events.append(event)
-        purgeExpired(now: occurredAt)
+        purgeExpired(now: now)
         trimToLimits()
         try persist()
         return event
@@ -186,6 +186,7 @@ public actor GhifTelemetryQueue {
         guard enabled else { return nil }
         try requireAccount(accountBinding)
         purgeExpired(now: now)
+        try persist()
         if let nextAttemptAt = state.nextAttemptAt, nextAttemptAt > now {
             try persist()
             return nil
