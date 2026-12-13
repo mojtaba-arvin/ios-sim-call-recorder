@@ -2,6 +2,7 @@ import Foundation
 
 #if canImport(Security)
 import Security
+import CoreFoundation
 #endif
 
 /// Internal credential representation. It is never exposed in telemetry or logs.
@@ -98,6 +99,13 @@ final class KeychainGhifCredentialStore: GhifCredentialStore, @unchecked Sendabl
         insertion[kSecValueData as String] = data
         insertion[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         let insertStatus = SecItemAdd(insertion as CFDictionary, nil)
+        if insertStatus == errSecDuplicateItem {
+            let retryStatus = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+            guard retryStatus == errSecSuccess else {
+                throw GhifCredentialStoreError.keychainFailure(retryStatus)
+            }
+            return
+        }
         guard insertStatus == errSecSuccess else {
             throw GhifCredentialStoreError.keychainFailure(insertStatus)
         }
