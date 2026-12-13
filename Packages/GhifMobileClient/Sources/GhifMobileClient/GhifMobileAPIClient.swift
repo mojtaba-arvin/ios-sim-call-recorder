@@ -3,6 +3,7 @@ import Foundation
 public enum GhifMobileAPIError: Error, Equatable {
     case invalidBaseURL
     case notAuthenticated
+    case sessionChanged
     case installationStoreRequired
     case unauthorized
     case rateLimited(retryAfter: TimeInterval)
@@ -27,7 +28,9 @@ public actor GhifMobileAPIClient {
     private let credentialStore: any GhifCredentialStore
     private let installationIdentifierStore: (any GhifInstallationIdentifierStore)?
     private let now: @Sendable () -> Date
+    private var credentialGeneration: UInt64 = 0
     private var refreshTask: Task<GhifStoredCredentials, Error>?
+    private var refreshTaskGeneration: UInt64?
 
     /// Uses the app's device-only Keychain stores and a redirect-rejecting HTTPS transport.
     public init(baseURL: URL) throws {
@@ -104,7 +107,15 @@ public actor GhifMobileAPIClient {
         try requireStatus(response, expected: 200)
         let tokenSet = try decode(GhifTokenSet.self, from: response.body)
         guard tokenSet.expiresAt > now() else { throw GhifMobileAPIError.invalidResponse }
-        try credentialStore.save(GhifStoredCredentials(tokenSet: tokenSet))
+        credentialGeneration &+= 1
+        refreshTask = nil
+        refreshTaskGeneration = nil
+        do {
+            try credentialStore.save(GhifStoredCredentials(tokenSet: tokenSet))
+        } catch {
+            try credentialStore.clear()
+            throw error
+        }
     }
 
     /// Explicit refresh is available to app lifecycle code. Authenticated calls
@@ -125,15 +136,27 @@ public actor GhifMobileAPIClient {
     /// Local credentials are cleared even when remote revocation fails. The
     /// thrown error distinguishes an unconfirmed server-side revoke from success.
     public func logoutCurrentSession() async throws {
+        let logoutGeneration = credentialGeneration
         do {
             let response = try await authenticatedRequest(
                 path: "v1/auth/logout",
                 method: .post
             )
+            guard credentialGeneration == logoutGeneration else {
+                throw GhifMobileAPIError.sessionChanged
+            }
             try requireStatus(response, expected: 204)
             try credentialStore.clear()
+            credentialGeneration &+= 1
+            refreshTask = nil
+            refreshTaskGeneration = nil
         } catch {
-            try credentialStore.clear()
+            if credentialGeneration == logoutGeneration {
+                try credentialStore.clear()
+                credentialGeneration &+= 1
+                refreshTask = nil
+                refreshTaskGeneration = nil
+            }
             throw error
         }
     }
@@ -175,13 +198,20 @@ public actor GhifMobileAPIClient {
         method: GhifHTTPMethod,
         body: Data? = nil
     ) async throws -> GhifHTTPResponse {
+        let requestGeneration = credentialGeneration
         let initial = try await validCredentials()
+        guard credentialGeneration == requestGeneration else {
+            throw GhifMobileAPIError.sessionChanged
+        }
         var response = try await send(
             path: path,
             method: method,
             body: body,
             accessToken: initial.accessToken
         )
+        guard credentialGeneration == requestGeneration else {
+            throw GhifMobileAPIError.sessionChanged
+        }
 
         if response.statusCode == 401 {
             guard let latest = try credentialStore.load() else {
@@ -190,9 +220,12 @@ public actor GhifMobileAPIClient {
             let refreshed: GhifStoredCredentials
             if latest.refreshToken != initial.refreshToken {
                 // Another concurrent request already rotated this one-time token.
-                refreshed = latest
+                refreshed = try await rotateCredentials(using: latest.refreshToken)
             } else {
                 refreshed = try await rotateCredentials(using: initial.refreshToken)
+            }
+            guard credentialGeneration == requestGeneration else {
+                throw GhifMobileAPIError.sessionChanged
             }
             response = try await send(
                 path: path,
@@ -200,8 +233,14 @@ public actor GhifMobileAPIClient {
                 body: body,
                 accessToken: refreshed.accessToken
             )
+            guard credentialGeneration == requestGeneration else {
+                throw GhifMobileAPIError.sessionChanged
+            }
             if response.statusCode == 401 {
                 try credentialStore.clear()
+                credentialGeneration &+= 1
+                refreshTask = nil
+                refreshTaskGeneration = nil
                 throw GhifMobileAPIError.unauthorized
             }
         }
@@ -219,7 +258,8 @@ public actor GhifMobileAPIClient {
     }
 
     private func rotateCredentials(using suppliedRefreshToken: String? = nil) async throws -> GhifStoredCredentials {
-        if let refreshTask {
+        let generation = credentialGeneration
+        if let refreshTask, refreshTaskGeneration == generation {
             return try await refreshTask.value
         }
         guard let current = try credentialStore.load() else {
@@ -230,19 +270,31 @@ public actor GhifMobileAPIClient {
             return current
         }
         let refreshToken = current.refreshToken
-        let task = Task { try await self.performRefresh(using: refreshToken) }
+        let task = Task {
+            try await self.performRefresh(using: refreshToken, generation: generation)
+        }
         refreshTask = task
+        refreshTaskGeneration = generation
         do {
             let updated = try await task.value
-            refreshTask = nil
+            if refreshTaskGeneration == generation {
+                refreshTask = nil
+                refreshTaskGeneration = nil
+            }
             return updated
         } catch {
-            refreshTask = nil
+            if refreshTaskGeneration == generation {
+                refreshTask = nil
+                refreshTaskGeneration = nil
+            }
             throw error
         }
     }
 
-    private func performRefresh(using refreshToken: String) async throws -> GhifStoredCredentials {
+    private func performRefresh(
+        using refreshToken: String,
+        generation: UInt64
+    ) async throws -> GhifStoredCredentials {
         let body = try encode(GhifRefreshRequest(refreshToken: refreshToken))
         let response = try await send(
             path: "v1/auth/refresh",
@@ -252,11 +304,24 @@ public actor GhifMobileAPIClient {
         do {
             try requireStatus(response, expected: 200)
         } catch GhifMobileAPIError.unauthorized {
+            guard credentialGeneration == generation else {
+                guard let latest = try credentialStore.load() else {
+                    throw GhifMobileAPIError.notAuthenticated
+                }
+                return latest
+            }
             try credentialStore.clear()
+            credentialGeneration &+= 1
             throw GhifMobileAPIError.unauthorized
         }
         let tokenSet = try decode(GhifTokenSet.self, from: response.body)
         guard tokenSet.expiresAt > now() else { throw GhifMobileAPIError.invalidResponse }
+        guard credentialGeneration == generation else {
+            guard let latest = try credentialStore.load() else {
+                throw GhifMobileAPIError.notAuthenticated
+            }
+            return latest
+        }
         let updated = GhifStoredCredentials(tokenSet: tokenSet)
         try credentialStore.save(updated)
         return updated
