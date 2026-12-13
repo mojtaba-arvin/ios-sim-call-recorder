@@ -114,12 +114,13 @@ final class GhifMobileAPIClientTests: XCTestCase {
         store: MemoryGhifCredentialStore = MemoryGhifCredentialStore(),
         installationStore: (any GhifInstallationIdentifierStore)? = nil
     ) throws -> GhifMobileAPIClient {
-        try GhifMobileAPIClient(
+        let instant = fixedNow
+        return try GhifMobileAPIClient(
             baseURL: URL(string: "https://api.ghif.example")!,
             transport: transport,
             credentialStore: store,
             installationIdentifierStore: installationStore,
-            now: { self.fixedNow }
+            now: { instant }
         )
     }
 
