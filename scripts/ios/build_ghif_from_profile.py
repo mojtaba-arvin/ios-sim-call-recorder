@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import hmac
 import json
 import os
@@ -245,7 +246,10 @@ def safe_zip_path(name: str) -> PurePosixPath:
     path = PurePosixPath(normalized)
     if not path.parts or any(part in {"", ".", ".."} for part in path.parts):
         raise ProfileError(f"archive contains unsafe path {name!r}")
-    if any(":" in part or part.endswith((" ", ".")) for part in path.parts):
+    if path.as_posix() != normalized:
+        raise ProfileError(f"archive path {name!r} is not normalized")
+    reserved = {"CON", "PRN", "AUX", "NUL", *(f"COM{n}" for n in range(1, 10)), *(f"LPT{n}" for n in range(1, 10))}
+    if any(":" in part or part.endswith((" ", ".")) or part.split(".")[0].upper() in reserved for part in path.parts):
         raise ProfileError(f"archive contains non-portable path {name!r}")
     if any(ord(char) < 0x20 for char in name):
         raise ProfileError(f"archive contains control characters in path {name!r}")
@@ -265,9 +269,9 @@ def validate_ios_asset_catalog(root: Path) -> None:
     if not icon_manifest.is_file() or icon_manifest.is_symlink():
         raise ProfileError("iOS asset catalog is missing GhifAppIcon.appiconset/Contents.json")
     root_json = parse_json_strict(root_manifest.read_bytes(), "asset catalog Contents.json")
-    _object(root_json, "asset catalog Contents.json", {"info"})
+    _object(root_json, "asset catalog Contents.json", {"info"}, {"properties"})
     icon_json = parse_json_strict(icon_manifest.read_bytes(), "GhifAppIcon Contents.json")
-    _object(icon_json, "GhifAppIcon Contents.json", {"images", "info"})
+    _object(icon_json, "GhifAppIcon Contents.json", {"images", "info"}, {"properties"})
     images = icon_json["images"]
     if not isinstance(images, list) or len(images) != 1 or not isinstance(images[0], dict):
         raise ProfileError("GhifAppIcon must declare exactly one universal 1024x1024 image")
@@ -295,7 +299,7 @@ def verify_and_extract_archive(archive_bytes: bytes, expected_sha256: str, asset
     catalog_path = _relative_path(asset_catalog_path, "assets.ios.assetCatalogPath", ".xcassets")
     prefix = catalog_path + "/"
     try:
-        archive = zipfile.ZipFile(__import__("io").BytesIO(archive_bytes))
+        archive = zipfile.ZipFile(io.BytesIO(archive_bytes))
     except (zipfile.BadZipFile, OSError) as exc:
         raise ProfileError("iOS asset archive is not a valid ZIP file") from exc
     with archive:
@@ -309,6 +313,9 @@ def verify_and_extract_archive(archive_bytes: bytes, expected_sha256: str, asset
             raise ProfileError("iOS asset archive entries must be sorted by UTF-8 path")
         if len(set(names)) != len(names):
             raise ProfileError("iOS asset archive contains duplicate paths")
+        casefolded = [name.casefold() for name in names]
+        if len(set(casefolded)) != len(casefolded):
+            raise ProfileError("iOS asset archive contains case-insensitive path collisions")
         total_size = 0
         validated: list[tuple[zipfile.ZipInfo, PurePosixPath]] = []
         for info in infos:
@@ -326,8 +333,8 @@ def verify_and_extract_archive(archive_bytes: bytes, expected_sha256: str, asset
             file_type = stat.S_IFMT(mode)
             permissions = stat.S_IMODE(mode)
             if info.is_dir():
-                if file_type != stat.S_IFDIR or permissions != 0o755:
-                    raise ProfileError("iOS asset archive directories must be regular 0755 directories")
+                if file_type != stat.S_IFDIR or permissions != 0o755 or info.file_size != 0:
+                    raise ProfileError("iOS asset archive directories must be empty regular 0755 directories")
             else:
                 if file_type != stat.S_IFREG or permissions != 0o644:
                     raise ProfileError("iOS asset archive files must be regular 0644 files")
@@ -408,20 +415,26 @@ def prepare_and_build(repository: str, commit: str, profile_path: str, repo_root
     build_root = repo_root / "build"
     build_root.mkdir(parents=True, exist_ok=True)
     destination = repo_root / IOS_ASSET_DESTINATION
-    if destination.exists() or (destination.parent / ".ghif-test-brand-assets").exists():
-        raise ProfileError("refusing to overwrite existing or test-only Ghif brand assets")
+    if destination.exists() or destination.is_symlink():
+        raise ProfileError("refusing to overwrite existing Ghif brand assets")
     with tempfile.TemporaryDirectory(prefix="ghif-profile-", dir=build_root) as temporary:
         extracted = Path(temporary) / "extracted"
         catalog_root = verify_and_extract_archive(archive_bytes, archive_sha256, ios_assets["assetCatalogPath"], extracted)
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copytree(catalog_root, destination)
+        created_destination = False
         try:
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(catalog_root, destination)
+            created_destination = True
             env = build_environment(profile, profile_sha256, commit, archive_sha256)
-            result = runner(["bash", "scripts/ios/build_ghif_simulator.sh"], cwd=repo_root, env=env, check=False)
+            try:
+                result = runner(["bash", "scripts/ios/build_ghif_simulator.sh"], cwd=repo_root, env=env, check=False)
+            except (OSError, subprocess.SubprocessError) as exc:
+                raise ProfileError(f"Ghif simulator build could not start: {type(exc).__name__}") from exc
             if result.returncode != 0:
                 raise ProfileError(f"Ghif simulator build failed with exit code {result.returncode}")
         finally:
-            shutil.rmtree(destination, ignore_errors=True)
+            if created_destination:
+                shutil.rmtree(destination, ignore_errors=True)
             try:
                 destination.parent.rmdir()
             except OSError:
