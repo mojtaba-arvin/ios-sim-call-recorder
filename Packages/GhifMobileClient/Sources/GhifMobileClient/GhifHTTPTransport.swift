@@ -3,19 +3,19 @@ import Foundation
 import FoundationNetworking
 #endif
 
-public enum GhifHTTPMethod: String, Sendable {
+enum GhifHTTPMethod: String, Sendable {
     case get = "GET"
     case post = "POST"
     case delete = "DELETE"
 }
 
-public struct GhifHTTPRequest: Sendable {
-    public let method: GhifHTTPMethod
-    public let url: URL
-    public let headers: [String: String]
-    public let body: Data?
+struct GhifHTTPRequest: Sendable {
+    let method: GhifHTTPMethod
+    let url: URL
+    let headers: [String: String]
+    let body: Data?
 
-    public init(method: GhifHTTPMethod, url: URL, headers: [String: String] = [:], body: Data? = nil) {
+    init(method: GhifHTTPMethod, url: URL, headers: [String: String] = [:], body: Data? = nil) {
         self.method = method
         self.url = url
         self.headers = headers
@@ -23,12 +23,12 @@ public struct GhifHTTPRequest: Sendable {
     }
 }
 
-public struct GhifHTTPResponse: Sendable {
-    public let statusCode: Int
-    public let headers: [String: String]
-    public let body: Data
+struct GhifHTTPResponse: Sendable {
+    let statusCode: Int
+    let headers: [String: String]
+    let body: Data
 
-    public init(statusCode: Int, headers: [String: String] = [:], body: Data = Data()) {
+    init(statusCode: Int, headers: [String: String] = [:], body: Data = Data()) {
         self.statusCode = statusCode
         self.headers = Dictionary(
             headers.map { ($0.key.lowercased(), $0.value) },
@@ -37,16 +37,16 @@ public struct GhifHTTPResponse: Sendable {
         self.body = body
     }
 
-    public func header(_ name: String) -> String? {
+    func header(_ name: String) -> String? {
         headers[name.lowercased()]
     }
 }
 
-public protocol GhifHTTPTransport: Sendable {
+protocol GhifHTTPTransport: Sendable {
     func send(_ request: GhifHTTPRequest) async throws -> GhifHTTPResponse
 }
 
-public enum GhifHTTPTransportError: Error, Equatable {
+enum GhifHTTPTransportError: Error, Equatable {
     case nonHTTPResponse
 }
 
@@ -79,13 +79,13 @@ private final class GhifRedirectRejector: NSObject, URLSessionTaskDelegate, @unc
 /// Production transport. Uses an ephemeral, non-caching session and rejects
 /// redirects so OTP codes, bearer tokens and one-time refresh tokens cannot be
 /// forwarded to a redirected endpoint. It never logs request/response contents.
-public final class URLSessionGhifHTTPTransport: GhifHTTPTransport, @unchecked Sendable {
+final class URLSessionGhifHTTPTransport: GhifHTTPTransport, @unchecked Sendable {
     private let session: URLSession
     // URLSession does not retain its delegate; keep it alive for the session lifetime.
     private let redirectRejector: GhifRedirectRejector
     private let timeout: TimeInterval
 
-    public init(timeout: TimeInterval = 20) {
+    init(timeout: TimeInterval = 20) {
         self.timeout = max(1, min(timeout, 60))
         let configuration = URLSessionConfiguration.ephemeral
         configuration.urlCache = nil
@@ -96,7 +96,7 @@ public final class URLSessionGhifHTTPTransport: GhifHTTPTransport, @unchecked Se
         self.session = URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
     }
 
-    public func send(_ request: GhifHTTPRequest) async throws -> GhifHTTPResponse {
+    func send(_ request: GhifHTTPRequest) async throws -> GhifHTTPResponse {
         var urlRequest = URLRequest(
             url: request.url,
             cachePolicy: .reloadIgnoringLocalCacheData,
