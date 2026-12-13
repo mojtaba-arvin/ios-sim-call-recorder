@@ -15,7 +15,12 @@ struct GhifOtpChallengeRequest: Encodable, Sendable {
 
     init(phone: String, region: String? = nil) throws {
         let trimmedPhone = phone.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard (3...32).contains(trimmedPhone.count) else {
+        let allowedPhoneCharacters = CharacterSet(charactersIn: "+0123456789 ()-.")
+        let plusCount = trimmedPhone.filter { $0 == "+" }.count
+        guard (3...32).contains(trimmedPhone.count),
+              trimmedPhone.unicodeScalars.allSatisfy({ allowedPhoneCharacters.contains($0) }),
+              plusCount <= 1,
+              !trimmedPhone.contains("+") || trimmedPhone.first == "+" else {
             throw GhifMobileAPIModelError.invalidPhone
         }
         if let region {
