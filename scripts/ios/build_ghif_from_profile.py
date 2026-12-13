@@ -564,10 +564,25 @@ def prepare_and_build(repository: str, commit: str, profile_path: str, repo_root
         extracted = Path(temporary) / "extracted"
         catalog_root = verify_and_extract_archive(archive_bytes, archive_sha256, ios_assets["assetCatalogPath"], extracted)
         created_destination = False
+        created_parent_dirs: list[Path] = []
         try:
-            destination.parent.mkdir(parents=True, exist_ok=True)
+            for parent in reversed(parent_dirs_to_remove):
+                if parent.is_symlink():
+                    raise ProfileError("Ghif asset destination contains a symlink")
+                try:
+                    parent.mkdir()
+                    created_parent_dirs.append(parent)
+                except FileExistsError:
+                    if parent.is_symlink() or not parent.is_dir():
+                        raise ProfileError("Ghif asset destination parent changed or is not a directory")
+            if not destination.parent.resolve().is_relative_to(repo_root):
+                raise ProfileError("Ghif asset destination resolves outside the repository")
+            try:
+                destination.mkdir()
+            except FileExistsError as exc:
+                raise ProfileError("refusing to overwrite existing Ghif brand assets") from exc
             created_destination = True
-            shutil.copytree(catalog_root, destination)
+            shutil.copytree(catalog_root, destination, dirs_exist_ok=True)
             env = build_environment(profile, profile_sha256, commit, archive_sha256)
             try:
                 result = runner(["bash", "scripts/ios/build_ghif_simulator.sh"], cwd=repo_root, env=env, check=False)
@@ -578,7 +593,7 @@ def prepare_and_build(repository: str, commit: str, profile_path: str, repo_root
         finally:
             if created_destination:
                 shutil.rmtree(destination, ignore_errors=True)
-            for parent in parent_dirs_to_remove:
+            for parent in reversed(created_parent_dirs):
                 try:
                     parent.rmdir()
                 except OSError:
