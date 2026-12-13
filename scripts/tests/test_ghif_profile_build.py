@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 import zipfile
+import zlib
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -24,18 +25,28 @@ PROFILE_PATH = "profiles/ghif.json"
 CATALOG_PATH = "ios/BrandAssets.xcassets"
 
 
-def png_header(width: int = 1024, height: int = 1024) -> bytes:
-    return (
-        b"\x89PNG\r\n\x1a\n"
-        + (13).to_bytes(4, "big")
-        + b"IHDR"
-        + width.to_bytes(4, "big")
+def png_image(width: int = 1024, height: int = 1024, *, transparency: bool = False, corrupt_crc: bool = False) -> bytes:
+    def chunk(name: bytes, payload: bytes) -> bytes:
+        crc = zlib.crc32(name + payload) & 0xFFFFFFFF
+        if corrupt_crc and name == b"IHDR":
+            crc ^= 1
+        return len(payload).to_bytes(4, "big") + name + payload + crc.to_bytes(4, "big")
+
+    ihdr = (
+        width.to_bytes(4, "big")
         + height.to_bytes(4, "big")
-        + bytes((8, 2))
+        + bytes((8, 2, 0, 0, 0))
     )
+    scanline = b"\x00" + bytes(width * 3)
+    image_data = zlib.compress(scanline * height)
+    parts = [b"\x89PNG\r\n\x1a\n", chunk(b"IHDR", ihdr)]
+    if transparency:
+        parts.append(chunk(b"tRNS", b"\x00\x00\x00\x00\x00\x00"))
+    parts.extend((chunk(b"IDAT", image_data), chunk(b"IEND", b"")))
+    return b"".join(parts)
 
 
-def asset_archive(entries: dict[str, bytes] | None = None) -> bytes:
+def asset_archive(entries: dict[str, bytes] | None = None, *, icon_png: bytes | None = None) -> bytes:
     if entries is None:
         entries = {
             f"{CATALOG_PATH}/Contents.json": json.dumps({"info": {"author": "xcode", "version": 1}}).encode(),
@@ -48,7 +59,7 @@ def asset_archive(entries: dict[str, bytes] | None = None) -> bytes:
                 }],
                 "info": {"author": "xcode", "version": 1},
             }).encode(),
-            f"{CATALOG_PATH}/GhifAppIcon.appiconset/GhifAppIcon.png": png_header(),
+            f"{CATALOG_PATH}/GhifAppIcon.appiconset/GhifAppIcon.png": icon_png or png_image(),
         }
     from io import BytesIO
     buffer = BytesIO()
@@ -190,7 +201,7 @@ class GhifAssetArchiveTests(unittest.TestCase):
         archive = asset_archive({
             f"{CATALOG_PATH}/Contents.json": b'{"info":{"author":"xcode","version":1}}',
             f"{CATALOG_PATH}/GhifAppIcon.appiconset/Contents.json": b'{"images":[],"info":{"author":"xcode","version":1}}',
-            f"{CATALOG_PATH}/GhifAppIcon.appiconset/GhifAppIcon.png": png_header(),
+            f"{CATALOG_PATH}/GhifAppIcon.appiconset/GhifAppIcon.png": png_image(),
             f"{CATALOG_PATH}/../../escape.txt": b"no",
         })
         with tempfile.TemporaryDirectory() as temporary:
@@ -201,12 +212,34 @@ class GhifAssetArchiveTests(unittest.TestCase):
         archive = asset_archive({
             f"{CATALOG_PATH}/Contents.json": b'{"info":{"author":"xcode","version":1}}',
             f"{CATALOG_PATH}/GhifAppIcon.appiconset/Contents.json": b'{"images":[],"info":{"author":"xcode","version":1}}',
-            f"{CATALOG_PATH}/GhifAppIcon.appiconset/GhifAppIcon.png": png_header(),
+            f"{CATALOG_PATH}/GhifAppIcon.appiconset/GhifAppIcon.png": png_image(),
             "unrelated.txt": b"no",
         })
         with tempfile.TemporaryDirectory() as temporary:
             with self.assertRaisesRegex(profile_builder.ProfileError, "outside"):
                 profile_builder.verify_and_extract_archive(archive, hashlib.sha256(archive).hexdigest(), CATALOG_PATH, Path(temporary) / "extract")
+
+    def test_png_chunk_crc_is_verified(self) -> None:
+        archive = asset_archive(icon_png=png_image(corrupt_crc=True))
+        with tempfile.TemporaryDirectory() as temporary:
+            with self.assertRaisesRegex(profile_builder.ProfileError, "chunk CRC"):
+                profile_builder.verify_and_extract_archive(
+                    archive,
+                    hashlib.sha256(archive).hexdigest(),
+                    CATALOG_PATH,
+                    Path(temporary) / "extract",
+                )
+
+    def test_transparency_chunk_is_rejected(self) -> None:
+        archive = asset_archive(icon_png=png_image(transparency=True))
+        with tempfile.TemporaryDirectory() as temporary:
+            with self.assertRaisesRegex(profile_builder.ProfileError, "tRNS transparency"):
+                profile_builder.verify_and_extract_archive(
+                    archive,
+                    hashlib.sha256(archive).hexdigest(),
+                    CATALOG_PATH,
+                    Path(temporary) / "extract",
+                )
 
     def test_invalid_icon_dimensions_are_rejected(self) -> None:
         archive = asset_archive({
@@ -215,7 +248,7 @@ class GhifAssetArchiveTests(unittest.TestCase):
                 "images": [{"filename": "GhifAppIcon.png", "idiom": "universal", "platform": "ios", "size": "1024x1024"}],
                 "info": {"author": "xcode", "version": 1},
             }).encode(),
-            f"{CATALOG_PATH}/GhifAppIcon.appiconset/GhifAppIcon.png": png_header(512, 512),
+            f"{CATALOG_PATH}/GhifAppIcon.appiconset/GhifAppIcon.png": png_image(512, 512),
         })
         with tempfile.TemporaryDirectory() as temporary:
             with self.assertRaisesRegex(profile_builder.ProfileError, "opaque 1024x1024"):
@@ -229,7 +262,7 @@ class GhifAssetArchiveTests(unittest.TestCase):
                 "images": [{"filename": "GhifAppIcon.png", "idiom": "universal", "platform": "ios", "size": "1024x1024"}],
                 "info": {"author": "xcode", "version": 1},
             }).encode(),
-            f"{CATALOG_PATH}/GhifAppIcon.appiconset/GhifAppIcon.png": png_header(),
+            f"{CATALOG_PATH}/GhifAppIcon.appiconset/GhifAppIcon.png": png_image(),
         })
         with tempfile.TemporaryDirectory() as temporary:
             with self.assertRaisesRegex(profile_builder.ProfileError, "test-only"):
