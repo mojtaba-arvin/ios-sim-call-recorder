@@ -166,7 +166,7 @@ class GhifProfileValidationTests(unittest.TestCase):
     def test_commit_and_profile_paths_are_pinned(self) -> None:
         with self.assertRaisesRegex(profile_builder.ProfileError, "full lowercase 40-character SHA"):
             profile_builder.raw_url("mojtaba-arvin/ghif", "main", PROFILE_PATH)
-        with self.assertRaisesRegex(profile_builder.ProfileError, "repository-relative"):
+        with self.assertRaisesRegex(profile_builder.ProfileError, "unsafe path"):
             profile_builder.raw_url("mojtaba-arvin/ghif", SOURCE_COMMIT, "../profile.json")
 
 
