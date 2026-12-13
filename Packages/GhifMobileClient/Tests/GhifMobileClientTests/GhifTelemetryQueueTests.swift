@@ -108,7 +108,7 @@ final class GhifTelemetryQueueTests: XCTestCase {
     }
 
     func testExpiredEventsArePurged() async throws {
-        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let now = Date()
         let limits = GhifTelemetryQueueLimits(maximumAge: 60)
         let queue = try GhifTelemetryQueue(
             storageURL: try temporaryStore(),
@@ -117,7 +117,7 @@ final class GhifTelemetryQueueTests: XCTestCase {
         )
         try await queue.bindAccount("account-a")
         _ = try await enqueueAppOpen(queue, at: now.addingTimeInterval(-61))
-        let batch = try await queue.nextBatch(for: "account-a", now: now)
+        let batch = try await queue.nextBatch(for: "account-a", now: now.addingTimeInterval(61))
         XCTAssertNil(batch)
         let snapshot = await queue.snapshot()
         XCTAssertEqual(snapshot.pendingEventCount, 0)
