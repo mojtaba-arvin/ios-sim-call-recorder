@@ -116,8 +116,8 @@ final class GhifTelemetryQueueTests: XCTestCase {
             limits: limits
         )
         try await queue.bindAccount("account-a")
-        _ = try await enqueueAppOpen(queue, at: now.addingTimeInterval(-61))
-        let batch = try await queue.nextBatch(for: "account-a", now: now.addingTimeInterval(61))
+        _ = try await enqueueAppOpen(queue, at: now.addingTimeInterval(-30))
+        let batch = try await queue.nextBatch(for: "account-a", now: now.addingTimeInterval(31))
         XCTAssertNil(batch)
         let snapshot = await queue.snapshot()
         XCTAssertEqual(snapshot.pendingEventCount, 0)
