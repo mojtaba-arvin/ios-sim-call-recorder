@@ -75,6 +75,46 @@ def validate_configuration(environment: Mapping[str, str], repository_root: Path
     if mode not in {"test", "provided"}:
         raise ValueError("GHIF_BRAND_ASSETS_MODE must be 'test' or 'provided'.")
 
+    brand_id = environment.get("GHIF_BRAND_ID", "ghif").strip()
+    if brand_id != "ghif":
+        raise ValueError("GHIF_BRAND_ID must be ghif.")
+    profile_keys = (
+        "GHIF_BRAND_PROFILE_REVISION",
+        "GHIF_BRAND_PROFILE_SOURCE_COMMIT",
+        "GHIF_BRAND_PROFILE_SHA256",
+        "GHIF_BRAND_ARCHIVE_SHA256",
+        "GHIF_BRAND_ON_PRIMARY_HEX",
+        "GHIF_BRAND_SECONDARY_HEX",
+    )
+    profile_values = {key: environment.get(key, "").strip() for key in profile_keys}
+    if any(profile_values.values()):
+        missing_profile = [key for key, value in profile_values.items() if not value]
+        if missing_profile:
+            raise ValueError("Incomplete pinned brand profile metadata: " + ", ".join(missing_profile))
+        if mode != "provided":
+            raise ValueError("Pinned brand profiles must use GHIF_BRAND_ASSETS_MODE=provided.")
+        if not re.fullmatch(r"[0-9]{4}\.[0-9]{2}\.[1-9][0-9]*", profile_values["GHIF_BRAND_PROFILE_REVISION"]):
+            raise ValueError("GHIF_BRAND_PROFILE_REVISION must use YYYY.MM.N.")
+        if not re.fullmatch(r"[0-9a-f]{40}", profile_values["GHIF_BRAND_PROFILE_SOURCE_COMMIT"]):
+            raise ValueError("GHIF_BRAND_PROFILE_SOURCE_COMMIT must be a full lowercase commit SHA.")
+        for key in ("GHIF_BRAND_PROFILE_SHA256", "GHIF_BRAND_ARCHIVE_SHA256"):
+            if not re.fullmatch(r"[0-9a-f]{64}", profile_values[key]):
+                raise ValueError(f"{key} must be lowercase SHA-256 hex.")
+        for key in ("GHIF_BRAND_ON_PRIMARY_HEX", "GHIF_BRAND_SECONDARY_HEX"):
+            if not re.fullmatch(r"#[0-9A-Fa-f]{6}", profile_values[key]):
+                raise ValueError(f"{key} must use #RRGGBB format.")
+        api_url = environment.get("GHIF_API_BASE_URL", "").strip()
+        client_id = environment.get("GHIF_CLIENT_ID", "").strip()
+        if bool(api_url) != bool(client_id):
+            raise ValueError("GHIF_API_BASE_URL and GHIF_CLIENT_ID must be supplied together.")
+        if api_url:
+            from urllib.parse import urlsplit
+            parsed = urlsplit(api_url)
+            if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
+                raise ValueError("GHIF_API_BASE_URL must be an HTTPS base URL without credentials, query or fragment.")
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", client_id):
+                raise ValueError("GHIF_CLIENT_ID contains unsupported characters.")
+
     resources = repository_root / "Apps" / "Ghif" / "Resources"
     catalog = resources / "BrandAssets.xcassets"
     marker = resources / ".ghif-test-brand-assets"
