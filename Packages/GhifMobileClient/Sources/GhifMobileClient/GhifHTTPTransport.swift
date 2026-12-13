@@ -50,14 +50,50 @@ public enum GhifHTTPTransportError: Error, Equatable {
     case nonHTTPResponse
 }
 
-/// Production transport. It never logs request/response bodies or authorization headers.
+#if canImport(FoundationNetworking)
+private final class GhifRedirectRejector: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
+    }
+}
+#else
+private final class GhifRedirectRejector: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
+    }
+}
+#endif
+
+/// Production transport. Uses an ephemeral, non-caching session and rejects
+/// redirects so OTP codes, bearer tokens and one-time refresh tokens cannot be
+/// forwarded to a redirected endpoint. It never logs request/response contents.
 public final class URLSessionGhifHTTPTransport: GhifHTTPTransport, @unchecked Sendable {
     private let session: URLSession
+    // URLSession does not retain its delegate; keep it alive for the session lifetime.
+    private let redirectRejector: GhifRedirectRejector
     private let timeout: TimeInterval
 
-    public init(session: URLSession = .shared, timeout: TimeInterval = 20) {
-        self.session = session
+    public init(timeout: TimeInterval = 20) {
         self.timeout = max(1, min(timeout, 60))
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        let delegate = GhifRedirectRejector()
+        self.redirectRejector = delegate
+        self.session = URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
     }
 
     public func send(_ request: GhifHTTPRequest) async throws -> GhifHTTPResponse {
