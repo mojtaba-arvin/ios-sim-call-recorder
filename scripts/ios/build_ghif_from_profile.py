@@ -21,6 +21,7 @@ import sys
 import tempfile
 import urllib.parse
 import urllib.request
+import zlib
 import zipfile
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable
@@ -276,6 +277,98 @@ def safe_zip_path(name: str) -> PurePosixPath:
     return path
 
 
+def _validate_png_opaque_rgb(data: bytes) -> None:
+    signature = b"\x89PNG\r\n\x1a\n"
+    if not data.startswith(signature):
+        raise ProfileError("GhifAppIcon.png is not a PNG")
+    offset = len(signature)
+    seen_ihdr = False
+    seen_idat = False
+    idat_ended = False
+    seen_iend = False
+    seen_plte = False
+    width = height = 0
+    idat_data = bytearray()
+
+    while offset < len(data):
+        if offset + 12 > len(data):
+            raise ProfileError("GhifAppIcon.png contains a truncated PNG chunk")
+        length = int.from_bytes(data[offset:offset + 4], "big")
+        chunk_type = data[offset + 4:offset + 8]
+        data_end = offset + 8 + length
+        chunk_end = data_end + 4
+        if chunk_end > len(data):
+            raise ProfileError("GhifAppIcon.png contains a truncated PNG chunk")
+        if any(not (65 <= byte <= 90 or 97 <= byte <= 122) for byte in chunk_type):
+            raise ProfileError("GhifAppIcon.png contains an invalid PNG chunk type")
+        chunk_data = data[offset + 8:data_end]
+        expected_crc = int.from_bytes(data[data_end:chunk_end], "big")
+        actual_crc = zlib.crc32(chunk_type + chunk_data) & 0xFFFFFFFF
+        if actual_crc != expected_crc:
+            raise ProfileError("GhifAppIcon.png contains an invalid PNG chunk CRC")
+
+        if not seen_ihdr:
+            if chunk_type != b"IHDR" or length != 13:
+                raise ProfileError("GhifAppIcon.png must begin with a valid IHDR chunk")
+            width = int.from_bytes(chunk_data[0:4], "big")
+            height = int.from_bytes(chunk_data[4:8], "big")
+            bit_depth, color_type, compression, filtering, interlace = chunk_data[8:13]
+            if (width, height, bit_depth, color_type, compression, filtering, interlace) != (1024, 1024, 8, 2, 0, 0, 0):
+                raise ProfileError("GhifAppIcon.png must be a non-interlaced opaque 1024x1024 8-bit RGB PNG")
+            seen_ihdr = True
+        else:
+            if chunk_type == b"IHDR":
+                raise ProfileError("GhifAppIcon.png contains multiple IHDR chunks")
+            if chunk_type == b"tRNS":
+                raise ProfileError("GhifAppIcon.png must be opaque and must not contain tRNS transparency")
+            if chunk_type == b"PLTE":
+                if seen_plte or seen_idat or not 3 <= length <= 768 or length % 3:
+                    raise ProfileError("GhifAppIcon.png contains an invalid PLTE chunk")
+                seen_plte = True
+            elif chunk_type == b"IDAT":
+                if idat_ended:
+                    raise ProfileError("GhifAppIcon.png contains non-consecutive IDAT chunks")
+                if len(idat_data) + length > MAX_ENTRY_BYTES:
+                    raise ProfileError("GhifAppIcon.png compressed image data exceeds the per-file limit")
+                idat_data.extend(chunk_data)
+                seen_idat = True
+            else:
+                if seen_idat:
+                    idat_ended = True
+                if chunk_type == b"IEND":
+                    if length != 0 or not seen_idat:
+                        raise ProfileError("GhifAppIcon.png has an invalid IEND chunk")
+                    seen_iend = True
+                    offset = chunk_end
+                    if offset != len(data):
+                        raise ProfileError("GhifAppIcon.png contains data after IEND")
+                    break
+                if (chunk_type[0] & 0x20) == 0:
+                    raise ProfileError("GhifAppIcon.png contains an unsupported critical PNG chunk")
+
+        offset = chunk_end
+
+    if not seen_ihdr or not seen_idat or not seen_iend:
+        raise ProfileError("GhifAppIcon.png is missing required PNG chunks")
+
+    expected_size = height * (1 + width * 3)
+    try:
+        decoder = zlib.decompressobj()
+        decoded = decoder.decompress(bytes(idat_data), expected_size + 1)
+    except zlib.error as exc:
+        raise ProfileError("GhifAppIcon.png contains invalid compressed image data") from exc
+    if (
+        len(decoded) != expected_size
+        or not decoder.eof
+        or decoder.unused_data
+        or decoder.unconsumed_tail
+    ):
+        raise ProfileError("GhifAppIcon.png image data is truncated or has an invalid expanded size")
+    stride = width * 3 + 1
+    if any(decoded[row * stride] > 4 for row in range(height)):
+        raise ProfileError("GhifAppIcon.png contains an invalid scanline filter")
+
+
 def validate_ios_asset_catalog(root: Path) -> None:
     if not root.is_dir() or root.is_symlink():
         raise ProfileError("iOS assetCatalogPath is not a regular directory")
@@ -300,14 +393,7 @@ def validate_ios_asset_catalog(root: Path) -> None:
         raise ProfileError("GhifAppIcon manifest must reference the universal 1024x1024 GhifAppIcon.png")
     if not icon_file.is_file() or icon_file.is_symlink():
         raise ProfileError("GhifAppIcon.png is missing or is not a regular file")
-    data = icon_file.read_bytes()
-    if len(data) < 26 or data[:8] != b"\x89PNG\r\n\x1a\n":
-        raise ProfileError("GhifAppIcon.png is not a valid PNG")
-    width = int.from_bytes(data[16:20], "big")
-    height = int.from_bytes(data[20:24], "big")
-    bit_depth, color_type = data[24], data[25]
-    if (width, height, bit_depth, color_type) != (1024, 1024, 8, 2):
-        raise ProfileError("GhifAppIcon.png must be an opaque 1024x1024 8-bit RGB PNG")
+    _validate_png_opaque_rgb(icon_file.read_bytes())
 
 
 def verify_and_extract_archive(archive_bytes: bytes, expected_sha256: str, asset_catalog_path: str, destination: Path) -> Path:
