@@ -4,18 +4,18 @@ import Foundation
 import Security
 #endif
 
-public protocol GhifInstallationIdentifierStore: Sendable {
+protocol GhifInstallationIdentifierStore: Sendable {
     /// Returns the existing random installation UUID or creates it once.
     func loadOrCreate() throws -> String
 }
 
 /// Uses a random app-installation UUID. It never reads IMEI, serial numbers,
 /// advertising identifiers, phone numbers, or other hardware identity.
-public final class KeychainGhifInstallationIdentifierStore: GhifInstallationIdentifierStore, @unchecked Sendable {
+final class KeychainGhifInstallationIdentifierStore: GhifInstallationIdentifierStore, @unchecked Sendable {
     private let service: String
     private let account = "ghif.mobile.installation-id.v1"
 
-    public init(service: String = "com.ghif.mobile.installation") throws {
+    init(service: String = "com.ghif.mobile.installation") throws {
         guard !service.isEmpty, service.count <= 255 else {
             throw GhifCredentialStoreError.invalidService
         }
@@ -32,7 +32,7 @@ public final class KeychainGhifInstallationIdentifierStore: GhifInstallationIden
         ]
     }
 
-    public func loadOrCreate() throws -> String {
+    func loadOrCreate() throws -> String {
         var request = query
         request[kSecReturnData as String] = kCFBooleanTrue
         request[kSecMatchLimit as String] = kSecMatchLimitOne
