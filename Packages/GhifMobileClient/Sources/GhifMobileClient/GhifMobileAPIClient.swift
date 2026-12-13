@@ -220,7 +220,9 @@ public actor GhifMobileAPIClient {
             let refreshed: GhifStoredCredentials
             if latest.refreshToken != initial.refreshToken {
                 // Another concurrent request already rotated this one-time token.
-                refreshed = try await rotateCredentials(using: latest.refreshToken)
+                refreshed = latest.expiresAt.timeIntervalSince(now()) <= 60
+                    ? try await rotateCredentials(using: latest.refreshToken)
+                    : latest
             } else {
                 refreshed = try await rotateCredentials(using: initial.refreshToken)
             }
@@ -237,10 +239,13 @@ public actor GhifMobileAPIClient {
                 throw GhifMobileAPIError.sessionChanged
             }
             if response.statusCode == 401 {
-                try credentialStore.clear()
-                credentialGeneration &+= 1
-                refreshTask = nil
-                refreshTaskGeneration = nil
+                let latest = try credentialStore.load()
+                if latest?.refreshToken == refreshed.refreshToken {
+                    try credentialStore.clear()
+                    credentialGeneration &+= 1
+                    refreshTask = nil
+                    refreshTaskGeneration = nil
+                }
                 throw GhifMobileAPIError.unauthorized
             }
         }
