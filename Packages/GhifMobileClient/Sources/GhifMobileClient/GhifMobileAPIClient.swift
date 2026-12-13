@@ -91,6 +91,7 @@ public actor GhifMobileAPIClient {
         code: String,
         displayName: String? = nil
     ) async throws {
+        let verificationGeneration = credentialGeneration
         let installationID = try installationIdentifierStore?.loadOrCreate()
         let body = try GhifOtpVerifyRequest(
             challengeID: challengeID,
@@ -107,6 +108,9 @@ public actor GhifMobileAPIClient {
         try requireStatus(response, expected: 200)
         let tokenSet = try decode(GhifTokenSet.self, from: response.body)
         guard tokenSet.expiresAt > now() else { throw GhifMobileAPIError.invalidResponse }
+        guard credentialGeneration == verificationGeneration else {
+            throw GhifMobileAPIError.sessionChanged
+        }
         credentialGeneration &+= 1
         refreshTask = nil
         refreshTaskGeneration = nil
