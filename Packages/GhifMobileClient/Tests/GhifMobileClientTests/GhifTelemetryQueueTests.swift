@@ -217,6 +217,24 @@ final class GhifTelemetryQueueTests: XCTestCase {
         }
     }
 
+
+    func testConfiguredQueueLimitsCannotExceedPublishedContractBounds() {
+        let limits = GhifTelemetryQueueLimits(
+            maximumEvents: 1_000,
+            maximumBytes: 2_000_000,
+            maximumAge: 14 * 24 * 60 * 60,
+            maximumBatchEvents: 100,
+            maximumBatchBytes: 100_000,
+            maximumRetryDelay: 3_600
+        )
+        XCTAssertEqual(limits.maximumEvents, 500)
+        XCTAssertEqual(limits.maximumBytes, 1_048_576)
+        XCTAssertEqual(limits.maximumAge, 7 * 24 * 60 * 60)
+        XCTAssertEqual(limits.maximumBatchEvents, 50)
+        XCTAssertEqual(limits.maximumBatchBytes, 65_536)
+        XCTAssertEqual(limits.maximumRetryDelay, 15 * 60)
+    }
+
     func testEventRejectsUnknownOrForbiddenProperties() throws {
         XCTAssertThrowsError(try GhifTelemetryEvent(
             sequence: 1,
