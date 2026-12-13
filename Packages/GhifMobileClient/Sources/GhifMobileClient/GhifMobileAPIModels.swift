@@ -41,8 +41,8 @@ struct GhifOtpChallengeRequest: Encodable, Sendable {
 }
 
 public struct GhifOtpChallenge: Decodable, Sendable {
-    let challengeID: UUID
-    let expiresAt: Date
+    public let challengeID: UUID
+    public let expiresAt: Date
 
     private enum CodingKeys: String, CodingKey {
         case challengeID = "challenge_id"
@@ -51,7 +51,7 @@ public struct GhifOtpChallenge: Decodable, Sendable {
 }
 
 struct GhifOtpVerifyRequest: Encodable, Sendable {
-    public let challengeID: UUID
+    let challengeID: UUID
     let code: String
     let clientDeviceID: String?
     let displayName: String?
@@ -94,7 +94,7 @@ struct GhifTokenSet: Decodable, Sendable {
     let accessToken: String
     let refreshToken: String
     let tokenType: String
-    public let expiresAt: Date
+    let expiresAt: Date
 
     private enum CodingKeys: String, CodingKey {
         case accessToken = "access_token"
@@ -190,7 +190,7 @@ public struct GhifDevice: Decodable, Sendable {
 }
 
 struct GhifDeviceList: Decodable, Sendable {
-    public let devices: [GhifDevice]
+    let devices: [GhifDevice]
 }
 
 public enum GhifMobileAPIModelError: Error, Equatable {
