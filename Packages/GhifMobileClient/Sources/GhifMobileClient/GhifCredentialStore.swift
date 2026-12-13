@@ -110,15 +110,15 @@ final class KeychainGhifCredentialStore: GhifCredentialStore, @unchecked Sendabl
         }
     }
     #else
-    public func load() throws -> GhifStoredCredentials? {
+    func load() throws -> GhifStoredCredentials? {
         throw GhifCredentialStoreError.keychainUnavailable
     }
 
-    public func save(_ credentials: GhifStoredCredentials) throws {
+    func save(_ credentials: GhifStoredCredentials) throws {
         throw GhifCredentialStoreError.keychainUnavailable
     }
 
-    public func clear() throws {
+    func clear() throws {
         throw GhifCredentialStoreError.keychainUnavailable
     }
     #endif
