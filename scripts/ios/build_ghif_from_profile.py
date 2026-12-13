@@ -226,14 +226,29 @@ def raw_url(repository: str, commit: str, path: str) -> str:
 
 def fetch_pinned_file(url: str, limit: int, label: str, opener: Callable[..., Any] = urllib.request.urlopen) -> bytes:
     parsed = urllib.parse.urlsplit(url)
-    if parsed.scheme != "https" or parsed.hostname not in ALLOWED_HOSTS or parsed.username or parsed.password:
-        raise ProfileError(f"{label} URL is not on the pinned HTTPS host allowlist")
+    if (
+        parsed.scheme != "https"
+        or parsed.hostname not in ALLOWED_HOSTS
+        or parsed.username
+        or parsed.password
+        or parsed.netloc != "raw.githubusercontent.com"
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ProfileError(f"{label} URL is not a canonical pinned HTTPS URL")
     request = urllib.request.Request(url, headers={"User-Agent": "ios-sim-call-recorder-ghif-profile/1", "Accept": "application/octet-stream"})
     try:
         with opener(request, timeout=30) as response:
             final = urllib.parse.urlsplit(response.geturl())
-            if final.scheme != "https" or final.hostname not in ALLOWED_HOSTS:
-                raise ProfileError(f"{label} redirected outside the pinned HTTPS host allowlist")
+            if (
+                final.scheme != "https"
+                or final.hostname not in ALLOWED_HOSTS
+                or final.netloc != parsed.netloc
+                or final.path != parsed.path
+                or final.query
+                or final.fragment
+            ):
+                raise ProfileError(f"{label} redirected outside the pinned immutable URL")
             data = response.read(limit + 1)
     except ProfileError:
         raise
