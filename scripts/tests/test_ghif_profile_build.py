@@ -459,6 +459,32 @@ class GhifProfileBuildTests(unittest.TestCase):
                 )
             self.assertEqual(list(Path(outside).iterdir()), [])
 
+    def test_concurrent_destination_creation_is_never_removed(self) -> None:
+        archive = asset_archive()
+        profile_bytes = json.dumps(valid_profile(archive), separators=(",", ":")).encode()
+        with tempfile.TemporaryDirectory() as temporary:
+            repo_root = Path(temporary)
+            destination = repo_root / profile_builder.IOS_ASSET_DESTINATION
+            sentinel = destination / "owner-created.txt"
+
+            def fetcher(url: str, limit: int, label: str) -> bytes:
+                if url.endswith("/" + PROFILE_PATH):
+                    return profile_bytes
+                destination.mkdir(parents=True)
+                sentinel.write_text("owner data", encoding="utf-8")
+                return archive
+
+            with self.assertRaisesRegex(profile_builder.ProfileError, "overwrite"):
+                profile_builder.prepare_and_build(
+                    "mojtaba-arvin/ghif",
+                    SOURCE_COMMIT,
+                    PROFILE_PATH,
+                    repo_root,
+                    fetcher=fetcher,
+                    runner=lambda *args, **kwargs: SimpleNamespace(returncode=0),
+                )
+            self.assertEqual(sentinel.read_text(encoding="utf-8"), "owner data")
+
     def test_build_failure_cleans_temporary_brand_assets(self) -> None:
         archive = asset_archive()
         profile_bytes = json.dumps(valid_profile(archive), separators=(",", ":")).encode()
