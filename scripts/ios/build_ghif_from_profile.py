@@ -575,6 +575,11 @@ def prepare_and_build(repository: str, commit: str, profile_path: str, repo_root
                 except FileExistsError:
                     if parent.is_symlink() or not parent.is_dir():
                         raise ProfileError("Ghif asset destination parent changed or is not a directory")
+            cursor = destination.parent
+            while cursor != repo_root:
+                if cursor.is_symlink() or not cursor.is_dir():
+                    raise ProfileError("Ghif asset destination contains a symlink or non-directory parent")
+                cursor = cursor.parent
             if not destination.parent.resolve().is_relative_to(repo_root):
                 raise ProfileError("Ghif asset destination resolves outside the repository")
             try:
