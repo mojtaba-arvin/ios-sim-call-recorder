@@ -1,0 +1,396 @@
+import Foundation
+import XCTest
+@testable import GhifMobileClient
+
+private actor StubGhifTransport: GhifHTTPTransport {
+    private var responses: [GhifHTTPResponse]
+    private var requests: [GhifHTTPRequest] = []
+    private let firstRequestDelay: UInt64
+
+    init(responses: [GhifHTTPResponse], firstRequestDelay: UInt64 = 0) {
+        self.responses = responses
+        self.firstRequestDelay = firstRequestDelay
+    }
+
+    func send(_ request: GhifHTTPRequest) async throws -> GhifHTTPResponse {
+        requests.append(request)
+        if requests.count == 1, firstRequestDelay > 0 {
+            try await Task.sleep(nanoseconds: firstRequestDelay)
+        }
+        guard !responses.isEmpty else { throw GhifHTTPTransportError.nonHTTPResponse }
+        return responses.removeFirst()
+    }
+
+    func recordedRequests() -> [GhifHTTPRequest] { requests }
+}
+
+private final class MemoryGhifCredentialStore: GhifCredentialStore, @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: GhifStoredCredentials?
+
+    init(_ value: GhifStoredCredentials? = nil) {
+        self.value = value
+    }
+
+    func load() throws -> GhifStoredCredentials? {
+        lock.lock()
+        defer { lock.unlock() }
+        return value
+    }
+
+    func save(_ credentials: GhifStoredCredentials) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        value = credentials
+    }
+
+    func clear() throws {
+        lock.lock()
+        defer { lock.unlock() }
+        value = nil
+    }
+}
+
+private struct FixedInstallationIdentifierStore: GhifInstallationIdentifierStore {
+    let identifier: String
+    func loadOrCreate() throws -> String { identifier }
+}
+
+private struct TokenFixture: Encodable {
+    let accessToken: String
+    let refreshToken: String
+    let tokenType = "Bearer"
+    let expiresAt: Date
+
+    enum CodingKeys: String, CodingKey {
+        case accessToken = "access_token"
+        case refreshToken = "refresh_token"
+        case tokenType = "token_type"
+        case expiresAt = "expires_at"
+    }
+}
+
+final class GhifMobileAPIClientTests: XCTestCase {
+    private let fixedNow = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private func json<T: Encodable>(_ value: T) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.sortedKeys]
+        return try encoder.encode(value)
+    }
+
+    private func response<T: Encodable>(_ status: Int, _ value: T, headers: [String: String] = [:]) throws -> GhifHTTPResponse {
+        GhifHTTPResponse(statusCode: status, headers: headers, body: try json(value))
+    }
+
+    private func credentials(
+        access: String = "access-token-old",
+        refresh: String = String(repeating: "r", count: 40),
+        expiry: Date? = nil
+    ) throws -> GhifStoredCredentials {
+        let fixture = TokenFixture(
+            accessToken: access,
+            refreshToken: refresh,
+            expiresAt: expiry ?? fixedNow.addingTimeInterval(3_600)
+        )
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let tokenSet = try decoder.decode(GhifTokenSet.self, from: json(fixture))
+        return GhifStoredCredentials(tokenSet: tokenSet)
+    }
+
+    private func sessionResponse() throws -> GhifHTTPResponse {
+        try response(200, SessionFixture(
+            sessionID: UUID(uuidString: "7d64e8b0-2b44-4c8f-a5e1-4f4a0f2c1001")!,
+            deviceID: nil,
+            expiresAt: fixedNow.addingTimeInterval(86_400),
+            active: true
+        ))
+    }
+
+    private func client(
+        transport: StubGhifTransport,
+        store: MemoryGhifCredentialStore = MemoryGhifCredentialStore(),
+        installationStore: (any GhifInstallationIdentifierStore)? = nil
+    ) throws -> GhifMobileAPIClient {
+        try GhifMobileAPIClient(
+            baseURL: URL(string: "https://api.ghif.example")!,
+            transport: transport,
+            credentialStore: store,
+            installationIdentifierStore: installationStore,
+            now: { self.fixedNow }
+        )
+    }
+
+    func testBaseURLRequiresHTTPSAndRejectsEmbeddedCredentials() {
+        XCTAssertThrowsError(try GhifMobileAPIClient(
+            baseURL: URL(string: "http://api.ghif.example")!,
+            transport: StubGhifTransport(responses: []),
+            credentialStore: MemoryGhifCredentialStore()
+        ))
+        XCTAssertThrowsError(try GhifMobileAPIClient(
+            baseURL: URL(string: "https://user:secret@api.ghif.example")!,
+            transport: StubGhifTransport(responses: []),
+            credentialStore: MemoryGhifCredentialStore()
+        ))
+    }
+
+    func testRequestOTPUsesContractPathAndDoesNotPutPhoneInURLOrHeaders() async throws {
+        let challengeID = UUID(uuidString: "7d64e8b0-2b44-4c8f-a5e1-4f4a0f2c1001")!
+        let expiry = fixedNow.addingTimeInterval(300)
+        let transport = StubGhifTransport(responses: [
+            try response(202, ChallengeFixture(challengeID: challengeID, expiresAt: expiry))
+        ])
+        let api = try client(transport: transport)
+
+        let challenge = try await api.requestOTP(phone: "+12025550123", region: "us")
+        XCTAssertEqual(challenge.challengeID, challengeID)
+
+        let requests = await transport.recordedRequests()
+        XCTAssertEqual(requests.count, 1)
+        XCTAssertEqual(requests[0].method, .post)
+        XCTAssertEqual(requests[0].url.path, "/v1/auth/otp/challenges")
+        XCTAssertNil(requests[0].url.query)
+        XCTAssertNil(requests[0].headers["Authorization"])
+        XCTAssertEqual(requests[0].headers["Cache-Control"], "no-store")
+        let body = try XCTUnwrap(requests[0].body)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: String])
+        XCTAssertEqual(object["phone"], "+12025550123")
+        XCTAssertEqual(object["region"], "US")
+    }
+
+    func testVerifyOTPStoresTokensAndUsesRandomInstallationIdentifier() async throws {
+        let installID = "d3d9b40a-9b57-4d3d-bd83-7f6d2e8a4c10"
+        let store = MemoryGhifCredentialStore()
+        let tokenExpiry = fixedNow.addingTimeInterval(900)
+        let transport = StubGhifTransport(responses: [
+            try response(200, TokenFixture(
+                accessToken: "new-access-token",
+                refreshToken: String(repeating: "x", count: 48),
+                expiresAt: tokenExpiry
+            ))
+        ])
+        let api = try client(
+            transport: transport,
+            store: store,
+            installationStore: FixedInstallationIdentifierStore(identifier: installID)
+        )
+
+        try await api.verifyOTP(
+            challengeID: UUID(uuidString: "7d64e8b0-2b44-4c8f-a5e1-4f4a0f2c1001")!,
+            code: "123456",
+            displayName: "Test iPhone"
+        )
+
+        let saved = try XCTUnwrap(store.load())
+        XCTAssertEqual(saved.accessToken, "new-access-token")
+        XCTAssertEqual(saved.refreshToken, String(repeating: "x", count: 48))
+        let requests = await transport.recordedRequests()
+        XCTAssertEqual(requests.count, 1)
+        XCTAssertNil(requests[0].headers["Authorization"])
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: try XCTUnwrap(requests[0].body)) as? [String: Any])
+        XCTAssertEqual(object["code"] as? String, "123456")
+        XCTAssertEqual(object["client_device_id"] as? String, installID)
+        XCTAssertEqual(object["platform"] as? String, "ios")
+        XCTAssertNil(object["phone"])
+    }
+
+    func testExpiredAccessTokenIsRotatedBeforeSessionRequest() async throws {
+        let store = MemoryGhifCredentialStore(try credentials(expiry: fixedNow.addingTimeInterval(-1)))
+        let transport = StubGhifTransport(responses: [
+            try response(200, TokenFixture(
+                accessToken: "rotated-access",
+                refreshToken: String(repeating: "n", count: 48),
+                expiresAt: fixedNow.addingTimeInterval(900)
+            )),
+            try sessionResponse()
+        ])
+        let api = try client(transport: transport, store: store)
+
+        let session = try await api.inspectCurrentSession()
+        XCTAssertTrue(session.active)
+        let requests = await transport.recordedRequests()
+        XCTAssertEqual(requests.count, 2)
+        XCTAssertEqual(requests[0].url.path, "/v1/auth/refresh")
+        XCTAssertEqual(requests[1].url.path, "/v1/auth/session")
+        XCTAssertEqual(requests[1].headers["Authorization"], "Bearer rotated-access")
+        let refreshBody = try XCTUnwrap(JSONSerialization.jsonObject(with: try XCTUnwrap(requests[0].body)) as? [String: String])
+        XCTAssertEqual(refreshBody["refresh_token"], String(repeating: "r", count: 40))
+        XCTAssertEqual(try store.load()?.refreshToken, String(repeating: "n", count: 48))
+    }
+
+    func testConcurrentExpiredRequestsShareOneTimeRefreshRotation() async throws {
+        let store = MemoryGhifCredentialStore(try credentials(expiry: fixedNow.addingTimeInterval(-1)))
+        let transport = StubGhifTransport(
+            responses: [
+                try response(200, TokenFixture(
+                    accessToken: "single-rotated-access",
+                    refreshToken: String(repeating: "z", count: 48),
+                    expiresAt: fixedNow.addingTimeInterval(900)
+                )),
+                try sessionResponse(),
+                try sessionResponse()
+            ],
+            firstRequestDelay: 100_000_000
+        )
+        let api = try client(transport: transport, store: store)
+
+        async let first = api.inspectCurrentSession()
+        async let second = api.inspectCurrentSession()
+        let results = try await (first, second)
+        XCTAssertTrue(results.0.active)
+        XCTAssertTrue(results.1.active)
+
+        let requests = await transport.recordedRequests()
+        XCTAssertEqual(requests.filter { $0.url.path == "/v1/auth/refresh" }.count, 1)
+        XCTAssertEqual(requests.filter { $0.url.path == "/v1/auth/session" }.count, 2)
+    }
+
+    func testUnauthorizedRequestRefreshesOnceAndRetriesWithNewBearer() async throws {
+        let store = MemoryGhifCredentialStore(try credentials())
+        let transport = StubGhifTransport(responses: [
+            GhifHTTPResponse(statusCode: 401),
+            try response(200, TokenFixture(
+                accessToken: "replacement-access",
+                refreshToken: String(repeating: "q", count: 48),
+                expiresAt: fixedNow.addingTimeInterval(900)
+            )),
+            try sessionResponse()
+        ])
+        let api = try client(transport: transport, store: store)
+
+        _ = try await api.inspectCurrentSession()
+        let requests = await transport.recordedRequests()
+        XCTAssertEqual(requests.map(\.url.path), [
+            "/v1/auth/session",
+            "/v1/auth/refresh",
+            "/v1/auth/session"
+        ])
+        XCTAssertEqual(requests[0].headers["Authorization"], "Bearer access-token-old")
+        XCTAssertEqual(requests[2].headers["Authorization"], "Bearer replacement-access")
+    }
+
+    func testDeviceRegistrationAndRevocationUseOwnerScopedContractRoutes() async throws {
+        let deviceID = UUID(uuidString: "7d64e8b0-2b44-4c8f-a5e1-4f4a0f2c1002")!
+        let installID = "d3d9b40a-9b57-4d3d-bd83-7f6d2e8a4c10"
+        let store = MemoryGhifCredentialStore(try credentials())
+        let device = DeviceFixture(
+            id: deviceID,
+            clientDeviceID: installID,
+            displayName: "Test iPhone",
+            platform: "ios",
+            createdAt: fixedNow,
+            lastSeenAt: fixedNow,
+            revokedAt: nil
+        )
+        let transport = StubGhifTransport(responses: [
+            try response(200, device),
+            GhifHTTPResponse(statusCode: 204)
+        ])
+        let api = try client(
+            transport: transport,
+            store: store,
+            installationStore: FixedInstallationIdentifierStore(identifier: installID)
+        )
+
+        let registered = try await api.registerCurrentInstallation(displayName: "Test iPhone")
+        XCTAssertEqual(registered.id, deviceID)
+        try await api.revokeDevice(deviceID)
+
+        let requests = await transport.recordedRequests()
+        XCTAssertEqual(requests.map(\.url.path), [
+            "/v1/devices",
+            "/v1/devices/7d64e8b0-2b44-4c8f-a5e1-4f4a0f2c1002"
+        ])
+        XCTAssertTrue(requests.allSatisfy { $0.headers["Authorization"] == "Bearer access-token-old" })
+    }
+
+    func testLogoutClearsLocalCredentials() async throws {
+        let store = MemoryGhifCredentialStore(try credentials())
+        let transport = StubGhifTransport(responses: [GhifHTTPResponse(statusCode: 204)])
+        let api = try client(transport: transport, store: store)
+
+        try await api.logoutCurrentSession()
+        XCTAssertNil(try store.load())
+    }
+
+    func testRateLimitHonorsRetryAfterWithoutExposingResponseBody() async throws {
+        let transport = StubGhifTransport(responses: [
+            GhifHTTPResponse(
+                statusCode: 429,
+                headers: ["Retry-After": "120"],
+                body: Data(#"{"error":"rate_limited","access_token":"must-not-leak"}"#.utf8)
+            )
+        ])
+        let api = try client(transport: transport)
+
+        do {
+            _ = try await api.requestOTP(phone: "+12025550123")
+            XCTFail("Expected rate limiting.")
+        } catch {
+            XCTAssertEqual(error as? GhifMobileAPIError, .rateLimited(retryAfter: 120))
+            XCTAssertFalse(String(describing: error).contains("must-not-leak"))
+        }
+    }
+
+    func testInvalidOTPAndRegionAreRejectedBeforeNetwork() async throws {
+        let transport = StubGhifTransport(responses: [])
+        let api = try client(transport: transport)
+        do {
+            try await api.verifyOTP(challengeID: UUID(), code: "12ab")
+            XCTFail("Expected invalid OTP.")
+        } catch {
+            XCTAssertEqual(error as? GhifMobileAPIModelError, .invalidOTP)
+        }
+        do {
+            _ = try await api.requestOTP(phone: "+12025550123", region: "USA")
+            XCTFail("Expected invalid region.")
+        } catch {
+            XCTAssertEqual(error as? GhifMobileAPIModelError, .invalidRegion)
+        }
+        let requests = await transport.recordedRequests()
+        XCTAssertTrue(requests.isEmpty)
+    }
+}
+
+private struct ChallengeFixture: Encodable {
+    let challengeID: UUID
+    let expiresAt: Date
+    enum CodingKeys: String, CodingKey {
+        case challengeID = "challenge_id"
+        case expiresAt = "expires_at"
+    }
+}
+
+private struct SessionFixture: Encodable {
+    let sessionID: UUID
+    let deviceID: UUID?
+    let expiresAt: Date
+    let active: Bool
+    enum CodingKeys: String, CodingKey {
+        case sessionID = "session_id"
+        case deviceID = "device_id"
+        case expiresAt = "expires_at"
+        case active
+    }
+}
+
+private struct DeviceFixture: Encodable {
+    let id: UUID
+    let clientDeviceID: String
+    let displayName: String
+    let platform: String
+    let createdAt: Date
+    let lastSeenAt: Date
+    let revokedAt: Date?
+    enum CodingKeys: String, CodingKey {
+        case id
+        case clientDeviceID = "client_device_id"
+        case displayName = "display_name"
+        case platform
+        case createdAt = "created_at"
+        case lastSeenAt = "last_seen_at"
+        case revokedAt = "revoked_at"
+    }
+}
