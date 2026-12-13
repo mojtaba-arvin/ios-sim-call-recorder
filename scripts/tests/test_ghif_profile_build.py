@@ -379,6 +379,56 @@ class GhifProfileBuildTests(unittest.TestCase):
                 )
             self.assertEqual(sentinel.read_text(encoding="utf-8"), "preserve")
 
+    def test_existing_empty_asset_parent_is_preserved(self) -> None:
+        archive = asset_archive()
+        profile_bytes = json.dumps(valid_profile(archive), separators=(",", ":")).encode()
+        def fetcher(url: str, limit: int, label: str) -> bytes:
+            return profile_bytes if url.endswith("/" + PROFILE_PATH) else archive
+        with tempfile.TemporaryDirectory() as temporary:
+            repo_root = Path(temporary)
+            parent = repo_root / profile_builder.IOS_ASSET_DESTINATION.parent
+            parent.mkdir(parents=True)
+            profile_builder.prepare_and_build(
+                "mojtaba-arvin/ghif",
+                SOURCE_COMMIT,
+                PROFILE_PATH,
+                repo_root,
+                fetcher=fetcher,
+                runner=lambda *args, **kwargs: SimpleNamespace(returncode=0),
+            )
+            self.assertTrue(parent.is_dir())
+            self.assertEqual(list(parent.iterdir()), [])
+
+    def test_symlinked_build_directory_is_rejected_before_fetch(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary, tempfile.TemporaryDirectory() as outside:
+            repo_root = Path(temporary)
+            (repo_root / "build").symlink_to(outside, target_is_directory=True)
+            with self.assertRaisesRegex(profile_builder.ProfileError, "build directory"):
+                profile_builder.prepare_and_build(
+                    "mojtaba-arvin/ghif",
+                    SOURCE_COMMIT,
+                    PROFILE_PATH,
+                    repo_root,
+                    fetcher=lambda *args: self.fail("unsafe workspace must be rejected before fetch"),
+                )
+            self.assertEqual(list(Path(outside).iterdir()), [])
+
+    def test_symlinked_asset_parent_is_rejected_before_fetch(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary, tempfile.TemporaryDirectory() as outside:
+            repo_root = Path(temporary)
+            parent = repo_root / "Apps" / "Ghif"
+            parent.mkdir(parents=True)
+            (parent / "Resources").symlink_to(outside, target_is_directory=True)
+            with self.assertRaisesRegex(profile_builder.ProfileError, "symlink"):
+                profile_builder.prepare_and_build(
+                    "mojtaba-arvin/ghif",
+                    SOURCE_COMMIT,
+                    PROFILE_PATH,
+                    repo_root,
+                    fetcher=lambda *args: self.fail("unsafe destination must be rejected before fetch"),
+                )
+            self.assertEqual(list(Path(outside).iterdir()), [])
+
     def test_build_failure_cleans_temporary_brand_assets(self) -> None:
         archive = asset_archive()
         profile_bytes = json.dumps(valid_profile(archive), separators=(",", ":")).encode()
