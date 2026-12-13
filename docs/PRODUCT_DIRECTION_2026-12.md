@@ -155,3 +155,35 @@ This addendum supersedes the 2026-12-11 live reconciliation above. The release r
 - Before this roadmap refresh, complete live inventories showed only protected `main` and zero open PRs. The current complete inventories show `main` plus this PR #267 branch; its direct ref SHA matches the PR head and the pinned reconciler reports `MATCHED`. There are no orphan refs. Historical superseded PRs remain audit records rather than being replayed.
 - #247 is blocked only on Ghif production identity, entitlements/namespaces and real brand assets. #248 remains blocked on upstream Ghif #174/#175 stable contracts. #190 remains deferred on Remote Vault stable v1.
 - The offline companion remains usable without Ghif, Remote Vault, AWS, Twilio or network access. No native Phone.app/SIM capture, physical-device validation, signed distribution or marketplace acceptance is claimed.
+
+
+## Live reconciliation — 2026-12-13 after PRs #268–#271
+
+**Source snapshot:** protected `main` at `bbd875b9b774aad4b87ca7a499cb01b2fb6cf3e0`. This section supersedes earlier branch/PR counts and records only repository evidence available at this reconciliation.
+
+### Product tracks
+
+- **Local Companion (primary):** remains the standalone offline audio-file companion for user-mediated import, private Library, playback/seeking, export/share, delete, opt-in retention and recovery. No new READY local-app implementation slice was found in the current umbrella review. It remains usable without Ghif, Remote Vault, AWS, Twilio or network access.
+- **App-owned VoIP/Conference (optional service):** the backend's outbound two-party Conference and consent-gated recording pipeline remains separate from the local app. Live Twilio account calls, production service deployment, AWS staging and provider-side retention/deletion are not established by CI. Keep #121/#122/#123/#149/#150 as a separately owner-authorized service/security/operations lane; no paid call, cloud apply, secret rotation or live acceptance was performed.
+- **Native SIM/accessory research:** PR #268 merged the public iOS Phone handoff/CallKit/AVAudioSession boundary research at `2e6ede6a485e349dd9ca06a4a47a04358b8856a0` (exact PR-head Release Preflight #49054023042 passed). It does not establish a physical carrier merge or two-way SIM capture.
+  - PR #269 merged HFP accessory feasibility at `982fbed31e070dc048d31808c62f17036e461568`; exact-head Release Preflight #49054303817 passed. It selects original ESP32 Classic Bluetooth + ESP-IDF 6.0.2 Bluedroid HFP HF Client / Voice-over-HCI as a documented prototype candidate. No board/iPhone interoperability or physical audio capture is proven.
+  - PR #271 merged non-HFP accessory research at `bbd875b9b774aad4b87ca7a499cb01b2fb6cf3e0`; exact-head Release Preflight #49062112775 passed all 11 jobs. It ranks full-duplex USB Audio Class first, acoustic speakerphone capture second, and defers contact/vibration capture. No physical USB call route or two-way capture is proven.
+  - PR #270 was closed as superseded by #271 after its synchronization commit failed commit-message/repository-policy checks. No history was rewritten and no check was bypassed. Its old branch is retained for audit because no authorized delete-ref route was available.
+  - #18, #3 and #20 remain deferred until physical evidence is recorded for exact device/iOS/region/carrier/plan/accessory tuples. #2 remains downstream of a positive #18 topology result. No universal SIM/cellular recording claim is permitted.
+
+### Release and distribution separation
+
+- #170's unsigned iPhoneOS archive workflow is an engineering packaging artifact: it produces a validated unsigned `.xcarchive`, not a signed IPA, TestFlight build or marketplace acceptance.
+- #168's signed IPA workflow is manual-only on `main` and requires owner-controlled Apple Distribution certificate, provisioning profile and Team ID secrets. No signed export or signed IPA is evidenced. #168 remains `not_planned`; this does not mean signing occurred.
+- #218 SibApp and #219 Sibche are closed `not_planned`; no publisher export, physical install, Sibche submission or marketplace approval is claimed. Marketplace packaging remains separate from core product completion.
+- The version policy remains SemVer with a first explicitly limited `0.1.0-alpha.N` candidate. Workflow `MARKETING_VERSION=0.1.0` is build configuration, not a published release. No public GitHub Release or semantic product release tag exists. Do not tag or publish without an explicit release decision and exact-candidate evidence.
+
+### Other independent backlog dispositions
+
+- #247 remains blocked on Ghif-owned production identifiers, entitlements/namespaces and real brand assets; #248 remains blocked on stable Ghif #174/#175 contracts. Neither may make the offline companion depend on Ghif.
+- #190 remains optional/deferred until Remote Vault publishes stable immutable v1 and exact-version conformance is available.
+- #48 requires real customer, commercial, jurisdiction and legal evidence; #127 follows the market and lawful test basis selected in #48.
+- #121/#122/#123 require explicit account, region, budget, notification, secret and test-participant authorization before any paid/live operation. #149/#150 software foundations do not prove deployed rotation, dashboards or alert delivery.
+- #200 remains the deferred execution index; do not create speculative issues or conflate owner/third-party actions with local-app software blockers.
+
+No AWS resource was provisioned, no Twilio/PSTN call was made, no signing secret was used, no physical-device acceptance was inferred, and no protected branch or required check was bypassed.
