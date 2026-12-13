@@ -33,7 +33,7 @@ A real build requires all of these public, non-secret values:
 - `GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER`
 - `Apps/Ghif/Resources/BrandAssets.xcassets/GhifAppIcon.appiconset` with an opaque 1024×1024 universal PNG.
 
-The build validator rejects the standalone bundle/App Group/Keychain/background-session identifiers, unresolved build-setting placeholders, invalid colors, missing assets and test-only identifiers in provided mode. Profile-driven builds additionally require a complete profile revision/source pin, profile and archive SHA-256 values, and a valid on-primary/secondary palette. Do not choose production identifiers on behalf of Ghif.
+The build validator rejects the standalone bundle/App Group/Keychain/background-session identifiers, unresolved build-setting placeholders, invalid colors, missing assets and test-only identifiers in provided mode. Profile-driven builds additionally require a complete profile revision/source pin, profile and archive SHA-256 values, and a valid on-primary/secondary palette. Profile identifiers use non-empty reverse-DNS segments, revisions use a real month (`01`–`12`), and display names/API URLs reject Xcode build-setting expansion syntax and invalid ports. Do not choose production identifiers on behalf of Ghif.
 
 ## Preferred pinned profile build
 
