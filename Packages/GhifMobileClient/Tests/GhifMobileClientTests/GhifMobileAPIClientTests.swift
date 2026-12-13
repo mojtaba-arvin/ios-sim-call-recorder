@@ -560,6 +560,18 @@ private struct SessionFixture: Encodable {
         case expiresAt = "expires_at"
         case active
     }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(sessionID, forKey: .sessionID)
+        if let deviceID {
+            try container.encode(deviceID, forKey: .deviceID)
+        } else {
+            try container.encodeNil(forKey: .deviceID)
+        }
+        try container.encode(expiresAt, forKey: .expiresAt)
+        try container.encode(active, forKey: .active)
+    }
 }
 
 private struct DeviceFixture: Encodable {
