@@ -1,6 +1,6 @@
 import Foundation
 
-public enum GhifClientPlatform: String, Codable, Sendable {
+enum GhifClientPlatform: String, Codable, Sendable {
     case unspecified = ""
     case android
     case ios
@@ -9,11 +9,11 @@ public enum GhifClientPlatform: String, Codable, Sendable {
     case other
 }
 
-public struct GhifOtpChallengeRequest: Encodable, Sendable {
-    public let phone: String
-    public let region: String?
+struct GhifOtpChallengeRequest: Encodable, Sendable {
+    let phone: String
+    let region: String?
 
-    public init(phone: String, region: String? = nil) throws {
+    init(phone: String, region: String? = nil) throws {
         let trimmedPhone = phone.trimmingCharacters(in: .whitespacesAndNewlines)
         guard (3...32).contains(trimmedPhone.count) else {
             throw GhifMobileAPIModelError.invalidPhone
@@ -36,8 +36,8 @@ public struct GhifOtpChallengeRequest: Encodable, Sendable {
 }
 
 public struct GhifOtpChallenge: Decodable, Sendable {
-    public let challengeID: UUID
-    public let expiresAt: Date
+    let challengeID: UUID
+    let expiresAt: Date
 
     private enum CodingKeys: String, CodingKey {
         case challengeID = "challenge_id"
@@ -45,14 +45,14 @@ public struct GhifOtpChallenge: Decodable, Sendable {
     }
 }
 
-public struct GhifOtpVerifyRequest: Encodable, Sendable {
+struct GhifOtpVerifyRequest: Encodable, Sendable {
     public let challengeID: UUID
-    public let code: String
-    public let clientDeviceID: String?
-    public let displayName: String?
-    public let platform: GhifClientPlatform?
+    let code: String
+    let clientDeviceID: String?
+    let displayName: String?
+    let platform: GhifClientPlatform?
 
-    public init(
+    init(
         challengeID: UUID,
         code: String,
         clientDeviceID: String? = nil,
@@ -85,10 +85,10 @@ public struct GhifOtpVerifyRequest: Encodable, Sendable {
 }
 
 /// Sensitive response type. Do not log, stringify, or send this value to analytics.
-public struct GhifTokenSet: Decodable, Sendable {
-    public let accessToken: String
-    public let refreshToken: String
-    public let tokenType: String
+struct GhifTokenSet: Decodable, Sendable {
+    let accessToken: String
+    let refreshToken: String
+    let tokenType: String
     public let expiresAt: Date
 
     private enum CodingKeys: String, CodingKey {
@@ -136,12 +136,12 @@ public struct GhifSessionProjection: Decodable, Sendable {
     }
 }
 
-public struct GhifDeviceRequest: Encodable, Sendable {
-    public let clientDeviceID: String
-    public let displayName: String?
-    public let platform: GhifClientPlatform?
+struct GhifDeviceRequest: Encodable, Sendable {
+    let clientDeviceID: String
+    let displayName: String?
+    let platform: GhifClientPlatform?
 
-    public init(
+    init(
         clientDeviceID: String,
         displayName: String? = nil,
         platform: GhifClientPlatform? = nil
@@ -184,7 +184,7 @@ public struct GhifDevice: Decodable, Sendable {
     }
 }
 
-public struct GhifDeviceList: Decodable, Sendable {
+struct GhifDeviceList: Decodable, Sendable {
     public let devices: [GhifDevice]
 }
 
