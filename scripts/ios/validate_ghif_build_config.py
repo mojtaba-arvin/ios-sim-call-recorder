@@ -55,7 +55,7 @@ def validate_configuration(environment: Mapping[str, str], repository_root: Path
         raise ValueError("GHIF_APP_GROUP_IDENTIFIER must be a resolved group.* reverse-DNS identifier.")
     if app_group == STANDALONE_APP_GROUP_IDENTIFIER:
         raise ValueError("Ghif and standalone App Group identifiers must be different.")
-    if not display_name or len(display_name) > 30 or any(ord(char) < 32 for char in display_name):
+    if not display_name or len(display_name) > 30 or any(ord(char) < 32 for char in display_name) or "$(" in display_name:
         raise ValueError("GHIF_DISPLAY_NAME must contain 1–30 printable characters.")
     if not re.fullmatch(r"#[0-9A-Fa-f]{6}", accent):
         raise ValueError("GHIF_ACCENT_COLOR_HEX must use #RRGGBB format.")
@@ -110,8 +110,12 @@ def validate_configuration(environment: Mapping[str, str], repository_root: Path
         if api_url:
             from urllib.parse import urlsplit
             parsed = urlsplit(api_url)
-            if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
-                raise ValueError("GHIF_API_BASE_URL must be an HTTPS base URL without credentials, query or fragment.")
+            if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment or "$(" in api_url:
+                raise ValueError("GHIF_API_BASE_URL must be a literal HTTPS base URL without credentials, build-setting syntax, query or fragment.")
+            try:
+                parsed.port
+            except ValueError as error:
+                raise ValueError("GHIF_API_BASE_URL contains an invalid port.") from error
             if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", client_id):
                 raise ValueError("GHIF_CLIENT_ID contains unsupported characters.")
 
