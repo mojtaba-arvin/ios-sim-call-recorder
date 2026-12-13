@@ -18,6 +18,8 @@ packages:
     path: Packages/CallRecorderCore
   RemoteVaultClient:
     path: Packages/RemoteVaultClient
+  GhifMobileClient:
+    path: Packages/GhifMobileClient
 targets:
   CallRecorderApp:
     type: application
@@ -40,6 +42,8 @@ targets:
         product: CallRecorderCore
       - package: RemoteVaultClient
         product: RemoteVaultClient
+      - package: GhifMobileClient
+        product: GhifMobileClient
       - target: CallRecorderShareExtension
         embed: true
     settings:

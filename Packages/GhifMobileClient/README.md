@@ -1,18 +1,28 @@
 # Ghif Mobile Client
 
-This package currently contains the opt-in, bounded mobile telemetry event model and local queue. It is intentionally separate from `CallRecorderCore`, the recording library, and `RemoteVaultClient`.
+This package contains optional Ghif mobile API adapters and a privacy-minimized telemetry queue. It is intentionally separate from `CallRecorderCore`, the recording library, and `RemoteVaultClient`. Nothing in this package is called by the offline recording/import path unless an app integration explicitly opts in.
 
 ## Contract pin
 
-The implementation follows the published Ghif mobile telemetry draft at repository `mojtaba-arvin/ghif`, source commit `e4f8d5cd1eda0908888d814b7c32d2121dad01ea`:
+The implementation follows Ghif's client API and mobile telemetry drafts at repository `mojtaba-arvin/ghif`, immutable source commit `e4f8d5cd1eda0908888d814b7c32d2121dad01ea`:
 
+- `docs/contracts/MOBILE_CLIENT_API_V1.yaml` — `1.0.0-draft.1`
 - `docs/contracts/MOBILE_TELEMETRY_V1.yaml` — `1.0.0-draft.1`
 - `docs/contracts/MOBILE_TELEMETRY_EVENT_V1.schema.json`
-- `tests/fixtures/mobile-telemetry-v1/`
 
-The server derives account and device ownership from the authenticated session. Event payloads therefore contain no account ID, device ID, phone number, media reference, call content, credential, or arbitrary free-form property.
+These are deterministic consumer-integration targets, not claims of stable production activation. The API origin is operator-supplied; this package has no baked-in production host.
 
-## Queue guarantees
+## Authentication and devices
+
+- OTP request/verify, one-time refresh rotation, current-session inspection, logout, device list/register/revoke use only documented `/v1` routes.
+- OTP phone and code are sent only in HTTPS request bodies, never URLs or logs.
+- Access and refresh tokens are stored through `KeychainGhifCredentialStore` as non-synchronizable, device-only Keychain data. Tokens are not returned from `verifyOTP`.
+- Concurrent expired-session requests share one refresh operation; a consumed refresh token is never retried after another request has rotated it.
+- Logout clears local credentials even if remote revocation fails; the thrown error means remote revocation could not be confirmed.
+- The installation ID is a random UUID persisted in Keychain. No IMEI, serial number, advertising ID, phone number, or other hardware identifier is read.
+- The HTTP transport uses HTTPS-only origins, an ephemeral non-caching/no-cookie session, and rejects redirects to prevent forwarding OTPs or tokens.
+
+## Telemetry queue guarantees
 
 - Disabled unless the caller explicitly constructs it with `enabled: true`.
 - Maximum 500 events, 1 MiB queued event payload, seven-day event age.
@@ -20,6 +30,8 @@ The server derives account and device ownership from the authenticated session. 
 - Bounded exponential retry with jitter and a 15-minute maximum delay.
 - Oldest events are dropped on overflow and the local drop count is observable.
 - Events remain bound to the account that queued them. Account switching is rejected unless the caller explicitly discards the previous account's queue; logout requires an explicit discard when events remain.
-- The package has no dependency on recording workflows and exposes no synchronous work to the recording path.
+- Event payloads exclude account/device IDs, phone numbers, media references, call content, credentials, and arbitrary free-form properties.
 
-This slice implements the local queue and strict event envelope only. Auth/session/device HTTP adapters, transport, production activation, and APNs remain separate work. The draft contract is a deterministic integration target, not a production activation claim.
+## Scope boundary
+
+The package currently provides OTP/session/device client primitives and a local telemetry queue. It does not send telemetry, enable the Ghif feature flag, register APNs, implement account deletion receipts, or enable Remote Vault. These remain independent acceptance work. No production account, phone number, credential, media, or real user telemetry is used.
