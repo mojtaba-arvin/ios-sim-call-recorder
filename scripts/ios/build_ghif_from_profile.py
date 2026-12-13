@@ -511,6 +511,32 @@ def build_environment(profile: dict[str, Any], profile_sha256: str, source_commi
 
 
 def prepare_and_build(repository: str, commit: str, profile_path: str, repo_root: Path, fetcher: Callable[[str, int, str], bytes] = fetch_pinned_file, runner: Callable[..., Any] = subprocess.run) -> None:
+    repo_root = repo_root.resolve()
+    if not repo_root.is_dir():
+        raise ProfileError("repository root must be an existing directory")
+    build_root = repo_root / "build"
+    if build_root.is_symlink() or (build_root.exists() and not build_root.is_dir()):
+        raise ProfileError("build directory must be a regular directory inside the repository")
+    if not build_root.resolve().is_relative_to(repo_root):
+        raise ProfileError("build directory resolves outside the repository")
+
+    destination = repo_root / IOS_ASSET_DESTINATION
+    if destination.exists() or destination.is_symlink():
+        raise ProfileError("refusing to overwrite existing Ghif brand assets")
+    parent_dirs_to_remove: list[Path] = []
+    cursor = destination.parent
+    while cursor != repo_root:
+        if not cursor.is_relative_to(repo_root) or cursor.is_symlink():
+            raise ProfileError("Ghif asset destination contains a symlink or escapes the repository")
+        if cursor.exists():
+            if not cursor.is_dir():
+                raise ProfileError("Ghif asset destination parent is not a directory")
+        else:
+            parent_dirs_to_remove.append(cursor)
+        cursor = cursor.parent
+    if not destination.parent.resolve().is_relative_to(repo_root):
+        raise ProfileError("Ghif asset destination resolves outside the repository")
+
     _relative_path(profile_path, "profile path", ".json")
     profile_url = raw_url(repository, commit, profile_path)
     profile_bytes = fetcher(profile_url, MAX_PROFILE_BYTES, "brand profile")
@@ -521,11 +547,9 @@ def prepare_and_build(repository: str, commit: str, profile_path: str, repo_root
     profile_sha256 = hashlib.sha256(profile_bytes).hexdigest()
     archive_sha256 = ios_assets["sha256"]
 
-    build_root = repo_root / "build"
     build_root.mkdir(parents=True, exist_ok=True)
-    destination = repo_root / IOS_ASSET_DESTINATION
-    if destination.exists() or destination.is_symlink():
-        raise ProfileError("refusing to overwrite existing Ghif brand assets")
+    if build_root.is_symlink() or not build_root.resolve().is_relative_to(repo_root):
+        raise ProfileError("build directory changed or resolves outside the repository")
     with tempfile.TemporaryDirectory(prefix="ghif-profile-", dir=build_root) as temporary:
         extracted = Path(temporary) / "extracted"
         catalog_root = verify_and_extract_archive(archive_bytes, archive_sha256, ios_assets["assetCatalogPath"], extracted)
@@ -544,10 +568,11 @@ def prepare_and_build(repository: str, commit: str, profile_path: str, repo_root
         finally:
             if created_destination:
                 shutil.rmtree(destination, ignore_errors=True)
-            try:
-                destination.parent.rmdir()
-            except OSError:
-                pass
+            for parent in parent_dirs_to_remove:
+                try:
+                    parent.rmdir()
+                except OSError:
+                    pass
     print(
         f"Built Ghif iOS profile {profile['profileRevision']} from {repository}@{commit}; "
         f"profile_sha256={profile_sha256}; asset_archive_sha256={archive_sha256}"
