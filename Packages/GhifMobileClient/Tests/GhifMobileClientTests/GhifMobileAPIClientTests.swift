@@ -136,6 +136,50 @@ final class GhifMobileAPIClientTests: XCTestCase {
         )
     }
 
+
+    func testSessionProjectionRequiresNullableDeviceKeyAndRejectsUnknownFields() throws {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let missingDevice = Data("""
+        {
+          "session_id": "7d64e8b0-2b44-4c8f-a5e1-4f4a0f2c1001",
+          "expires_at": "2030-01-01T00:00:00Z",
+          "active": true
+        }
+        """.utf8)
+        XCTAssertThrowsError(try decoder.decode(GhifSessionProjection.self, from: missingDevice))
+
+        let unknownField = Data("""
+        {
+          "session_id": "7d64e8b0-2b44-4c8f-a5e1-4f4a0f2c1001",
+          "device_id": null,
+          "expires_at": "2030-01-01T00:00:00Z",
+          "active": true,
+          "account_id": "must-not-be-accepted"
+        }
+        """.utf8)
+        XCTAssertThrowsError(try decoder.decode(GhifSessionProjection.self, from: unknownField)) { error in
+            XCTAssertEqual(error as? GhifMobileAPIModelError, .unknownResponseFields)
+        }
+    }
+
+    func testTokenResponseRejectsUnknownFields() throws {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let data = Data("""
+        {
+          "access_token": "access",
+          "refresh_token": "abcdefghijklmnopqrstuvwxyz123456",
+          "token_type": "Bearer",
+          "expires_at": "2030-01-01T00:00:00Z",
+          "user_id": "must-not-be-accepted"
+        }
+        """.utf8)
+        XCTAssertThrowsError(try decoder.decode(GhifTokenSet.self, from: data)) { error in
+            XCTAssertEqual(error as? GhifMobileAPIModelError, .unknownResponseFields)
+        }
+    }
+
     func testBaseURLRequiresHTTPSAndRejectsEmbeddedCredentials() {
         XCTAssertThrowsError(try GhifMobileAPIClient(
             baseURL: URL(string: "http://api.ghif.example")!,
