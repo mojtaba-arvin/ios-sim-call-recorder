@@ -145,6 +145,36 @@ class GhifProfileValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(profile_builder.ProfileError, "YYYY.MM.N"):
             profile_builder.validate_profile(profile)
 
+    def test_profile_revision_rejects_out_of_range_month(self) -> None:
+        profile = valid_profile()
+        profile["profileRevision"] = "2026.13.1"
+        with self.assertRaisesRegex(profile_builder.ProfileError, "YYYY.MM.N"):
+            profile_builder.validate_profile(profile)
+
+    def test_reverse_dns_identifiers_reject_empty_segments(self) -> None:
+        profile = valid_profile()
+        profile["platforms"]["ios"]["bundleIdentifier"] = "com..ghif"
+        with self.assertRaisesRegex(profile_builder.ProfileError, "reverse-DNS identifier"):
+            profile_builder.validate_profile(profile)
+
+    def test_display_name_rejects_xcode_setting_expansion(self) -> None:
+        profile = valid_profile()
+        profile["displayName"] = "$(PRODUCT_NAME)"
+        with self.assertRaisesRegex(profile_builder.ProfileError, "build-setting expansion"):
+            profile_builder.validate_profile(profile)
+
+    def test_runtime_url_rejects_xcode_setting_expansion(self) -> None:
+        profile = valid_profile()
+        profile["runtime"]["ghifApiBaseUrl"] = "https://api.ghif.invalid/$(PRODUCT_NAME)"
+        with self.assertRaisesRegex(profile_builder.ProfileError, "literal HTTPS"):
+            profile_builder.validate_profile(profile)
+
+    def test_runtime_url_rejects_invalid_port(self) -> None:
+        profile = valid_profile()
+        profile["runtime"]["ghifApiBaseUrl"] = "https://api.ghif.invalid:99999/v1"
+        with self.assertRaisesRegex(profile_builder.ProfileError, "invalid port"):
+            profile_builder.validate_profile(profile)
+
     def test_standalone_identifiers_are_rejected(self) -> None:
         profile = valid_profile()
         profile["platforms"]["ios"]["bundleIdentifier"] = "com.mojtabaarvin.callrecorder"
