@@ -33,7 +33,24 @@ A real build requires all of these public, non-secret values:
 - `GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER`
 - `Apps/Ghif/Resources/BrandAssets.xcassets/GhifAppIcon.appiconset` with an opaque 1024×1024 universal PNG.
 
-The build validator rejects the standalone bundle/App Group/Keychain/background-session identifiers, unresolved build-setting placeholders, invalid accent colors, missing assets and test-only identifiers in provided mode. Do not choose production identifiers on behalf of Ghif.
+The build validator rejects the standalone bundle/App Group/Keychain/background-session identifiers, unresolved build-setting placeholders, invalid colors, missing assets and test-only identifiers in provided mode. Profile-driven builds additionally require a complete profile revision/source pin, profile and archive SHA-256 values, and a valid on-primary/secondary palette. Profile identifiers use non-empty reverse-DNS segments, revisions use a real month (`01`–`12`), and display names/API URLs reject Xcode build-setting expansion syntax and invalid ports. Do not choose production identifiers on behalf of Ghif.
+
+## Preferred pinned profile build
+
+Once Ghif publishes an owner-approved profile and iOS asset archive, use the profile-driven helper rather than manually copying an asset catalog:
+
+```sh
+python3 scripts/ios/build_ghif_from_profile.py \
+  --repository mojtaba-arvin/ghif \
+  --commit <full-40-character-commit-sha> \
+  --profile-path <repository-relative-profile-json-path>
+```
+
+The helper fetches the profile and its iOS archive from the **same immutable commit**. It rejects branch/tag refs, unknown or duplicate JSON fields, unsupported feature activation, non-HTTPS runtime configuration, mismatched SHA-256, non-canonical or unsafe ZIP entries, files outside the declared `assetCatalogPath`, test-only asset markers and invalid app-icon catalogs. The icon validator checks PNG chunk order and CRCs, the complete bounded DEFLATE payload and scanline filters, and rejects transparency chunks; the workspace and asset destination must not traverse symlinked paths. It extracts only into a temporary workspace, refuses to overwrite an existing owner asset catalog, copies the validated catalog into the Ghif build path for the simulator build, and removes that temporary copy afterward.
+
+The profile's iOS bundle ID, App Group, Keychain service, background-session identifier, display name and primary color feed the existing build settings. The on-primary/secondary palette values, optional API base URL/client ID, profile revision, source commit, profile SHA-256 and asset-archive SHA-256 are embedded in both app and Share Extension Info.plists for traceability. Runtime URL/client ID are public configuration only; do not put credentials or tokens in the profile.
+
+The helper fails closed while `identityDevice`, `telemetry`, `push` or `remoteVault` is enabled. These flags remain disabled until their respective mobile API, telemetry and backup/restore contracts and consumer acceptance are stable. The profile helper does not publish a profile, create a release, sign an app or enable any service.
 
 ## Local build
 
@@ -56,4 +73,4 @@ The wrapper validates the configuration, regenerates the Xcode project with `GHI
 
 Release Preflight may generate a neutral 1024×1024 icon fixture in the ephemeral CI workspace with `scripts/ios/create_test_ghif_assets.py`. The fixture is marked, uses `com.example.ghif.test` identities, and is accepted only with `GHIF_BRAND_ASSETS_MODE=test` and `GHIF_ALLOW_TEST_BRANDING=true`. The generator refuses to overwrite an existing asset catalog. The fixture is never committed, packaged for distribution or represented as Ghif branding.
 
-The actual Ghif icon, accent color, bundle ID and registered App Group remain owner-supplied inputs. Until supplied, the configuration infrastructure can be tested but the branded product acceptance remains open.
+The actual Ghif icon, palette, profile revision, bundle ID and registered App Group remain owner-supplied inputs. Until supplied, the configuration infrastructure can be tested but the branded product acceptance remains open.

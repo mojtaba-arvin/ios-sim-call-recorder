@@ -201,7 +201,7 @@ jobs:
         run: swift test --package-path Packages/RemoteVaultClient
       - name: Test Ghif build configuration
         if: needs.classify.outputs.ios_ci == 'true'
-        run: python3 -m unittest discover -s scripts/tests -p 'test_ghif_build_config.py'
+        run: python3 -m unittest discover -s scripts/tests -p 'test_ghif*.py' -v
       - name: Prepare CI-only Ghif app icon fixture
         if: needs.classify.outputs.ios_ci == 'true' && matrix.device == 'iPhone 16'
         run: python3 scripts/ios/create_test_ghif_assets.py
