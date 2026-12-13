@@ -34,8 +34,8 @@ MAX_ENTRY_BYTES = 5 * 1024 * 1024
 MAX_EXPANDED_BYTES = 20 * 1024 * 1024
 MAX_COMPRESSION_RATIO = 100
 IOS_ASSET_DESTINATION = Path("Apps/Ghif/Resources/BrandAssets.xcassets")
-STANDALONE_BUNDLE_ID = "com.example.callrecorder"
-STANDALONE_APP_GROUP = "group.com.example.callrecorder"
+STANDALONE_BUNDLE_ID = "com.mojtabaarvin.callrecorder"
+STANDALONE_APP_GROUP = "group.com.mojtabaarvin.callrecorder"
 PROFILE_REVISION_RE = re.compile(r"^[0-9]{4}\.[0-9]{2}\.[1-9][0-9]*$")
 IDENTIFIER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.-]{1,254}$")
 CLIENT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
@@ -151,12 +151,17 @@ def validate_profile(profile: Any) -> dict[str, Any]:
     )
     bundle_id = _identifier(ios["bundleIdentifier"], "platforms.ios.bundleIdentifier")
     app_group = _string(ios["appGroupIdentifier"], "platforms.ios.appGroupIdentifier", maximum=255)
-    if not app_group.startswith("group.") or not IDENTIFIER_RE.fullmatch(app_group):
-        raise ProfileError("platforms.ios.appGroupIdentifier must be a valid group.* identifier")
-    if bundle_id == STANDALONE_BUNDLE_ID or app_group == STANDALONE_APP_GROUP:
-        raise ProfileError("Ghif identifiers must remain isolated from the standalone app")
-    _identifier(ios["keychainService"], "platforms.ios.keychainService")
-    _identifier(ios["backgroundSessionIdentifier"], "platforms.ios.backgroundSessionIdentifier")
+    if not app_group.startswith("group.") or not IDENTIFIER_RE.fullmatch(app_group) or "example" in app_group.lower() or ".test" in app_group.lower():
+        raise ProfileError("platforms.ios.appGroupIdentifier must be a non-test group.* identifier")
+    keychain_service = _identifier(ios["keychainService"], "platforms.ios.keychainService")
+    background_session = _identifier(ios["backgroundSessionIdentifier"], "platforms.ios.backgroundSessionIdentifier")
+    if (
+        bundle_id == STANDALONE_BUNDLE_ID
+        or app_group == STANDALONE_APP_GROUP
+        or keychain_service == "com.mojtabaarvin.callrecorder.remote-vault"
+        or background_session == "com.mojtabaarvin.callrecorder.remote-vault.uploads"
+    ):
+        raise ProfileError("Ghif bundle, App Group, Keychain and background-session identifiers must remain isolated from the standalone app")
 
     palette = _object(profile["palette"], "palette", {"primary", "onPrimary", "secondary"})
     for key in ("primary", "onPrimary", "secondary"):
