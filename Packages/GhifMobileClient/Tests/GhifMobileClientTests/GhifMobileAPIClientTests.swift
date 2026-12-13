@@ -316,6 +316,60 @@ final class GhifMobileAPIClientTests: XCTestCase {
         XCTAssertNil(try store.load())
     }
 
+
+    func testRefreshTokenReuseRejectionClearsLocalCredentials() async throws {
+        let store = MemoryGhifCredentialStore(try credentials())
+        let transport = StubGhifTransport(responses: [
+            GhifHTTPResponse(statusCode: 401),
+            GhifHTTPResponse(statusCode: 401)
+        ])
+        let api = try client(transport: transport, store: store)
+
+        do {
+            _ = try await api.inspectCurrentSession()
+            XCTFail("Expected the rejected refresh token to end the local session.")
+        } catch {
+            XCTAssertEqual(error as? GhifMobileAPIError, .unauthorized)
+        }
+        XCTAssertNil(try store.load())
+        let requests = await transport.recordedRequests()
+        XCTAssertEqual(requests.map(\.url.path), ["/v1/auth/session", "/v1/auth/refresh"])
+    }
+
+    func testSessionInspectionWithoutCredentialsDoesNotSendNetworkRequest() async throws {
+        let transport = StubGhifTransport(responses: [])
+        let api = try client(transport: transport)
+        do {
+            _ = try await api.inspectCurrentSession()
+            XCTFail("Expected unauthenticated request rejection.")
+        } catch {
+            XCTAssertEqual(error as? GhifMobileAPIError, .notAuthenticated)
+        }
+        XCTAssertTrue((await transport.recordedRequests()).isEmpty)
+    }
+
+    func testDeviceListUsesAuthenticatedOwnerScopedRoute() async throws {
+        let device = DeviceFixture(
+            id: UUID(uuidString: "7d64e8b0-2b44-4c8f-a5e1-4f4a0f2c1002")!,
+            clientDeviceID: "d3d9b40a-9b57-4d3d-bd83-7f6d2e8a4c10",
+            displayName: "Test iPhone",
+            platform: "ios",
+            createdAt: fixedNow,
+            lastSeenAt: fixedNow,
+            revokedAt: nil
+        )
+        let store = MemoryGhifCredentialStore(try credentials())
+        let transport = StubGhifTransport(responses: [try response(200, DeviceListFixture(devices: [device]))])
+        let api = try client(transport: transport, store: store)
+
+        let devices = try await api.listDevices()
+        XCTAssertEqual(devices.count, 1)
+        XCTAssertEqual(devices[0].displayName, "Test iPhone")
+        let requests = await transport.recordedRequests()
+        XCTAssertEqual(requests.first?.url.path, "/v1/devices")
+        XCTAssertEqual(requests.first?.headers["Authorization"], "Bearer access-token-old")
+    }
+
     func testRateLimitHonorsRetryAfterWithoutExposingResponseBody() async throws {
         let transport = StubGhifTransport(responses: [
             GhifHTTPResponse(
@@ -424,4 +478,8 @@ private struct DeviceFixture: Encodable {
         case lastSeenAt = "last_seen_at"
         case revokedAt = "revoked_at"
     }
+}
+
+private struct DeviceListFixture: Encodable {
+    let devices: [DeviceFixture]
 }
