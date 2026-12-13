@@ -251,3 +251,29 @@ This section supersedes the 2026-12-11 reconciliation above. Historical sections
 - No READY local-companion implementation slice is currently identified. Keep #200 open/deferred. Physical iPhone, carrier, signing, marketplace, live Twilio, AWS and legal/customer acceptance remain separate evidence gates; none is inferred from simulator CI.
 
 No release tag was created, no paid infrastructure or provider calls were initiated, and no protected-branch or CI control was bypassed.
+
+
+## Live release reconciliation — 2026-12-13
+
+**Source snapshot:** `bbd875b9b774aad4b87ca7a499cb01b2fb6cf3e0` on protected `main`. No public release is scheduled.
+
+### Product/version identity
+
+- The repository policy is Semantic Versioning. The first release, if explicitly approved, is a limited `0.1.0-alpha.N` product release; the stable `v0.1.0` tag is not implied by the Xcode build setting `MARKETING_VERSION=0.1.0`.
+- No semantic product release tag or GitHub Release is currently published. Existing archive/evidence references, if present, are not product releases.
+- Do not create a tag or Release until the exact candidate has a reviewed changelog entry, exact-SHA required checks, release notes with explicit limitations, and owner-approved release intent.
+
+### Three separate distribution artifacts/gates
+
+1. **Unsigned marketplace archive (#170):** the manual/CI archive workflow builds an unsigned iPhoneOS `.xcarchive`, validates app/Share Extension identity, App Group and arm64 platform, and emits provenance/checksum. It is not an IPA, not signed, not proof of SibApp Export compatibility and not marketplace acceptance. The repository-owned archive workflow is complete.
+2. **Signed IPA (#168):** `.github/workflows/ios-device-release.yml` is manual-only and restricted to `main`; it requires owner-provided Apple Distribution certificate/password, App Store provisioning profile and Team ID secrets. The signing verifier fixture workflow tests validation logic only. No successful signed IPA export, TestFlight processing or physical install is evidenced. #168 is `not_planned` until a deliberate owner-operated release request supplies signing assets.
+3. **Marketplace publication (#218/#219):** SibApp GUI export/device registration and Sibche publisher requirements/submission are separate from archive generation and core app completion. Both issues are `not_planned`; no publisher account action, physical installation or marketplace approval is claimed.
+
+### Current evidence and product claims
+
+- PR #268 merged native Phone handoff/platform boundary research; PR #269 merged HFP candidate research; PR #271 merged non-HFP candidate ranking. Their Release Preflight results are software/documentation validation only, not hardware acceptance.
+- The product remains a local audio-import/library companion. No native Phone.app interception, universal SIM-call recording, carrier compatibility or accessory capture is claimed.
+- App-owned Twilio Conference is a separate optional service path and does not establish SIM-call capture. No AWS staging, live Twilio/PSTN call, paid provider use, legal approval or production deployment is claimed.
+- The local companion can be developed and tested independently of signed distribution, marketplace packaging, Ghif, Remote Vault, AWS and Twilio.
+
+**Publication decision:** no tag, GitHub Release, signed IPA, TestFlight upload, SibApp export or Sibche submission was created or triggered in this reconciliation.
