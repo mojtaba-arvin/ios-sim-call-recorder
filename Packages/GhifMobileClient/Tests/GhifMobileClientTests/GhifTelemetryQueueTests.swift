@@ -27,8 +27,10 @@ final class GhifTelemetryQueueTests: XCTestCase {
         let url = try temporaryStore()
         let queue = try GhifTelemetryQueue(storageURL: url)
         try await queue.bindAccount("account-a")
-        XCTAssertNil(try await enqueueAppOpen(queue))
-        XCTAssertEqual(await queue.snapshot().pendingEventCount, 0)
+        let event = try await enqueueAppOpen(queue)
+        XCTAssertNil(event)
+        let snapshot = await queue.snapshot()
+        XCTAssertEqual(snapshot.pendingEventCount, 0)
         XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
     }
 
@@ -52,21 +54,25 @@ final class GhifTelemetryQueueTests: XCTestCase {
         }
 
         try await queue.bindAccount("account-b", onMismatch: .discardPreviousAccountEvents)
-        XCTAssertEqual(await queue.snapshot().pendingEventCount, 0)
-        XCTAssertEqual(await queue.snapshot().droppedEventCount, 1)
+        let snapshot = await queue.snapshot()
+        XCTAssertEqual(snapshot.pendingEventCount, 0)
+        XCTAssertEqual(snapshot.droppedEventCount, 1)
     }
 
     func testBatchAcknowledgementAndPayloadOmitAccountIdentifiers() async throws {
         let queue = try GhifTelemetryQueue(storageURL: try temporaryStore(), enabled: true)
         try await queue.bindAccount("opaque-account-a")
-        let first = try XCTUnwrap(try await enqueueAppOpen(queue))
-        let second = try XCTUnwrap(try await queue.enqueue(
+        let firstOptional = try await enqueueAppOpen(queue)
+        let first = try XCTUnwrap(firstOptional)
+        let secondOptional = try await queue.enqueue(
             eventType: .pushPermissionChanged,
             appVersion: "1.2.3",
             properties: ["permission_state": "granted"]
-        ))
+        )
+        let second = try XCTUnwrap(secondOptional)
 
-        let batch = try XCTUnwrap(try await queue.nextBatch(for: "opaque-account-a"))
+        let batchOptional = try await queue.nextBatch(for: "opaque-account-a")
+        let batch = try XCTUnwrap(batchOptional)
         XCTAssertEqual(batch.events.map(\.eventID), [first.eventID, second.eventID])
 
         let encoder = JSONEncoder()
@@ -78,7 +84,8 @@ final class GhifTelemetryQueueTests: XCTestCase {
         XCTAssertFalse(payload.contains("phone_number"))
 
         try await queue.acknowledge(eventIDs: [first.eventID], for: "opaque-account-a")
-        XCTAssertEqual(await queue.snapshot().pendingEventCount, 1)
+        let snapshot = await queue.snapshot()
+        XCTAssertEqual(snapshot.pendingEventCount, 1)
     }
 
     func testQueueDropsOldestEventsWhenCountLimitIsReached() async throws {
@@ -93,9 +100,11 @@ final class GhifTelemetryQueueTests: XCTestCase {
         _ = try await enqueueAppOpen(queue, source: "notification")
         _ = try await enqueueAppOpen(queue, source: "deep_link")
 
-        let batch = try XCTUnwrap(try await queue.nextBatch(for: "account-a"))
+        let batchOptional = try await queue.nextBatch(for: "account-a")
+        let batch = try XCTUnwrap(batchOptional)
         XCTAssertEqual(batch.events.map(\.sequence), [2, 3])
-        XCTAssertEqual(await queue.snapshot().droppedEventCount, 1)
+        let snapshot = await queue.snapshot()
+        XCTAssertEqual(snapshot.droppedEventCount, 1)
     }
 
     func testExpiredEventsArePurged() async throws {
@@ -108,9 +117,11 @@ final class GhifTelemetryQueueTests: XCTestCase {
         )
         try await queue.bindAccount("account-a")
         _ = try await enqueueAppOpen(queue, at: now.addingTimeInterval(-61))
-        XCTAssertNil(try await queue.nextBatch(for: "account-a", now: now))
-        XCTAssertEqual(await queue.snapshot().pendingEventCount, 0)
-        XCTAssertEqual(await queue.snapshot().droppedEventCount, 1)
+        let batch = try await queue.nextBatch(for: "account-a", now: now)
+        XCTAssertNil(batch)
+        let snapshot = await queue.snapshot()
+        XCTAssertEqual(snapshot.pendingEventCount, 0)
+        XCTAssertEqual(snapshot.droppedEventCount, 1)
     }
 
     func testRetryBackoffIsBoundedAndHonorsRetryAfter() async throws {
@@ -125,18 +136,21 @@ final class GhifTelemetryQueueTests: XCTestCase {
         let snapshot = await queue.snapshot()
         XCTAssertEqual(snapshot.retryAttempt, 1)
         XCTAssertEqual(snapshot.nextAttemptAt?.timeIntervalSince(now), 900)
-        XCTAssertNil(try await queue.nextBatch(for: "account-a", now: now))
+        let batch = try await queue.nextBatch(for: "account-a", now: now)
+        XCTAssertNil(batch)
     }
 
     func testSequenceSurvivesProcessRecreation() async throws {
         let url = try temporaryStore()
         let firstQueue = try GhifTelemetryQueue(storageURL: url, enabled: true)
         try await firstQueue.bindAccount("account-a")
-        let first = try XCTUnwrap(try await enqueueAppOpen(firstQueue))
+        let firstOptional = try await enqueueAppOpen(firstQueue)
+        let first = try XCTUnwrap(firstOptional)
 
         let reopenedQueue = try GhifTelemetryQueue(storageURL: url, enabled: true)
         try await reopenedQueue.bindAccount("account-a")
-        let second = try XCTUnwrap(try await enqueueAppOpen(reopenedQueue))
+        let secondOptional = try await enqueueAppOpen(reopenedQueue)
+        let second = try XCTUnwrap(secondOptional)
         XCTAssertEqual(first.sequence, 1)
         XCTAssertEqual(second.sequence, 2)
     }
