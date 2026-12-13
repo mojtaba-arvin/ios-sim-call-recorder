@@ -166,6 +166,7 @@ jobs:
         run: |
           set -o pipefail
           swift test --package-path Packages/CallRecorderCore 2>&1 | tee swift-core.log
+          swift test --package-path Packages/GhifMobileClient 2>&1 | tee -a swift-core.log
       - name: Upload Swift test log
         if: always() && needs.classify.outputs.swift_ci == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
