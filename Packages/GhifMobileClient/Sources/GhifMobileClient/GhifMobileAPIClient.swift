@@ -220,9 +220,11 @@ public actor GhifMobileAPIClient {
             let refreshed: GhifStoredCredentials
             if latest.refreshToken != initial.refreshToken {
                 // Another concurrent request already rotated this one-time token.
-                refreshed = latest.expiresAt.timeIntervalSince(now()) <= 60
-                    ? try await rotateCredentials(using: latest.refreshToken)
-                    : latest
+                if latest.expiresAt.timeIntervalSince(now()) <= 60 {
+                    refreshed = try await rotateCredentials(using: latest.refreshToken)
+                } else {
+                    refreshed = latest
+                }
             } else {
                 refreshed = try await rotateCredentials(using: initial.refreshToken)
             }
