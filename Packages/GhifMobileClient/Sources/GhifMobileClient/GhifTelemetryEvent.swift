@@ -15,6 +15,7 @@ public enum GhifTelemetryEventType: String, Codable, Sendable {
 
 public enum GhifTelemetryEventError: Error, Equatable {
     case invalidSequence
+    case invalidEventTime
     case invalidAppVersion
     case invalidProperties
     case missingOperationID
