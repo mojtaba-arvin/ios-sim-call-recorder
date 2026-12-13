@@ -251,7 +251,7 @@ class GhifProfileBuildTests(unittest.TestCase):
                 return pinned_url.replace(SOURCE_COMMIT, "b" * 40)
 
             def read(self, limit):
-                self.fail("redirected content must not be read")
+                raise AssertionError("redirected content must not be read")
 
         with self.assertRaisesRegex(profile_builder.ProfileError, "pinned immutable URL"):
             profile_builder.fetch_pinned_file(
