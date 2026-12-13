@@ -318,6 +318,24 @@ class GhifProfileBuildTests(unittest.TestCase):
 
 
 class GhifBuildMetadataTests(unittest.TestCase):
+    def test_xcodegen_overlay_exposes_profile_provenance_to_app_and_extension(self) -> None:
+        overlay = (ROOT / "project.ghif.yml").read_text(encoding="utf-8")
+        build_script = (ROOT / "scripts/ios/build_ghif_simulator.sh").read_text(encoding="utf-8")
+        for key in (
+            "GHIF_BRAND_ID",
+            "GHIF_BRAND_PROFILE_REVISION",
+            "GHIF_BRAND_PROFILE_SOURCE_COMMIT",
+            "GHIF_BRAND_PROFILE_SHA256",
+            "GHIF_BRAND_ARCHIVE_SHA256",
+            "GHIF_BRAND_ON_PRIMARY_HEX",
+            "GHIF_BRAND_SECONDARY_HEX",
+            "GHIF_API_BASE_URL",
+            "GHIF_CLIENT_ID",
+        ):
+            with self.subTest(key=key):
+                self.assertIn(key, overlay)
+                self.assertIn(key, build_script)
+
     def test_pinned_profile_metadata_is_validated(self) -> None:
         archive = asset_archive()
         profile = valid_profile(archive)
