@@ -279,3 +279,35 @@ PR #45 (`fix/backend-consent-preflight`) was reviewed and squash-merged as `7bdf
 - **Local companion:** no new READY, repository-owned implementation slice is identified. Keep #200 deferred; do not add speculative features to create activity. Native Phone.app/SIM call-audio capture, physical-device acceptance, signing, marketplace acceptance and live provider acceptance remain unclaimed.
 
 No protected branch was rewritten, no required check was bypassed, and no release tag or external acceptance was inferred from CI.
+
+
+## Live execution reconciliation — 2026-12-13 (three independent product tracks)
+
+**Source snapshot:** `bbd875b9b774aad4b87ca7a499cb01b2fb6cf3e0` on protected `main`; see [December product direction](../PRODUCT_DIRECTION_2026-12.md) and [release readiness roadmap](../release/next-execution-roadmap.md) for the corresponding release/distribution disposition.
+
+### Local Companion — primary software product
+
+- Mainline implementation covers user-mediated import, private catalog/library, playback/seeking, export/share, delete, opt-in retention and recovery, with validation, privacy, accessibility and interruption/storage hardening.
+- No new READY repository-owned implementation slice was identified in the current #200 sweep. Do not invent feature work to keep the roadmap active.
+- Signed IPA, TestFlight, publisher GUI export and physical-device installation are separate owner-operated distribution activities, not hidden prerequisites for local software work.
+
+### App-owned VoIP/Conference — optional service
+
+- The app-owned two-party consent-first Conference path is independent of Native Phone/SIM capture and independent of the offline companion.
+- Software foundations and deterministic CI do not establish live Twilio account acceptance, deployed AWS staging, actual alert delivery, credential rotation/revocation or provider-side media deletion.
+- Keep #121/#122/#123/#149/#150 separately deferred/owner-gated. Sequence budget and notification approval (#123) before staging apply (#122), and only then authorized live account acceptance (#121). Do not incur spend or place paid calls without explicit owner approval, legal disclosure approval and authorized test participants.
+
+### Native SIM-call and accessory research — evidence only
+
+- #18's merged PR #268 documents public iOS call handoff and platform capture boundaries; it does not prove carrier merge.
+- #3's merged PR #269 documents an HFP ESP32/ESP-IDF prototype candidate; physical board/iPhone tests remain open.
+- #20's merged PR #271 ranks USB Audio Class and acoustic speakerphone candidates; physical signal-path tests remain open.
+- #2 is downstream of #18. #48 owns market/customer/legal go/no-go. #127 is downstream of #48's selected market and lawful test basis. Do not claim a native SIM pathway until the exact physical compatibility tuple passes repeated two-way audio acceptance.
+
+### Other optional lanes
+
+- #190 Remote Vault remains optional until stable immutable contract v1 and exact conformance.
+- #247/#248 remain optional Ghif lanes gated by Ghif-owned production identity/assets and stable upstream API/event contracts.
+- No branch or issue count target overrides preserving unique work, issue-linked branches and exact-head CI.
+
+**Execution stop rule:** continue only with a specific READY repository-owned task. Keep the three product tracks independent; do not use physical-device, signing, marketplace, live-provider or owner-account prerequisites to block unrelated local-companion software work.
