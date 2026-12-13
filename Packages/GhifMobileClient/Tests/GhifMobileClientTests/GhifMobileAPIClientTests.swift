@@ -345,7 +345,8 @@ final class GhifMobileAPIClientTests: XCTestCase {
         } catch {
             XCTAssertEqual(error as? GhifMobileAPIError, .notAuthenticated)
         }
-        XCTAssertTrue((await transport.recordedRequests()).isEmpty)
+        let requests = await transport.recordedRequests()
+        XCTAssertTrue(requests.isEmpty)
     }
 
     func testDeviceListUsesAuthenticatedOwnerScopedRoute() async throws {
