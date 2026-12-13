@@ -37,8 +37,8 @@ MAX_COMPRESSION_RATIO = 100
 IOS_ASSET_DESTINATION = Path("Apps/Ghif/Resources/BrandAssets.xcassets")
 STANDALONE_BUNDLE_ID = "com.mojtabaarvin.callrecorder"
 STANDALONE_APP_GROUP = "group.com.mojtabaarvin.callrecorder"
-PROFILE_REVISION_RE = re.compile(r"^[0-9]{4}\.[0-9]{2}\.[1-9][0-9]*$")
-IDENTIFIER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.-]{1,254}$")
+PROFILE_REVISION_RE = re.compile(r"^[0-9]{4}\.(?:0[1-9]|1[0-2])\.[1-9][0-9]*$")
+IDENTIFIER_RE = re.compile(r"^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$")
 CLIENT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
@@ -140,6 +140,8 @@ def validate_profile(profile: Any) -> dict[str, Any]:
     display_name = _string(profile["displayName"], "displayName", maximum=30)
     if not display_name:
         raise ProfileError("displayName must not be empty")
+    if "$(" in display_name:
+        raise ProfileError("displayName must not contain Xcode build-setting expansion syntax")
 
     platforms = _object(profile["platforms"], "platforms", {"android", "ios"})
     android = _object(platforms["android"], "platforms.android", {"applicationId"})
@@ -188,8 +190,12 @@ def validate_profile(profile: Any) -> dict[str, Any]:
             raise ProfileError("runtime.ghifApiBaseUrl and runtime.ghifClientId must be supplied together")
         api_url = _string(runtime["ghifApiBaseUrl"], "runtime.ghifApiBaseUrl", maximum=2048)
         parsed = urllib.parse.urlsplit(api_url)
-        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
-            raise ProfileError("runtime.ghifApiBaseUrl must be an HTTPS origin or base path without credentials, query or fragment")
+        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment or "$(" in api_url:
+            raise ProfileError("runtime.ghifApiBaseUrl must be a literal HTTPS origin or base path without credentials, build-setting syntax, query or fragment")
+        try:
+            parsed.port
+        except ValueError as exc:
+            raise ProfileError("runtime.ghifApiBaseUrl contains an invalid port") from exc
         _string(runtime["ghifClientId"], "runtime.ghifClientId", maximum=128)
         if not CLIENT_ID_RE.fullmatch(runtime["ghifClientId"]):
             raise ProfileError("runtime.ghifClientId contains unsupported characters")
@@ -208,8 +214,12 @@ def validate_profile(profile: Any) -> dict[str, Any]:
     if "baseUrl" in remote_vault:
         base_url = _string(remote_vault["baseUrl"], "features.remoteVault.baseUrl", maximum=2048)
         parsed = urllib.parse.urlsplit(base_url)
-        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
-            raise ProfileError("features.remoteVault.baseUrl must be an HTTPS base URL")
+        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment or "$(" in base_url:
+            raise ProfileError("features.remoteVault.baseUrl must be a literal HTTPS base URL")
+        try:
+            parsed.port
+        except ValueError as exc:
+            raise ProfileError("features.remoteVault.baseUrl contains an invalid port") from exc
     if "contractVersion" in remote_vault:
         _string(remote_vault["contractVersion"], "features.remoteVault.contractVersion", maximum=64)
 
