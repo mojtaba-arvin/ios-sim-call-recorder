@@ -17,11 +17,55 @@
 - [Apple CallKit](https://developer.apple.com/documentation/callkit) provides the system calling interface and coordinates an app's VoIP services. It is not a public native Phone-call recording API.
 - [UIKit URL opening](https://developer.apple.com/documentation/uikit/uiscene/open%28_%3Aoptions%3Acompletionhandler%3A%29) supports the `tel` scheme by handing the URL to the system app. It does not expose an API to merge calls or read Phone-call audio.
 - [Default calling app guidance](https://developer.apple.com/documentation/CallKit/Preparing-your-app-to-be-the-default-calling-app) describes the iOS 18.2+ default-calling-app entitlement and VoIP fallback behavior; it is not a permission to intercept the native Phone app.
-- [Default calling app guidance](https://developer.apple.com/documentation/CallKit/Preparing-your-app-to-be-the-default-calling-app) describes the iOS 18.2+ default-calling-app entitlement and VoIP fallback behavior; it is not a permission to intercept the native Phone app.
 - [Apple iPhone call recording guide](https://support.apple.com/guide/iphone/record-and-transcribe-a-call-iph57c6590e9/27/ios/27) documents built-in recording in select regions and explicitly excludes the EU, Iran and Oman in the current guide.
 - [App Store Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) section 2.5.14 requires explicit consent and a clear visual and/or audible indication when recording user activity.
 
 **Engineering consequence:** device model, iOS build, region, language, carrier, SIM setup, roaming, Wi-Fi Calling, VoLTE and call direction remain explicit compatibility dimensions. A feature appearing on one device or region does not establish universal support. Physical-device testing is mandatory.
+
+### Native Phone handoff and audio-access contract — reviewed 2026-12-13
+
+This section closes the public-API research slice of Issue #18. It documents platform contracts only; it is not a carrier-merge or physical-device result.
+
+| Claim | Classification | Evidence and consequence |
+|---|---|---|
+| `tel:` is a system handoff, not a call-control API. | DOCUMENTED | UIKit lists `tel` as a supported URL scheme. `UIApplication.open(_:options:completionHandler:)` asks iOS to open the URL in its registered handler. Its Boolean result reports whether the URL was opened; it does not report that a call connected, that a second call was added, or that a carrier merge succeeded. |
+| A third-party app cannot use the `tel:` handoff to programmatically merge carrier calls. | DOCUMENTED API BOUNDARY | The documented URL-opening contract exposes no call-session or merge operation. The app must treat Phone UI actions (add call, return to call, merge) as user-operated carrier/Phone behavior; the app has no supported merge result to trust. |
+| CallKit is for the app's own VoIP calling service. | DOCUMENTED | Apple describes CallKit as the system calling UI and coordination layer for an app's VoIP services. It does not grant access to the Phone app's native cellular media stream. |
+| An app cannot capture the microphone while another app hosts a call. | DOCUMENTED | Apple's `AVAudioSession.setActive` documentation says playback may be activated while another app hosts a call, but the app is not permitted to capture that call's microphone; `record` / `playAndRecord` activation fails with insufficient priority in that state. |
+| Microphone injection is not call-audio capture. | DOCUMENTED | The newer `AVAudioSession` microphone-injection API can add the app's spoken audio to another app's microphone input stream when available and when the person permits it. It is an output/injection capability, not a receive path for the remote participant or a recording entitlement. |
+| Native Phone audio remains inaccessible through public third-party APIs. | APPLE DTS CONFIRMATION | Apple's Developer Technical Support response states that a third-party app has no supported API to access live audio from a call it does not carry. This independently reinforces the documented framework boundary. |
+
+#### Supported manual-merge experiment
+
+The only software-initiated step in the proposed native-SIM experiment is handing a sanitized `tel:` URL to iOS. The remainder is a manual, user-observed carrier workflow:
+
+1. The user starts or answers the intended cellular call in Phone.
+2. The user returns to the recorder app only if the OS permits it and explicitly starts the second-leg handoff to the test conference number.
+3. iOS hands the `tel:` URL to its system handler. A successful `open` completion is recorded only as **HANDOFF_REQUEST_ACCEPTED**, never as **CALL_CONNECTED**.
+4. The user operates Phone's in-call controls to add the second call and request Merge when the carrier exposes that control.
+5. The user records whether Merge is available and what Phone visibly reports. The app must not claim to observe or control the merge.
+6. Only a provider-side recording plus independent audio analysis can establish whether the provider received local and remote speech. A successful UI merge, provider participant state, or stereo channel count alone is insufficient.
+
+For every physical run, retain the exact iPhone model, iOS build, region, carrier, plan, SIM configuration, VoLTE/Wi-Fi Calling state, call direction, network route, merge availability, provider participant topology and media-analysis result. Use test numbers and consenting participants only; keep raw audio, phone numbers and provider identifiers out of public artifacts.
+
+#### Implementation constraints
+
+- Do not add a CallKit dependency or `CXCallObserver` as a purported native-SIM capture/merge solution.
+- Do not infer successful call setup or merge from `UIApplication.open` returning `true`.
+- Do not use `AVAudioSession` microphone injection as evidence of receive-side audio access.
+- Keep the local import/library workflow independent of Phone, carrier and provider state.
+- Any future UI should describe the second-leg handoff and manual Phone interaction honestly, and represent unknown merge/media outcomes as unknown.
+
+#### Primary sources reviewed 2026-12-13
+
+- [UIApplication.open(_:options:completionHandler:)](https://developer.apple.com/documentation/uikit/uiapplication/open(_:options:completionhandler:)) — supported URL schemes and asynchronous handoff result.
+- [CallKit](https://developer.apple.com/documentation/callkit) — scope is the system calling UI and coordination for an app's VoIP services.
+- [AVAudioSession](https://developer.apple.com/documentation/avfaudio/avaudiosession) — audio-session ownership, routing, interruptions and microphone injection.
+- [AVAudioSession.setActive(_:options:)](https://developer.apple.com/documentation/avfaudio/avaudiosession/setactive(_:options:)) — explicit restriction on capturing the microphone while another app hosts a call.
+- [Adding synthesized speech to calls](https://developer.apple.com/documentation/avfaudio/adding-synthesized-speech-to-calls) — injection is user-permitted speech input, not receive-side capture.
+- [Apple Developer Forums — third-party access to live audio from a call it isn't carrying](https://developer.apple.com/forums/thread/841340) — Apple DTS response, accessed 2026-12-13.
+
+**Confidence:** HIGH for the documented public-API boundary; NONE for carrier-specific add-call/merge availability or end-to-end media delivery, which remain physical-device experiments under Issue #18.
 
 ## Provider comparison
 
