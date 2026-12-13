@@ -237,6 +237,54 @@ class GhifAssetArchiveTests(unittest.TestCase):
 
 
 class GhifProfileBuildTests(unittest.TestCase):
+    def test_pinned_fetch_rejects_same_host_redirect_to_another_commit(self) -> None:
+        pinned_url = profile_builder.raw_url("mojtaba-arvin/ghif", SOURCE_COMMIT, PROFILE_PATH)
+
+        class RedirectedResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return None
+
+            def geturl(self):
+                return pinned_url.replace(SOURCE_COMMIT, "b" * 40)
+
+            def read(self, limit):
+                self.fail("redirected content must not be read")
+
+        with self.assertRaisesRegex(profile_builder.ProfileError, "pinned immutable URL"):
+            profile_builder.fetch_pinned_file(
+                pinned_url,
+                profile_builder.MAX_PROFILE_BYTES,
+                "brand profile",
+                opener=lambda request, timeout: RedirectedResponse(),
+            )
+
+    def test_pinned_fetch_accepts_the_exact_immutable_url(self) -> None:
+        pinned_url = profile_builder.raw_url("mojtaba-arvin/ghif", SOURCE_COMMIT, PROFILE_PATH)
+
+        class PinnedResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return None
+
+            def geturl(self):
+                return pinned_url
+
+            def read(self, limit):
+                return b"profile"
+
+        result = profile_builder.fetch_pinned_file(
+            pinned_url,
+            profile_builder.MAX_PROFILE_BYTES,
+            "brand profile",
+            opener=lambda request, timeout: PinnedResponse(),
+        )
+        self.assertEqual(result, b"profile")
+
     def test_prepare_and_build_fetches_profile_and_archive_from_same_commit(self) -> None:
         archive = asset_archive()
         profile = valid_profile(archive)
