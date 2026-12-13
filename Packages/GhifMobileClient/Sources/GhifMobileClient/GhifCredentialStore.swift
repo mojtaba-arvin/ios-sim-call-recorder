@@ -5,12 +5,12 @@ import Security
 #endif
 
 /// Internal credential representation. It is never exposed in telemetry or logs.
-public struct GhifStoredCredentials: Codable, Sendable {
-    public let accessToken: String
-    public let refreshToken: String
-    public let expiresAt: Date
+struct GhifStoredCredentials: Codable, Sendable {
+    let accessToken: String
+    let refreshToken: String
+    let expiresAt: Date
 
-    public init(tokenSet: GhifTokenSet) {
+    init(tokenSet: GhifTokenSet) {
         accessToken = tokenSet.accessToken
         refreshToken = tokenSet.refreshToken
         expiresAt = tokenSet.expiresAt
@@ -23,13 +23,13 @@ public struct GhifStoredCredentials: Codable, Sendable {
     }
 }
 
-public protocol GhifCredentialStore: Sendable {
+protocol GhifCredentialStore: Sendable {
     func load() throws -> GhifStoredCredentials?
     func save(_ credentials: GhifStoredCredentials) throws
     func clear() throws
 }
 
-public enum GhifCredentialStoreError: Error, Equatable {
+enum GhifCredentialStoreError: Error, Equatable {
     case keychainUnavailable
     case invalidService
     case keychainFailure(Int32)
@@ -37,11 +37,11 @@ public enum GhifCredentialStoreError: Error, Equatable {
 }
 
 /// Stores session tokens as a non-synchronizable, device-only Keychain item.
-public final class KeychainGhifCredentialStore: GhifCredentialStore, @unchecked Sendable {
+final class KeychainGhifCredentialStore: GhifCredentialStore, @unchecked Sendable {
     private let service: String
     private let account = "ghif.mobile.session.v1"
 
-    public init(service: String = "com.ghif.mobile.session") throws {
+    init(service: String = "com.ghif.mobile.session") throws {
         guard !service.isEmpty, service.count <= 255 else {
             throw GhifCredentialStoreError.invalidService
         }
@@ -58,7 +58,7 @@ public final class KeychainGhifCredentialStore: GhifCredentialStore, @unchecked 
         ]
     }
 
-    public func load() throws -> GhifStoredCredentials? {
+    func load() throws -> GhifStoredCredentials? {
         var request = query
         request[kSecReturnData as String] = kCFBooleanTrue
         request[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -79,7 +79,7 @@ public final class KeychainGhifCredentialStore: GhifCredentialStore, @unchecked 
         }
     }
 
-    public func save(_ credentials: GhifStoredCredentials) throws {
+    func save(_ credentials: GhifStoredCredentials) throws {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         let data = try encoder.encode(credentials)
@@ -103,7 +103,7 @@ public final class KeychainGhifCredentialStore: GhifCredentialStore, @unchecked 
         }
     }
 
-    public func clear() throws {
+    func clear() throws {
         let status = SecItemDelete(query as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else {
             throw GhifCredentialStoreError.keychainFailure(status)
