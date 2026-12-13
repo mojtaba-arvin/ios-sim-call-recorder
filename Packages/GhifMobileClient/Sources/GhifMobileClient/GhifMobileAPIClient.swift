@@ -19,8 +19,8 @@ private struct GhifAPIErrorEnvelope: Decodable {
     let error: String
 }
 
-/// Version-pinned OTP/session/device adapter. Tokens are persisted only through
-/// the injected credential store; request bodies and headers are never logged.
+/// Version-pinned OTP/session/device adapter. Tokens are persisted only in the
+/// device-only Keychain; request bodies and headers are never logged.
 public actor GhifMobileAPIClient {
     private let baseURL: URL
     private let transport: any GhifHTTPTransport
