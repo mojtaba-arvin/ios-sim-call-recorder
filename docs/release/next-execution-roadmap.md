@@ -277,3 +277,13 @@ No release tag was created, no paid infrastructure or provider calls were initia
 - The local companion can be developed and tested independently of signed distribution, marketplace packaging, Ghif, Remote Vault, AWS and Twilio.
 
 **Publication decision:** no tag, GitHub Release, signed IPA, TestFlight upload, SibApp export or Sibche submission was created or triggered in this reconciliation.
+
+
+### Next execution order — 2026-12-13
+
+1. **PR #273 / Issue #247:** finish Release Preflight on synchronized head `e38e1ff8e50204f90127fcae1646b3d1a85dc733`. Keep the PR open until an independent human security review is completed. After review, merge only if all required checks are green and the reviewed head is unchanged.
+2. **Ghif branded build:** obtain the actual Ghif-owned bundle ID, App Group/Keychain/background-session identifiers, relevant URL/APNs entitlements, logo/icon archive and SHA-256, approved accent colors, and approved runtime API base URL/client ID. Then run the pinned profile builder and record the exact resulting build evidence. Do not substitute invented production values.
+3. **Ghif integration / Issue #248:** wait for stable, versioned Ghif #174/#175 contracts before implementing auth/device/event adapters. Preserve the offline path and do not infer routes or telemetry semantics from draft documentation.
+4. **Accessory research / Issues #3 and #20:** keep both deferred until authorized physical iPhone/accessory test tuples are available. Run repeatable local/remote speech checks and preserve device, firmware, route and diagnostic evidence; do not claim hardware acceptance from simulator CI.
+5. **Remote Vault / Issue #190:** keep production sync disabled until stable immutable v1 is published, then re-pin and rerun exact-version conformance.
+6. **Distribution:** no signing, TestFlight, SibApp/Sibche publication or release tag is authorized by these engineering changes. Those remain separate owner-operated decisions.

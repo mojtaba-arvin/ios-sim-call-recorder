@@ -311,3 +311,12 @@ No protected branch was rewritten, no required check was bypassed, and no releas
 - No branch or issue count target overrides preserving unique work, issue-linked branches and exact-head CI.
 
 **Execution stop rule:** continue only with a specific READY repository-owned task. Keep the three product tracks independent; do not use physical-device, signing, marketplace, live-provider or owner-account prerequisites to block unrelated local-companion software work.
+
+
+### Execution checkpoint — 2026-12-13
+
+- Branch inventory and open-PR inventory were paginated to completion and reconciled with direct ref lookups. The superseded non-HFP research branch was deleted only after its changed path was proven identical to main; no unique tree content was discarded. PR #270 remains the historical supersession record, and issue #200 holds the exact Gateway result and non-atomic delete limitation.
+- PR #273 is the sole active product implementation PR. It was synchronized through Gateway GH-020 to main (`behind_by=0`, `mergeable=true`). Its current synchronized head is `e38e1ff8e50204f90127fcae1646b3d1a85dc733`; exact-head Release Preflight is pending.
+- #247 now has a reusable pinned profile/archive build path with strict profile, URL, ZIP, PNG and workspace validation. The code does not supply production Ghif identity or assets. Remaining owner inputs are the registered bundle ID, App Group/Keychain/background-session namespaces, relevant URL/APNs entitlements, real icon/logo archive and digest, approved colors, and approved API base URL/client ID. Signing and distribution remain separate owner actions.
+- PR #273 is high-risk build-input/supply-chain code and must remain unmerged until an independent human security review is recorded. Do not treat automated self-review or a passing simulator matrix as that approval.
+- #248 remains blocked on Ghif's stable OTP/session/device and product-event contracts (#174/#175); do not invent endpoints or event schemas. #190 remains deferred on Remote Vault stable immutable v1. #3/#20 remain deferred on repeatable physical-device two-way audio evidence.
