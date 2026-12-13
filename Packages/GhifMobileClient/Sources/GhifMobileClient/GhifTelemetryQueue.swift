@@ -175,7 +175,7 @@ public actor GhifTelemetryQueue {
         state.nextSequence += 1
         state.events.append(event)
         purgeExpired(now: now)
-        trimToLimits()
+        try trimToLimits()
         try persist()
         return event
     }
@@ -271,7 +271,7 @@ public actor GhifTelemetryQueue {
 
     private func encodedEventBytes() throws -> Int {
         try state.events.reduce(0) { partial, event in
-            partial + encode(event).count
+            partial + (try encode(event)).count
         }
     }
 
