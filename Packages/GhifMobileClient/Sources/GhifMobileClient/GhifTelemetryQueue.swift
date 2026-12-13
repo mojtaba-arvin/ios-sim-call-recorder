@@ -33,12 +33,12 @@ public struct GhifTelemetryQueueLimits: Sendable {
         maximumBatchBytes: Int = 65_536,
         maximumRetryDelay: TimeInterval = 15 * 60
     ) {
-        self.maximumEvents = max(1, maximumEvents)
-        self.maximumBytes = max(1, maximumBytes)
-        self.maximumAge = max(1, maximumAge)
+        self.maximumEvents = min(500, max(1, maximumEvents))
+        self.maximumBytes = min(1_048_576, max(1, maximumBytes))
+        self.maximumAge = min(7 * 24 * 60 * 60, max(1, maximumAge))
         self.maximumBatchEvents = min(50, max(1, maximumBatchEvents))
         self.maximumBatchBytes = min(65_536, max(1, maximumBatchBytes))
-        self.maximumRetryDelay = max(1, maximumRetryDelay)
+        self.maximumRetryDelay = min(15 * 60, max(1, maximumRetryDelay))
     }
 }
 
