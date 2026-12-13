@@ -17,7 +17,7 @@ A dedicated accessory is a distinct architecture. In the Bluetooth Hands-Free Pr
 
 Why this platform:
 - Espressif publishes an HFP Client API for the ESP32 target and an official `bluetooth/bluedroid/classic_bt/hfp_hf` example.
-- The HFP Client API exposes an incoming audio-data callback for Voice-over-HCI and an API to send audio frames back to the Audio Gateway. It also exposes the negotiated audio state and preferred frame size.
+- For the first PCM-tap prototype, configure the HCI audio data path with Espressif's internal-codec callbacks: `esp_hf_client_register_data_callback(incoming, outgoing)`. The official HF example registers separate receive and transmit callbacks; the receive callback gets AG-to-HF audio and the transmit callback supplies HF-to-AG audio. This is preferable for two-track PCM capture to the external-codec callback, which exposes HCI synchronous payload buffers and requires explicit codec handling. The API also exposes negotiated audio state and frame sizing.
 - Espressif's example documents CVSD and mSBC codec paths and the distinction between the PCM and Voice-over-HCI data paths.
 - The original ESP32 target supports Bluetooth Classic HFP; do not substitute BLE-only ESP32 variants for this HFP prototype.
 - A prototype board must expose an I2S-compatible microphone/audio codec path and enough nonvolatile or removable storage for a bounded local recording buffer. The exact board/codec combination is intentionally not selected until its pinout, codec driver, power and storage behavior are checked.
@@ -39,11 +39,11 @@ ESP32 accessory / Hands-Free unit (HF)
       |                                  |
 AG -> HF received audio                  HF microphone -> AG transmitted audio
       |                                  |
-Voice-over-HCI incoming callback         I2S microphone / codec ADC
+registered HCI receive callback          I2S microphone / codec ADC
       |                                  |
-bounded RX queue                         timestamped TX PCM/frame queue
+remote/downlink PCM queue                 registered HCI transmit callback
       |                                  |
-local recording writer <-----------------+
+separate timestamped tracks -> local recording writer
       |
 encrypted/controlled local file
       |
@@ -74,7 +74,7 @@ The HFP audio connection and the app-to-accessory file-transfer channel are sepa
 - Bluetooth SIG HFP 1.10 (adopted 2025-12-15) defines the Audio Gateway as the device providing the audio gateway for input and output (typically a cellular phone) and the HF as its remote audio input/output mechanism.
 - HFP establishes a service-level control connection and a separate synchronous audio connection. The presence of the control connection alone does not prove that the audio connection is active.
 - HFP supports one audio connection per service-level connection at a time. Codec negotiation and actual audio-link establishment must be recorded for every run.
-- Espressif's documented HFP Client Voice-over-HCI path exposes received HCI synchronous audio payloads and permits audio frames to be sent back to the AG. The callback reports bad-frame state; buffers must be copied/handled before the callback returns.
+- Espressif's official HF example has two HCI data callbacks: an incoming callback for audio received from the AG and an outgoing callback that supplies audio sent from the HF to the AG. Use the internal-codec callback path for the first PCM capture experiment; do not confuse it with the external-codec callback, which exposes HCI synchronous payload buffers and requires codec-aware handling. Validate the actual sample format, rate and codec on the pinned build.
 - The documented Espressif example supports CVSD and mSBC paths. Do not assume a codec, sample rate, bitrate, channel count, or quality level without recording the negotiated state.
 - The HFP specification defines a voice link and call-control interoperability. It does not define an app-facing recording file API, a privacy-consent workflow, a durable recording format, or a method for an iOS app to download the accessory's local files.
 
@@ -102,7 +102,8 @@ The first hardware test must use a test SIM/number and consenting participants. 
 
 - [Bluetooth SIG Hands-Free Profile v1.10](https://docs.bluetooth.com/download/hfp_v1-10_showing_changes_since_hfp_v1-9/) — roles, audio connection setup, transfer and codec negotiation.
 - [Espressif ESP-IDF v6.0.2 HFP Client API](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/bluetooth/esp_hf_client.html) — Voice-over-HCI incoming audio callback and outgoing frame API.
-- [Espressif HFP HF example](https://github.com/espressif/esp-idf/tree/v6.0.2/examples/bluetooth/bluedroid/classic_bt/hfp_hf) — documented HF client sample and CVSD/mSBC data-path configuration.
+- [Espressif HFP HF example (release/v6.0)](https://github.com/espressif/esp-idf/tree/release/v6.0/examples/bluetooth/bluedroid/classic_bt/hfp_hf) — internal-codec receive/transmit callbacks and CVSD/mSBC data-path configuration.
+- [Espressif HFP Client API header (release/v6.0)](https://github.com/espressif/esp-idf/blob/release/v6.0/components/bt/host/bluedroid/api/include/api/esp_hf_client_api.h) — `esp_hf_client_register_data_callback` and related HFP client interfaces.
 - [Apple AVAudioSession allowBluetoothHFP](https://developer.apple.com/documentation/avfaudio/avaudiosession/categoryoptions-swift.struct/allowbluetoothhfp) — HFP input routing for the app's own record/playAndRecord session.
 - [Apple AVAudioSession setActive](https://developer.apple.com/documentation/avfaudio/avaudiosession/setactive%28_%3Aoptions%3A%29) — restriction on capturing microphone audio while another app hosts a call.
 - [Apple External Accessory](https://developer.apple.com/documentation/externalaccessory) — MFi accessory communication boundary.
