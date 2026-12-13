@@ -39,9 +39,12 @@ public final class KeychainGhifInstallationIdentifierStore: GhifInstallationIden
 
         var result: CFTypeRef?
         let status = SecItemCopyMatching(request as CFDictionary, &result)
-        if status == errSecSuccess, let data = result as? Data,
-           let value = String(data: data, encoding: .utf8),
-           UUID(uuidString: value) != nil {
+        if status == errSecSuccess {
+            guard let data = result as? Data,
+                  let value = String(data: data, encoding: .utf8),
+                  UUID(uuidString: value) != nil else {
+                throw GhifCredentialStoreError.corruptCredentials
+            }
             return value
         }
         guard status == errSecItemNotFound else {
