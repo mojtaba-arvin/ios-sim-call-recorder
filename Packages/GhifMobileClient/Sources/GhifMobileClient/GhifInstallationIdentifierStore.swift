@@ -66,7 +66,7 @@ final class KeychainGhifInstallationIdentifierStore: GhifInstallationIdentifierS
         return identifier
     }
     #else
-    public func loadOrCreate() throws -> String {
+    func loadOrCreate() throws -> String {
         throw GhifCredentialStoreError.keychainUnavailable
     }
     #endif
