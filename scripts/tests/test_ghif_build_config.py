@@ -33,6 +33,36 @@ class GhifBuildConfigurationTests(unittest.TestCase):
             create_test_brand_assets(root)
             validate_configuration(test_environment(), root)
 
+    def test_display_name_rejects_xcode_build_setting_expansion(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            environment = test_environment()
+            environment["GHIF_DISPLAY_NAME"] = "$(PRODUCT_NAME)"
+            with self.assertRaisesRegex(ValueError, "GHIF_DISPLAY_NAME"):
+                validate_configuration(environment, Path(temporary))
+
+    def test_profile_api_url_rejects_invalid_port(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            environment = test_environment()
+            environment.update(
+                {
+                    "GHIF_BRAND_ASSETS_MODE": "provided",
+                    "GHIF_BUNDLE_IDENTIFIER": "com.ghif.ios",
+                    "GHIF_APP_GROUP_IDENTIFIER": "group.com.ghif.ios",
+                    "GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE": "com.ghif.ios.keychain",
+                    "GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER": "com.ghif.ios.background",
+                    "GHIF_BRAND_PROFILE_REVISION": "2026.12.1",
+                    "GHIF_BRAND_PROFILE_SOURCE_COMMIT": "a" * 40,
+                    "GHIF_BRAND_PROFILE_SHA256": "b" * 64,
+                    "GHIF_BRAND_ARCHIVE_SHA256": "c" * 64,
+                    "GHIF_BRAND_ON_PRIMARY_HEX": "#FFFFFF",
+                    "GHIF_BRAND_SECONDARY_HEX": "#000000",
+                    "GHIF_API_BASE_URL": "https://api.ghif.invalid:99999/v1",
+                    "GHIF_CLIENT_ID": "ios-ci",
+                }
+            )
+            with self.assertRaisesRegex(ValueError, "invalid port"):
+                validate_configuration(environment, Path(temporary))
+
     def test_missing_identity_inputs_fail_clearly(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             environment = test_environment()
