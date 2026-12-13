@@ -187,3 +187,12 @@ This addendum supersedes the 2026-12-11 live reconciliation above. The release r
 - #200 remains the deferred execution index; do not create speculative issues or conflate owner/third-party actions with local-app software blockers.
 
 No AWS resource was provisioned, no Twilio/PSTN call was made, no signing secret was used, no physical-device acceptance was inferred, and no protected branch or required check was bypassed.
+
+
+## Execution reconciliation — 2026-12-13
+
+- PR #272 merged at `101a35ee40534fd231cca237cdf28e4b57f1c80a`; PR #274 merged at `91c978d8c786eee2de4476bdcd42bccd7b250966`. The latter aligns the repository's Gateway lock/capability documentation to `0.1.0-rc.2`; the target instance was requalified with the permissions required for branch update and guarded deletion.
+- The superseded non-HFP research ref was deleted through Gateway GH-005 request [#5065](https://github.com/mojtaba-arvin/github-agent-gateway/issues/5065). Its only changed tree path was already present on main; the result confirms `changed_paths_preserved=true`, `unique_content_discarded=false`, and the post-operation ref lookup returned 404. The closed PR #270 and issue #200 audit comment preserve the history. GitHub's delete-ref endpoint is not atomic with the preceding SHA check (`atomic_sha_guard=false`); the exact branch/default SHA guards were recorded.
+- PR #273 is the only active product implementation PR. Gateway GH-020 synchronized it to current main without rewriting history: head `e38e1ff8e50204f90127fcae1646b3d1a85dc733`, base `91c978d8c786eee2de4476bdcd42bccd7b250966`, `behind_by=0`, `mergeable=true`. The synchronized-head Release Preflight is pending.
+- PR #273 adds the pinned profile-driven Ghif build path and hardened validation, but it does not invent or supply Ghif-owned production identifiers, entitlements, runtime API configuration or brand assets. Because it is high-risk supply-chain/build-input code, an independent human security review is required before merge; automated self-review and green CI are not substitutes.
+- #3 and #20 remain deferred for physical-device/accessory evidence. #248 remains gated on stable Ghif #174/#175 contracts. #190 remains optional until Remote Vault stable immutable v1. No signing, TestFlight, marketplace submission, physical-device acceptance or product release is implied by these repository changes.
