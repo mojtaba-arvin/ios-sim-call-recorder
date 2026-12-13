@@ -348,7 +348,7 @@ class GhifBuildMetadataTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             catalog = root / "Apps/Ghif/Resources/BrandAssets.xcassets"
-            catalog.mkdir(parents=True)
+            catalog.parent.mkdir(parents=True)
             extracted = profile_builder.verify_and_extract_archive(
                 archive,
                 hashlib.sha256(archive).hexdigest(),
