@@ -280,7 +280,7 @@ public struct GhifUploadSession: Decodable, Sendable {
               status == "finalizing" || status == "completed" || status == "cancelled" ||
               status == "expired" || status == "failed",
               contentType == "audio/wav",
-              (16...536_870_912).contains(expectedSize),
+              (Int64(16)...Int64(536_870_912)).contains(expectedSize),
               partSize >= 16,
               expectedParts == expectedPartCount,
               expectedSha256.range(of: #"^[a-f0-9]{64}$"#, options: .regularExpression) != nil,
