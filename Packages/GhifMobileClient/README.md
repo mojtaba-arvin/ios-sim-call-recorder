@@ -43,9 +43,9 @@ The package provides OTP/session/device client primitives, resumable checksummed
 The local product Compose stack publishes only the GHif API on loopback. Build the native Ghif Simulator target with the explicit debug-only exception:
 
 \`\`\`sh
-GHIF_API_BASE_URL=http://127.0.0.1:8080 \\
-GHIF_CLIENT_ID=ghif-local-mobile-client \\
-GHIF_API_ALLOW_LOCAL_HTTP=true \\
+GHIF_API_BASE_URL=http://127.0.0.1:8080 \
+GHIF_CLIENT_ID=ghif-local-mobile-client \
+GHIF_API_ALLOW_LOCAL_HTTP=true \
 scripts/ios/build_ghif_simulator.sh
 \`\`\`
 
