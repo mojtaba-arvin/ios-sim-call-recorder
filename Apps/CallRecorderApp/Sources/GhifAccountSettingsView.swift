@@ -1,5 +1,7 @@
+import AVFoundation
 import GhifMobileClient
 import SwiftUI
+import UniformTypeIdentifiers
 
 @MainActor
 struct GhifAccountSettingsView: View {
@@ -13,6 +15,11 @@ struct GhifAccountSettingsView: View {
     @State private var isWorking = false
     @State private var status = ""
     @State private var isError = false
+    @State private var isImportingRecording = false
+    @State private var pendingUploadURL: URL?
+    @State private var recordingID: UUID?
+    @State private var processingStatus: GhifRecordingProcessingStatus?
+    @State private var processingResult: GhifRecordingProcessingResult?
 
     private var apiClient: GhifMobileAPIClient? {
         GhifTelemetryAppServices.apiClient
@@ -53,6 +60,50 @@ struct GhifAccountSettingsView: View {
                 }
             }
 
+
+            if sessionID != nil {
+                Section("Recordings in Ghif") {
+                    Text("Upload a WAV recording through the versioned Ghif API. The app never connects to VoxPipe directly.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Button("Choose WAV recording") {
+                        isImportingRecording = true
+                    }
+                    .disabled(isWorking)
+                    .accessibilityIdentifier("ghif.chooseRecording")
+                    if pendingUploadURL != nil {
+                        Button("Resume pending upload") {
+                            Task { await uploadRecording(from: pendingUploadURL, copyToQueue: false) }
+                        }
+                        .disabled(isWorking)
+                        .accessibilityIdentifier("ghif.resumeRecordingUpload")
+                    }
+                    if let recordingID {
+                        Text("Recording ID: " + recordingID.uuidString.lowercased())
+                            .font(.caption)
+                            .textSelection(.enabled)
+                        Text("Processing: " + (processingResult?.state ?? processingStatus?.state ?? "not checked"))
+                            .font(.footnote)
+                        Button("Refresh transcript") {
+                            Task { await refreshRecordingResult(waitForCompletion: false) }
+                        }
+                        .disabled(isWorking)
+                        .accessibilityIdentifier("ghif.refreshTranscript")
+                        if let transcript = processingResult?.result {
+                            Text("Transcript (" + transcript.language + ")")
+                                .font(.headline)
+                            Text(transcript.text)
+                                .font(.body)
+                                .textSelection(.enabled)
+                                .accessibilityIdentifier("ghif.transcriptResult")
+                        } else if processingResult?.state == "failed" {
+                            Text("Processing failed: " + (processingResult?.errorCode ?? "unknown"))
+                                .foregroundStyle(.red)
+                        }
+                    }
+                }
+            }
+
             if sessionID != nil || telemetryOptIn {
                 Section("Optional product telemetry") {
                     Toggle(
@@ -88,6 +139,19 @@ struct GhifAccountSettingsView: View {
             }
         }
         .task { await refreshSession() }
+        .fileImporter(
+            isPresented: $isImportingRecording,
+            allowedContentTypes: [.wav],
+            allowsMultipleSelection: false
+        ) { result in
+            switch result {
+            case .success(let urls):
+                guard let url = urls.first else { return }
+                Task { await uploadRecording(from: url, copyToQueue: true) }
+            case .failure:
+                showError("The selected WAV recording could not be opened.")
+            }
+        }
     }
 
     @MainActor
