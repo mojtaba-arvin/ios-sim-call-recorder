@@ -556,64 +556,6 @@ final class GhifMobileAPIClientTests: XCTestCase {
         let requests = await transport.recordedRequests()
         XCTAssertTrue(requests.isEmpty)
     }
-}
-
-private struct ChallengeFixture: Encodable {
-    let challengeID: UUID
-    let expiresAt: Date
-    enum CodingKeys: String, CodingKey {
-        case challengeID = "challenge_id"
-        case expiresAt = "expires_at"
-    }
-}
-
-private struct SessionFixture: Encodable {
-    let sessionID: UUID
-    let deviceID: UUID?
-    let expiresAt: Date
-    let active: Bool
-    enum CodingKeys: String, CodingKey {
-        case sessionID = "session_id"
-        case deviceID = "device_id"
-        case expiresAt = "expires_at"
-        case active
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(sessionID, forKey: .sessionID)
-        if let deviceID {
-            try container.encode(deviceID, forKey: .deviceID)
-        } else {
-            try container.encodeNil(forKey: .deviceID)
-        }
-        try container.encode(expiresAt, forKey: .expiresAt)
-        try container.encode(active, forKey: .active)
-    }
-}
-
-private struct DeviceFixture: Encodable {
-    let id: UUID
-    let clientDeviceID: String
-    let displayName: String
-    let platform: String
-    let createdAt: Date
-    let lastSeenAt: Date
-    let revokedAt: Date?
-    enum CodingKeys: String, CodingKey {
-        case id
-        case clientDeviceID = "client_device_id"
-        case displayName = "display_name"
-        case platform
-        case createdAt = "created_at"
-        case lastSeenAt = "last_seen_at"
-        case revokedAt = "revoked_at"
-    }
-}
-
-private struct DeviceListFixture: Encodable {
-    let devices: [DeviceFixture]
-
     func testSendTelemetryBatchUsesAuthenticatedContractAndValidatesReceipt() async throws {
         let eventID = UUID(uuidString: "7d64e8b0-2b44-4c8f-a5e1-4f4a0f2c1001")!
         let event = try GhifTelemetryEvent(
@@ -682,7 +624,7 @@ private struct DeviceListFixture: Encodable {
 
     func testTelemetrySyncAcknowledgesOnlyAfterExactServerReceipt() async throws {
         let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("GhifTelemetrySyncTests-\\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("GhifTelemetrySyncTests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let queue = try GhifTelemetryQueue(
             storageURL: directory.appendingPathComponent("queue.json"),
@@ -716,7 +658,7 @@ private struct DeviceListFixture: Encodable {
 
     func testTelemetrySyncRetainsEventsAndSchedulesRetryAfterRateLimit() async throws {
         let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("GhifTelemetryRateLimitTests-\\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("GhifTelemetryRateLimitTests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let queue = try GhifTelemetryQueue(
             storageURL: directory.appendingPathComponent("queue.json"),
@@ -744,7 +686,7 @@ private struct DeviceListFixture: Encodable {
         } catch {
             guard let apiError = error as? GhifMobileAPIError,
                   case .rateLimited(let retryAfter) = apiError else {
-                return XCTFail("Expected rate-limit error, got \\(error)")
+                return XCTFail("Expected rate-limit error, got \(error)")
             }
             XCTAssertEqual(retryAfter, 30)
         }
@@ -752,5 +694,63 @@ private struct DeviceListFixture: Encodable {
         XCTAssertEqual(snapshot.pendingEventCount, 1)
         XCTAssertNotNil(snapshot.nextAttemptAt)
     }
+
+}
+
+private struct ChallengeFixture: Encodable {
+    let challengeID: UUID
+    let expiresAt: Date
+    enum CodingKeys: String, CodingKey {
+        case challengeID = "challenge_id"
+        case expiresAt = "expires_at"
+    }
+}
+
+private struct SessionFixture: Encodable {
+    let sessionID: UUID
+    let deviceID: UUID?
+    let expiresAt: Date
+    let active: Bool
+    enum CodingKeys: String, CodingKey {
+        case sessionID = "session_id"
+        case deviceID = "device_id"
+        case expiresAt = "expires_at"
+        case active
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(sessionID, forKey: .sessionID)
+        if let deviceID {
+            try container.encode(deviceID, forKey: .deviceID)
+        } else {
+            try container.encodeNil(forKey: .deviceID)
+        }
+        try container.encode(expiresAt, forKey: .expiresAt)
+        try container.encode(active, forKey: .active)
+    }
+}
+
+private struct DeviceFixture: Encodable {
+    let id: UUID
+    let clientDeviceID: String
+    let displayName: String
+    let platform: String
+    let createdAt: Date
+    let lastSeenAt: Date
+    let revokedAt: Date?
+    enum CodingKeys: String, CodingKey {
+        case id
+        case clientDeviceID = "client_device_id"
+        case displayName = "display_name"
+        case platform
+        case createdAt = "created_at"
+        case lastSeenAt = "last_seen_at"
+        case revokedAt = "revoked_at"
+    }
+}
+
+private struct DeviceListFixture: Encodable {
+    let devices: [DeviceFixture]
 
 }
