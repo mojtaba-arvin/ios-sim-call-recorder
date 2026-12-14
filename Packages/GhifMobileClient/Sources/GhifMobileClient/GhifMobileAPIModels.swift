@@ -224,6 +224,7 @@ public enum GhifMobileAPIModelError: Error, Equatable {
     case invalidTokenResponse
     case inactiveSessionResponse
     case unknownResponseFields
+    case invalidTelemetryReceipt
 }
 
 
@@ -239,5 +240,73 @@ private struct GhifAPIDynamicCodingKey: CodingKey {
     init?(intValue: Int) {
         self.stringValue = String(intValue)
         self.intValue = intValue
+    }
+}
+
+
+/// Server acknowledgement for one accepted or exactly replayed telemetry batch.
+public struct GhifTelemetryBatchReceipt: Decodable, Sendable {
+    public struct EventDisposition: Decodable, Sendable {
+        public let eventID: UUID
+        public let disposition: String
+
+        private enum CodingKeys: String, CodingKey, CaseIterable {
+            case eventID = "event_id"
+            case disposition
+        }
+
+        public init(from decoder: Decoder) throws {
+            let dynamic = try decoder.container(keyedBy: GhifAPIDynamicCodingKey.self)
+            let allowed = Set(CodingKeys.allCases.map(\\.rawValue))
+            guard dynamic.allKeys.allSatisfy({ allowed.contains($0.stringValue) }) else {
+                throw GhifMobileAPIModelError.invalidTelemetryReceipt
+            }
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            eventID = try container.decode(UUID.self, forKey: .eventID)
+            disposition = try container.decode(String.self, forKey: .disposition)
+            guard disposition == "accepted" || disposition == "duplicate" else {
+                throw GhifMobileAPIModelError.invalidTelemetryReceipt
+            }
+        }
+    }
+
+    public let acceptedCount: Int
+    public let duplicateCount: Int
+    public let events: [EventDisposition]
+
+    private enum CodingKeys: String, CodingKey, CaseIterable {
+        case acceptedCount = "accepted_count"
+        case duplicateCount = "duplicate_count"
+        case events
+    }
+
+    public init(from decoder: Decoder) throws {
+        let dynamic = try decoder.container(keyedBy: GhifAPIDynamicCodingKey.self)
+        let allowed = Set(CodingKeys.allCases.map(\\.rawValue))
+        guard dynamic.allKeys.allSatisfy({ allowed.contains($0.stringValue) }) else {
+            throw GhifMobileAPIModelError.invalidTelemetryReceipt
+        }
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        acceptedCount = try container.decode(Int.self, forKey: .acceptedCount)
+        duplicateCount = try container.decode(Int.self, forKey: .duplicateCount)
+        events = try container.decode([EventDisposition].self, forKey: .events)
+        let identifiers = events.map(\\.eventID)
+        let accepted = events.filter { $0.disposition == "accepted" }.count
+        let duplicates = events.filter { $0.disposition == "duplicate" }.count
+        guard acceptedCount >= 0,
+              duplicateCount >= 0,
+              acceptedCount == accepted,
+              duplicateCount == duplicates,
+              identifiers.count == Set(identifiers).count else {
+            throw GhifMobileAPIModelError.invalidTelemetryReceipt
+        }
+    }
+
+    func validate(acknowledges batch: GhifTelemetryBatch) throws {
+        let expected = Set(batch.events.map(\\.eventID))
+        let received = Set(events.map(\\.eventID))
+        guard events.count == batch.events.count, received == expected else {
+            throw GhifMobileAPIModelError.invalidTelemetryReceipt
+        }
     }
 }
