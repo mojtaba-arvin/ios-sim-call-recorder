@@ -44,9 +44,10 @@ enum GhifTelemetryAppServices {
         }
     }
 
-    static func flushIfOptedIn() async {
+    static func flushIfOptedIn(sceneIsActive: Bool) async {
         guard AppBrandConfiguration.isGhif,
               UserDefaults.standard.bool(forKey: optInKey),
+              sceneIsActive,
               let apiClient,
               let queueURL else {
             return
@@ -57,7 +58,7 @@ enum GhifTelemetryAppServices {
             guard GhifTelemetryAppLifecyclePolicy.shouldFlush(
                 isGhifBuild: AppBrandConfiguration.isGhif,
                 optedIn: UserDefaults.standard.bool(forKey: optInKey),
-                sceneIsActive: true,
+                sceneIsActive: sceneIsActive,
                 hasAuthenticatedSession: true
             ) else {
                 return
