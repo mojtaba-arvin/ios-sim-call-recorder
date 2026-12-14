@@ -580,6 +580,7 @@ public actor GhifMobileAPIClient {
         var headers = ["Accept": "application/json", "Cache-Control": "no-store"]
         if body != nil { headers["Content-Type"] = "application/json" }
         if let accessToken { headers["Authorization"] = "Bearer \(accessToken)" }
+        headers.merge(additionalHeaders) { _, new in new }
         return try await transport.send(
             GhifHTTPRequest(method: method, url: url, headers: headers, body: body)
         )
