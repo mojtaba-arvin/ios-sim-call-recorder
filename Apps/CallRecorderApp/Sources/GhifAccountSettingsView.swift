@@ -145,7 +145,7 @@ struct GhifAccountSettingsView: View {
             case .notAuthenticated, .unauthorized:
                 if telemetryOptIn {
                     telemetryOptIn = false
-                    try? GhifTelemetryAppServices.setOptIn(false)
+                    try? await GhifTelemetryAppServices.setOptIn(false)
                 }
             default:
                 // Preserve explicit opt-in and the account-scoped queue when
@@ -167,7 +167,7 @@ struct GhifAccountSettingsView: View {
         isWorking = true
         defer { isWorking = false }
         do {
-            try GhifTelemetryAppServices.setOptIn(enabled)
+            try await GhifTelemetryAppServices.setOptIn(enabled)
             telemetryOptIn = enabled
             if enabled {
                 await GhifTelemetryAppServices.flushIfOptedIn(sceneIsActive: scenePhase == .active)
