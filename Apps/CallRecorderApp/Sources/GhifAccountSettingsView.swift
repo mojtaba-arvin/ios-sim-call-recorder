@@ -291,12 +291,11 @@ struct GhifAccountSettingsView: View {
             )
             let session = try await apiClient.inspectCurrentSession()
             sessionID = session.sessionID
-            loadPendingUploadReference()
-            if let storedID = UserDefaults.standard.string(forKey: lastRecordingIDKey),
-               let id = UUID(uuidString: storedID) {
-                recordingID = id
-                await refreshRecordingResult(waitForCompletion: false)
-            }
+            recordingID = nil
+            processingStatus = nil
+            processingResult = nil
+            UserDefaults.standard.removeObject(forKey: lastRecordingIDKey)
+            clearPendingUploadQueue()
             self.challenge = nil
             verificationCode = ""
             phoneNumber = ""
