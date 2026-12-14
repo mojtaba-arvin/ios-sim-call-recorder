@@ -196,3 +196,36 @@ No AWS resource was provisioned, no Twilio/PSTN call was made, no signing secret
 - PR #273 is the only active product implementation PR. Gateway GH-020 synchronized it to current main without rewriting history: head `dbd1b00c95e48b450c7d508dbd23588ba3b0193f`, base `fdfe6a48e8d62f778a16f3451d132bf4eab4a6bf`, `behind_by=0`, `mergeable=true`. Exact-head Release Preflight [#49126733711](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/49126733711) passed all 11 jobs. No review is submitted; CODEOWNERS names only the PR author, so independent human security review remains the sole merge gate.
 - PR #273 adds the pinned profile-driven Ghif build path and hardened validation, but it does not invent or supply Ghif-owned production identifiers, entitlements, runtime API configuration or brand assets. Because it is high-risk supply-chain/build-input code, an independent human security review is required before merge; automated self-review and green CI are not substitutes.
 - #3 and #20 remain deferred for physical-device/accessory evidence. #248 remains gated on stable Ghif #174/#175 contracts. #190 remains optional until Remote Vault stable immutable v1. No signing, TestFlight, marketplace submission, physical-device acceptance or product release is implied by these repository changes.
+
+
+## Live execution reconciliation — 2026-12-14 (issue #279)
+
+**Verified source baseline:** protected `main` at `cad9629828ddd1348f34b365bff741360d96a86d`. Immediately before this documentation task, the complete live branch inventory contained only `main`; the open-PR inventory was empty. There were no non-default branches or open PRs to merge, repair, or delete. The repository has `delete_branch_on_merge=true`, so completed PR branches are removed automatically.
+
+### Work merged since the prior roadmap snapshot
+
+- PR #273, `feat(ghif): add pinned iOS profile consumer`, merged at `5f559d87d65b92d36023b5447a59c031c1323141` on 2026-12-13. It is no longer an active review gate or branch. Its hardened pinned-profile build consumer does not provide Ghif-owned production identifiers, entitlements, runtime API configuration or real brand assets.
+- PR #276, the follow-up roadmap reconciliation, merged at `97c8ac000fbe4405670837a3a020435264a2882c`.
+- Subsequent mainline commits `5f559d8`, `53551a0` and `cad9629` added the pinned Ghif profile consumer, opt-in bounded mobile telemetry queue, and OTP/session/device client. The OTP client includes Keychain-backed rotating credentials, stable installation identity, strict response validation, redirect/cache protections, account-isolated refresh handling and deterministic tests. Telemetry remains opt-in, allowlisted and bounded.
+
+### Remaining product boundaries
+
+- **Local Companion:** remains the primary offline import/library/playback/export/delete/retention/recovery product. Ghif, Remote Vault, AWS, Twilio and network access must remain optional.
+- **Ghif integration (#247/#248):** repository-side scaffolding and client code are implemented, but production branding/identifiers remain Ghif-owned inputs. Ghif #174 still needs a stable OTP/session/device contract; Ghif #175 still needs a product-event ingestion contract. Do not invent routes, event properties, retention semantics or KPI definitions. Push-token lifecycle must likewise wait for a documented backend contract.
+- **Remote Vault (#190):** remains deferred until the independent contract publishes stable immutable v1 and the client is re-pinned and revalidated against that exact release. Draft.7 conformance is not stable-v1 acceptance.
+- **Native SIM/accessory:** #18/#3/#20 remain evidence-only/deferred until repeatable two-way physical-device tests pass for exact device, iOS, carrier, plan, SIM, network and accessory tuples. No native Phone.app audio interception or universal SIM recorder claim is supported.
+- **App-owned VoIP/Conference:** remains distinct from native SIM capture. No live Twilio/PSTN acceptance, AWS deployment, credential rotation in production or provider-side deletion is inferred from CI.
+- **Distribution:** an unsigned archive is not a signed IPA, TestFlight upload or marketplace approval. No product release/tag is implied by the Xcode marketing version.
+
+### Exact-head CI evidence and outstanding verification
+
+Release Preflight run [#49146420372](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/49146420372) ran on exact current main SHA `cad9629828ddd1348f34b365bff741360d96a86d`. The iPhone 16 simulator XCTest job passed; the iPhone 16 Pro matrix job was cancelled before execution. Swift core, repository policy, Terraform validation, PostgreSQL 16/17 and audio-analyzer jobs completed successfully (unrelated suites were path-classified/skipped). The overall workflow conclusion is therefore not a full pass. Do not treat the cancelled iPhone 16 Pro job or skipped suites as passing evidence; obtain a complete exact-SHA Release Preflight run before using this SHA as a full release-gate pass.
+
+No protected default branch was rewritten, no required check was bypassed, no release was published, and no physical-device, live-provider, legal, signing or marketplace acceptance was fabricated.
+
+
+### Mobile telemetry contract clarification — 2026-12-14
+
+The Ghif telemetry backend is no longer missing an ingestion operation/schema. Ghif now publishes `docs/contracts/MOBILE_TELEMETRY_V1.yaml` and `MOBILE_TELEMETRY_EVENT_V1.schema.json` at `1.0.0-draft.1`; `POST /v1/telemetry/events` and operator-only KPI reporting are implemented, with bounded batches, server-derived account/device identity, idempotency, privacy allowlists, retention/deletion and analytics-outage isolation. Ghif #175 remains open because the contract is still draft and both mobile consumers must complete client acceptance.
+
+The iOS `GhifMobileClient` package now includes an opt-in, disk-backed, bounded telemetry event queue with allowlisted event envelopes, account-switch/logout safeguards, bounded batches, expiry, overflow handling and retry scheduling. It does **not** yet send queued events to the backend; the package README explicitly records that the sender is not implemented. Therefore iOS has delivered the local queue portion of Ghif #175, not end-to-end telemetry ingestion. The queue is pinned to the exact Ghif draft commit documented in the package README; do not activate it in production or claim stable-contract conformance until the upstream contracts are promoted and an HTTP sender plus exact-version conformance tests are delivered.
