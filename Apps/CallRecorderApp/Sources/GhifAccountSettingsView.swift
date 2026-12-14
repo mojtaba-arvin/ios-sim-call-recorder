@@ -187,7 +187,7 @@ struct GhifAccountSettingsView: View {
         isWorking = true
         defer { isWorking = false }
         telemetryOptIn = false
-        try? GhifTelemetryAppServices.setOptIn(false)
+        try? await GhifTelemetryAppServices.setOptIn(false)
         do {
             try await apiClient.logoutCurrentSession()
             showStatus("Signed out. Local recordings are unchanged.")
