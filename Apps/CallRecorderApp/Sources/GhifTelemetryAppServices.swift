@@ -2,7 +2,8 @@ import Foundation
 import GhifMobileClient
 
 /// App-layer opt-in and foreground delivery. This service is never called by
-/// recording, import, playback, export, or delete operations.
+/// recording, import, playback, export, or delete operations. With consent, it
+/// emits at most one allowlisted app-open event per process launch.
 @MainActor
 enum GhifTelemetryAppServices {
     static let optInKey = "ghif.telemetry.enabled"
