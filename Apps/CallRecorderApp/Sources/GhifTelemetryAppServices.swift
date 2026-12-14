@@ -9,6 +9,7 @@ enum GhifTelemetryAppServices {
 
     private static var didEnqueueLaunchEvent = false
     private static var telemetryQueue: GhifTelemetryQueue?
+    private static var activeFlushTask: Task<Void, Never>?
 
     static let apiClient: GhifMobileAPIClient? = {
         guard AppBrandConfiguration.isGhif,
@@ -38,6 +39,11 @@ enum GhifTelemetryAppServices {
         UserDefaults.standard.set(enabled, forKey: optInKey)
         if !enabled {
             didEnqueueLaunchEvent = false
+            activeFlushTask?.cancel()
+            if let activeFlushTask {
+                await activeFlushTask.value
+                self.activeFlushTask = nil
+            }
             guard let queueURL else { return }
             // Serialize opt-out with the same queue actor used by any in-flight
             // flush, then discard only telemetry records.
@@ -56,11 +62,22 @@ enum GhifTelemetryAppServices {
         guard AppBrandConfiguration.isGhif,
               UserDefaults.standard.bool(forKey: optInKey),
               sceneIsActive,
-              let apiClient,
-              let queueURL else {
+              apiClient != nil,
+              queueURL != nil else {
             return
         }
+        if let activeFlushTask {
+            await activeFlushTask.value
+            return
+        }
+        let task = Task { await performFlush(sceneIsActive: sceneIsActive) }
+        activeFlushTask = task
+        await task.value
+        activeFlushTask = nil
+    }
 
+    private static func performFlush(sceneIsActive: Bool) async {
+        guard let apiClient, let queueURL else { return }
         do {
             let session = try await apiClient.inspectCurrentSession()
             guard GhifTelemetryAppLifecyclePolicy.shouldFlush(
