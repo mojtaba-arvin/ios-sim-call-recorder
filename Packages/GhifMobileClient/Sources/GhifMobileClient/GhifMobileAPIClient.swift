@@ -349,9 +349,19 @@ public actor GhifMobileAPIClient {
               session.expectedSize == expectedSize,
               session.expectedSha256 == expectedSha256,
               session.contentType == "audio/wav" else {
-            throw GhifMobileAPIModelError.invalidUploadMetadata
+            throw GhifMobileAPIModelError.uploadSessionExpired
         }
-        let snapshot = try await getRecordingUpload(sessionID: session.id)
+        let snapshot: GhifUploadSessionSnapshot
+        do {
+            snapshot = try await getRecordingUpload(sessionID: session.id)
+        } catch GhifMobileAPIError.httpFailure(let status, _) where status == 404 || status == 410 {
+            throw GhifMobileAPIModelError.uploadSessionExpired
+        }
+        guard snapshot.session.status != "cancelled",
+              snapshot.session.status != "expired",
+              snapshot.session.status != "failed" else {
+            throw GhifMobileAPIModelError.uploadSessionExpired
+        }
         guard snapshot.session.id == session.id,
               snapshot.session.recordingID == session.recordingID,
               snapshot.session.expectedSize == expectedSize,
