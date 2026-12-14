@@ -320,3 +320,19 @@ No protected branch was rewritten, no required check was bypassed, and no releas
 - #247 now has a reusable pinned profile/archive build path with strict profile, URL, ZIP, PNG and workspace validation. The code does not supply production Ghif identity or assets. Remaining owner inputs are the registered bundle ID, App Group/Keychain/background-session namespaces, relevant URL/APNs entitlements, real icon/logo archive and digest, approved colors, and approved API base URL/client ID. Signing and distribution remain separate owner actions.
 - PR #273 is high-risk build-input/supply-chain code and must remain unmerged until an independent human security review is recorded. Do not treat automated self-review or a passing simulator matrix as that approval.
 - #248 remains blocked on Ghif's stable OTP/session/device and product-event contracts (#174/#175); do not invent endpoints or event schemas. #190 remains deferred on Remote Vault stable immutable v1. #3/#20 remain deferred on repeatable physical-device two-way audio evidence.
+
+
+## Live execution checkpoint — 2026-12-14 (issue #279)
+
+The authoritative current product-state addendum is [docs/PRODUCT_DIRECTION_2026-12.md](../PRODUCT_DIRECTION_2026-12.md), section **Live execution reconciliation — 2026-12-14**. This checkpoint supersedes earlier statements that PR #273 remained the sole active implementation PR: PR #273 merged at `5f559d87d65b92d36023b5447a59c031c1323141`, PR #276 merged at `97c8ac000fbe4405670837a3a020435264a2882c`, and the verified pre-task live inventory on `main` `cad9629828ddd1348f34b365bff741360d96a86d` had one branch (`main`) and zero open PRs.
+
+The latest mainline implementation includes the pinned Ghif profile consumer, bounded opt-in telemetry queue, and OTP/session/device client. These do not remove upstream contract dependencies: Ghif #174/#175 remain open; #247 still needs real Ghif-owned production identity/assets; #190 remains deferred on stable Remote Vault v1. The local offline companion, app-owned VoIP, and native SIM/accessory research remain separate product tracks.
+
+Release Preflight #49146420372 on the exact current main SHA is **incomplete**, not green: iPhone 16 XCTest passed, iPhone 16 Pro XCTest was cancelled, and the remaining relevant jobs passed or were correctly skipped for unrelated paths. Re-run the complete matrix on the exact candidate SHA before declaring the full gate passed. No external acceptance or release is implied.
+
+
+### Mobile telemetry contract clarification — 2026-12-14
+
+The Ghif telemetry backend is no longer missing an ingestion operation/schema. Ghif now publishes `docs/contracts/MOBILE_TELEMETRY_V1.yaml` and `MOBILE_TELEMETRY_EVENT_V1.schema.json` at `1.0.0-draft.1`; `POST /v1/telemetry/events` and operator-only KPI reporting are implemented, with bounded batches, server-derived account/device identity, idempotency, privacy allowlists, retention/deletion and analytics-outage isolation. Ghif #175 remains open because the contract is still draft and both mobile consumers must complete client acceptance.
+
+The iOS `GhifMobileClient` package now includes an opt-in, disk-backed, bounded telemetry event queue with allowlisted event envelopes, account-switch/logout safeguards, bounded batches, expiry, overflow handling and retry scheduling. It does **not** yet send queued events to the backend; the package README explicitly records that the sender is not implemented. Therefore iOS has delivered the local queue portion of Ghif #175, not end-to-end telemetry ingestion. The queue is pinned to the exact Ghif draft commit documented in the package README; do not activate it in production or claim stable-contract conformance until the upstream contracts are promoted and an HTTP sender plus exact-version conformance tests are delivered.
