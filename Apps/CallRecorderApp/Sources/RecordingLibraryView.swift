@@ -356,16 +356,13 @@ struct RecordingLibraryView: View {
             }
             .onChange(of: scenePhase) { phase in
                 guard phase == .active else { return }
+                Task { await GhifTelemetryAppServices.flushIfOptedIn(sceneIsActive: true) }
                 // Reconcile the private Share Extension inbox before catalog maintenance.
                 Task {
                     await processSharedImports()
                     _ = await refreshRecordings()
                     if remoteVaultSyncEnabled { await RemoteVaultSyncController.shared.resumePending() }
                 }
-            }
-            .onChange(of: scenePhase) { phase in
-                guard phase == .active else { return }
-                Task { await GhifTelemetryAppServices.flushIfOptedIn(sceneIsActive: true) }
             }
             .onChange(of: remoteVaultSyncEnabled) { enabled in
                 guard enabled else { return }
