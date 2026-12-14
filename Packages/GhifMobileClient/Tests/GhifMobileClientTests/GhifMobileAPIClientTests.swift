@@ -142,11 +142,12 @@ final class GhifMobileAPIClientTests: XCTestCase {
     private func client(
         transport: StubGhifTransport,
         store: MemoryGhifCredentialStore = MemoryGhifCredentialStore(),
-        installationStore: (any GhifInstallationIdentifierStore)? = nil
+        installationStore: (any GhifInstallationIdentifierStore)? = nil,
+        baseURL: URL = URL(string: "https://api.ghif.example")!
     ) throws -> GhifMobileAPIClient {
         let instant = fixedNow
         return try GhifMobileAPIClient(
-            baseURL: URL(string: "https://api.ghif.example")!,
+            baseURL: baseURL,
             transport: transport,
             credentialStore: store,
             installationIdentifierStore: installationStore,
