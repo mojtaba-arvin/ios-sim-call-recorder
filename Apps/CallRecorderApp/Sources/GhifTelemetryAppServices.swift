@@ -54,6 +54,14 @@ enum GhifTelemetryAppServices {
 
         do {
             let session = try await apiClient.inspectCurrentSession()
+            guard GhifTelemetryAppLifecyclePolicy.shouldFlush(
+                isGhifBuild: AppBrandConfiguration.isGhif,
+                optedIn: UserDefaults.standard.bool(forKey: optInKey),
+                sceneIsActive: true,
+                hasAuthenticatedSession: true
+            ) else {
+                return
+            }
             let queue = try GhifTelemetryQueue(storageURL: queueURL, enabled: true)
             let accountBinding = session.sessionID.uuidString.lowercased()
             try await queue.bindAccount(
