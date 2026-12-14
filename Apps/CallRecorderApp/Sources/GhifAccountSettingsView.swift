@@ -183,11 +183,22 @@ struct GhifAccountSettingsView: View {
                 throw GhifMobileAPIModelError.invalidUploadMetadata
             }
             showStatus("Uploading a checksummed WAV recording to Ghif.")
-            let recording = try await apiClient.uploadRecording(
-                at: uploadURL,
-                durationMs: durationMs,
-                idempotencyKey: idempotencyKey
-            )
+            let recording: GhifRecording
+            do {
+                recording = try await apiClient.uploadRecording(
+                    at: uploadURL,
+                    durationMs: durationMs,
+                    idempotencyKey: idempotencyKey
+                )
+            } catch GhifMobileAPIModelError.uploadSessionExpired {
+                let replacementKey = UUID().uuidString.lowercased()
+                UserDefaults.standard.set(replacementKey, forKey: keyName)
+                recording = try await apiClient.uploadRecording(
+                    at: uploadURL,
+                    durationMs: durationMs,
+                    idempotencyKey: replacementKey
+                )
+            }
             recordingID = recording.id
             UserDefaults.standard.set(recording.id.uuidString, forKey: lastRecordingIDKey)
             UserDefaults.standard.removeObject(forKey: keyName)
