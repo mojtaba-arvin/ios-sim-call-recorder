@@ -36,3 +36,17 @@ The auth/device/recording API contract is stable and version-pinned; the telemet
 ## Scope boundary
 
 The package provides OTP/session/device client primitives, resumable checksummed recording upload and transcript-result retrieval through Ghif, a local telemetry queue, an explicit authenticated one-batch sender, and a sync coordinator. Recording upload uses only Ghif's versioned API; the mobile client has no VoxPipe URL, credentials, or direct service dependency. The sender is never started automatically: app integration must opt in, bind the authenticated account, and invoke one bounded flush from its own lifecycle. A batch is removed only after the server receipt acknowledges the exact event IDs; 429 and transient server/transport failures schedule bounded retry. The package does not enable the Ghif feature flag, register APNs, implement account deletion receipts, or enable Remote Vault. The auth/device adapter targets stable Mobile Client API `1.0.0`. The telemetry sender targets draft telemetry contract `1.0.0-draft.1` and remains opt-in/manual until Ghif promotes #175 and exact-version conformance is accepted. No production account, phone number, credential, media, or real user telemetry is used.
+
+
+## Local simulator endpoint
+
+The local product Compose stack publishes only the GHif API on loopback. Build the native Ghif Simulator target with the explicit debug-only exception:
+
+\`\`\`sh
+GHIF_API_BASE_URL=http://127.0.0.1:8080 \\
+GHIF_CLIENT_ID=ghif-local-mobile-client \\
+GHIF_API_ALLOW_LOCAL_HTTP=true \\
+scripts/ios/build_ghif_simulator.sh
+\`\`\`
+
+The client accepts HTTP only for simulator loopback hosts in Debug builds. Release builds continue to require HTTPS. The app copies selected WAV files into its private retry queue, persists the idempotency key before network work, resumes using server part receipts after relaunch, and displays the transcript fetched from Ghif.
