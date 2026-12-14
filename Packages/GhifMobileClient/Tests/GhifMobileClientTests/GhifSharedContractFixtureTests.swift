@@ -43,7 +43,8 @@ final class GhifSharedContractFixtureTests: XCTestCase {
 
         let part = try XCTUnwrap(byName["recording-upload-part-request"])
         XCTAssertEqual(part["method"] as? String, "PUT")
-        XCTAssertEqual(part["content_type"] as? String, "application/octet-stream")
+        let partHeaders = try XCTUnwrap(part["headers"] as? [String: String])
+        XCTAssertEqual(partHeaders["Content-Type"], "application/octet-stream")
 
         let completed = try XCTUnwrap(byName["recording-processing-result-completed-response"])
         let completedBody = try XCTUnwrap(completed["body"] as? [String: Any])
