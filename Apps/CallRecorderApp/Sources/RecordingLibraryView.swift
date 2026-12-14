@@ -126,6 +126,7 @@ struct RecordingLibraryView: View {
     @State private var searchText = ""
     @State private var isImporterPresented = false
     @State private var isRemoteVaultSettingsPresented = false
+    @State private var isGhifAccountSettingsPresented = false
     @State private var isRemoteVaultRestorePresented = false
     @AppStorage("remoteVault.syncEnabled") private var remoteVaultSyncEnabled = false
     @State private var isImporting = false
@@ -269,6 +270,9 @@ struct RecordingLibraryView: View {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Menu {
                         Button("Remote Vault Settings") { isRemoteVaultSettingsPresented = true }
+                        if AppBrandConfiguration.isGhif {
+                            Button("Ghif Account & Telemetry") { isGhifAccountSettingsPresented = true }
+                        }
                         Button("Restore from Remote Vault") { isRemoteVaultRestorePresented = true }
                         Picker("Sort recordings", selection: $recordingSortOrder) {
                             Text("Newest first").tag("newest")
@@ -297,6 +301,9 @@ struct RecordingLibraryView: View {
             )
             .sheet(isPresented: $isRemoteVaultSettingsPresented) {
                 NavigationStack { RemoteVaultSettingsView() }
+            }
+            .sheet(isPresented: $isGhifAccountSettingsPresented) {
+                NavigationStack { GhifAccountSettingsView() }
             }
             .sheet(isPresented: $isRemoteVaultRestorePresented) {
                 NavigationStack {
@@ -349,6 +356,7 @@ struct RecordingLibraryView: View {
             }
             .onChange(of: scenePhase) { phase in
                 guard phase == .active else { return }
+                Task { await GhifTelemetryAppServices.flushIfOptedIn(sceneIsActive: true) }
                 // Reconcile the private Share Extension inbox before catalog maintenance.
                 Task {
                     await processSharedImports()
@@ -369,6 +377,7 @@ struct RecordingLibraryView: View {
                     isError = false
                 }
             }
+            .task { await GhifTelemetryAppServices.flushIfOptedIn(sceneIsActive: scenePhase == .active) }
             .onDisappear {
                 stopPlayback()
             }
