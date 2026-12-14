@@ -1,6 +1,7 @@
 import GhifMobileClient
 import SwiftUI
 
+@MainActor
 struct GhifAccountSettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(GhifTelemetryAppServices.optInKey) private var telemetryOptIn = false
