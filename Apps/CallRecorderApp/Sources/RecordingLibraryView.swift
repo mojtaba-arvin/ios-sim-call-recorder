@@ -365,7 +365,7 @@ struct RecordingLibraryView: View {
             }
             .onChange(of: scenePhase) { phase in
                 guard phase == .active else { return }
-                Task { await GhifTelemetryAppServices.flushIfOptedIn() }
+                Task { await GhifTelemetryAppServices.flushIfOptedIn(sceneIsActive: true) }
             }
             .onChange(of: remoteVaultSyncEnabled) { enabled in
                 guard enabled else { return }
@@ -380,7 +380,7 @@ struct RecordingLibraryView: View {
                     isError = false
                 }
             }
-            .task { await GhifTelemetryAppServices.flushIfOptedIn() }
+            .task { await GhifTelemetryAppServices.flushIfOptedIn(sceneIsActive: scenePhase == .active) }
             .onDisappear {
                 stopPlayback()
             }
