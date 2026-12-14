@@ -63,6 +63,42 @@ class GhifBuildConfigurationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "invalid port"):
                 validate_configuration(environment, Path(temporary))
 
+
+    def test_api_url_allows_only_explicit_simulator_loopback_http(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            create_test_brand_assets(root)
+            (root / "Apps" / "Ghif" / "Resources" / ".ghif-test-brand-assets").unlink()
+            environment = test_environment()
+            environment.update(
+                {
+                    "GHIF_BRAND_ASSETS_MODE": "provided",
+                    "GHIF_BUNDLE_IDENTIFIER": "com.ghif.ios",
+                    "GHIF_APP_GROUP_IDENTIFIER": "group.com.ghif.ios",
+                    "GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE": "com.ghif.ios.keychain",
+                    "GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER": "com.ghif.ios.background",
+                    "GHIF_BRAND_PROFILE_REVISION": "2026.12.1",
+                    "GHIF_BRAND_PROFILE_SOURCE_COMMIT": "a" * 40,
+                    "GHIF_BRAND_PROFILE_SHA256": "b" * 64,
+                    "GHIF_BRAND_ARCHIVE_SHA256": "c" * 64,
+                    "GHIF_BRAND_ON_PRIMARY_HEX": "#FFFFFF",
+                    "GHIF_BRAND_SECONDARY_HEX": "#000000",
+                    "GHIF_API_BASE_URL": "http://127.0.0.1:8080",
+                    "GHIF_CLIENT_ID": "ios-ci",
+                    "GHIF_API_ALLOW_LOCAL_HTTP": "true",
+                }
+            )
+            validate_configuration(environment, root)
+
+            environment["GHIF_API_BASE_URL"] = "http://api.ghif.invalid:8080"
+            with self.assertRaisesRegex(ValueError, "GHIF_API_BASE_URL"):
+                validate_configuration(environment, root)
+
+            environment["GHIF_API_BASE_URL"] = "http://127.0.0.1:8080"
+            environment["GHIF_API_ALLOW_LOCAL_HTTP"] = "false"
+            with self.assertRaisesRegex(ValueError, "GHIF_API_BASE_URL"):
+                validate_configuration(environment, root)
+
     def test_missing_identity_inputs_fail_clearly(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             environment = test_environment()
