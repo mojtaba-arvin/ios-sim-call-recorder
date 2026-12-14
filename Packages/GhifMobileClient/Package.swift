@@ -9,6 +9,10 @@ let package = Package(
     ],
     targets: [
         .target(name: "GhifMobileClient"),
-        .testTarget(name: "GhifMobileClientTests", dependencies: ["GhifMobileClient"])
+        .testTarget(
+            name: "GhifMobileClientTests",
+            dependencies: ["GhifMobileClient"],
+            resources: [.process("Fixtures")]
+        )
     ]
 )
