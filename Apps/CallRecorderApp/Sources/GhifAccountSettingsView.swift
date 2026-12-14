@@ -315,6 +315,12 @@ struct GhifAccountSettingsView: View {
         do {
             let session = try await apiClient.inspectCurrentSession()
             sessionID = session.sessionID
+            loadPendingUploadReference()
+            if let storedID = UserDefaults.standard.string(forKey: lastRecordingIDKey),
+               let id = UUID(uuidString: storedID) {
+                recordingID = id
+                await refreshRecordingResult(waitForCompletion: false)
+            }
         } catch let error as GhifMobileAPIError {
             sessionID = nil
             switch error {
