@@ -140,7 +140,7 @@ final class GhifMobileAPIClientTests: XCTestCase {
         )
         let fixtures = try XCTUnwrap(root["fixtures"] as? [[String: Any]])
         let fixture = try XCTUnwrap(fixtures.first { ($0["name"] as? String) == name })
-        let status = fixture["status"] as? Int ?? 200
+        let status = (fixture["status"] as? Int) ?? (fixture["status"] as? String).flatMap(Int.init) ?? 200
         let headers = fixture["headers"] as? [String: String] ?? [:]
         let body = try XCTUnwrap(fixture["body"])
         return GhifHTTPResponse(
@@ -621,7 +621,7 @@ final class GhifMobileAPIClientTests: XCTestCase {
         )
         let api = try client(transport: transport, store: MemoryGhifCredentialStore(try credentials()))
         let sessionID = UUID(uuidString: "00000000-0000-4000-8000-000000000010")!
-        let bytes = Data("synthetic-wav-part-bytes".utf8)
+        let bytes = Data(repeating: 0x42, count: 44)
         let checksum = String(repeating: "a", count: 64)
 
         let receipt = try await api.uploadRecordingPart(
