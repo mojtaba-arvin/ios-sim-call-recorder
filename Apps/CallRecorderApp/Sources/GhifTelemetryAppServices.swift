@@ -8,6 +8,7 @@ enum GhifTelemetryAppServices {
     static let optInKey = "ghif.telemetry.enabled"
 
     private static var didEnqueueLaunchEvent = false
+    private static var telemetryQueue: GhifTelemetryQueue?
 
     static let apiClient: GhifMobileAPIClient? = {
         guard AppBrandConfiguration.isGhif,
@@ -30,7 +31,7 @@ enum GhifTelemetryAppServices {
             .appendingPathComponent("queue.json")
     }
 
-    static func setOptIn(_ enabled: Bool) throws {
+    static func setOptIn(_ enabled: Bool) async throws {
         guard AppBrandConfiguration.isGhif else {
             throw GhifMobileAPIError.invalidBaseURL
         }
@@ -38,9 +39,16 @@ enum GhifTelemetryAppServices {
         if !enabled {
             didEnqueueLaunchEvent = false
             guard let queueURL else { return }
-            // Disabling telemetry is an explicit discard of this app's pending
-            // telemetry, not a deletion of recordings or Remote Vault data.
-            _ = try GhifTelemetryQueue(storageURL: queueURL, enabled: false)
+            // Serialize opt-out with the same queue actor used by any in-flight
+            // flush, then discard only telemetry records.
+            let queue: GhifTelemetryQueue
+            if let telemetryQueue {
+                queue = telemetryQueue
+            } else {
+                queue = try GhifTelemetryQueue(storageURL: queueURL, enabled: true)
+            }
+            try await queue.unbindAccount(discardPendingEvents: true)
+            telemetryQueue = nil
         }
     }
 
@@ -63,7 +71,13 @@ enum GhifTelemetryAppServices {
             ) else {
                 return
             }
-            let queue = try GhifTelemetryQueue(storageURL: queueURL, enabled: true)
+            let queue: GhifTelemetryQueue
+            if let telemetryQueue {
+                queue = telemetryQueue
+            } else {
+                queue = try GhifTelemetryQueue(storageURL: queueURL, enabled: true)
+                telemetryQueue = queue
+            }
             let accountBinding = session.sessionID.uuidString.lowercased()
             try await queue.bindAccount(
                 accountBinding,
