@@ -131,7 +131,7 @@ final class GhifMobileAPIClientTests: XCTestCase {
     }
 
 
-    private func fixtureResponse(_ name: String) throws -> GhifHTTPResponse {
+    private func fixtureObject(_ name: String) throws -> [String: Any] {
         let url = try XCTUnwrap(
             Bundle.module.url(forResource: "mobile-client-api-v1", withExtension: "json")
         )
@@ -139,10 +139,25 @@ final class GhifMobileAPIClientTests: XCTestCase {
             JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
         )
         let fixtures = try XCTUnwrap(root["fixtures"] as? [[String: Any]])
-        let fixture = try XCTUnwrap(fixtures.first { ($0["name"] as? String) == name })
-        let status = (fixture["status"] as? Int) ?? (fixture["status"] as? String).flatMap(Int.init) ?? 200
+        return try XCTUnwrap(fixtures.first { ($0["name"] as? String) == name })
+    }
+
+    private func fixtureBody(_ name: String) throws -> [String: Any] {
+        try XCTUnwrap(fixtureObject(name)["body"] as? [String: Any])
+    }
+
+    private func fixtureResponse(
+        _ name: String,
+        bodyOverride: [String: Any]? = nil,
+        statusOverride: Int? = nil
+    ) throws -> GhifHTTPResponse {
+        let fixture = try fixtureObject(name)
+        let status = statusOverride
+            ?? (fixture["status"] as? Int)
+            ?? (fixture["status"] as? String).flatMap(Int.init)
+            ?? 200
         let headers = fixture["headers"] as? [String: String] ?? [:]
-        let body = try XCTUnwrap(fixture["body"])
+        let body = try XCTUnwrap(bodyOverride ?? (fixture["body"] as? [String: Any]))
         return GhifHTTPResponse(
             statusCode: status,
             headers: headers,
@@ -657,6 +672,68 @@ final class GhifMobileAPIClientTests: XCTestCase {
         let pending = try await api.getRecordingProcessingResult(recordingID: recordingID)
         XCTAssertEqual(pending.state, "pending")
         XCTAssertNil(pending.result)
+    }
+
+
+    func testUploadRetryAfterInterruptedFinalizeResumesFromStoredServerParts() async throws {
+        var wav = Data(repeating: 0x42, count: 44)
+        wav.replaceSubrange(0..<4, with: Data("RIFF".utf8))
+        wav.replaceSubrange(8..<12, with: Data("WAVE".utf8))
+        let fileURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString + ".wav")
+        try wav.write(to: fileURL)
+        defer { try? FileManager.default.removeItem(at: fileURL) }
+        let fileHash = try GhifMobileAPIClient.sha256(of: fileURL)
+
+        var createBody = try fixtureBody("recording-upload-create-response")
+        createBody["expected_sha256"] = fileHash
+
+        var snapshotBody = try fixtureBody("recording-upload-session-response")
+        var session = try XCTUnwrap(snapshotBody["session"] as? [String: Any])
+        session["expected_sha256"] = fileHash
+        snapshotBody["session"] = session
+        var storedSnapshot = snapshotBody
+        storedSnapshot["parts"] = [[
+            "part_number": 1,
+            "size": 44,
+            "sha256": fileHash,
+            "status": "stored"
+        ]]
+        var emptySnapshot = snapshotBody
+        emptySnapshot["parts"] = []
+
+        var partBody = try fixtureBody("recording-upload-part-response")
+        partBody["sha256"] = fileHash
+        var finalizedBody = try fixtureBody("recording-upload-finalize-response")
+        finalizedBody["sha256"] = fileHash
+
+        let responses = [
+            try fixtureResponse("recording-upload-create-response", bodyOverride: createBody),
+            try fixtureResponse("recording-upload-session-response", bodyOverride: emptySnapshot),
+            try fixtureResponse("recording-upload-part-response", bodyOverride: partBody),
+            try fixtureResponse("recording-upload-finalize-response", bodyOverride: ["error": "temporary_unavailable"], statusOverride: 503),
+            try fixtureResponse("recording-upload-create-response", bodyOverride: createBody),
+            try fixtureResponse("recording-upload-session-response", bodyOverride: storedSnapshot),
+            try fixtureResponse("recording-upload-finalize-response", bodyOverride: finalizedBody)
+        ]
+        let transport = StubGhifTransport(responses: responses)
+        let api = try client(transport: transport, store: MemoryGhifCredentialStore(try credentials()))
+        let key = "ios-resume-fixture-001"
+
+        do {
+            _ = try await api.uploadRecording(at: fileURL, durationMs: 1_000, idempotencyKey: key)
+            XCTFail("The simulated finalize interruption should be surfaced.")
+        } catch GhifMobileAPIError.httpFailure(let status, _) {
+            XCTAssertEqual(status, 503)
+        }
+
+        let resumed = try await api.uploadRecording(at: fileURL, durationMs: 1_000, idempotencyKey: key)
+        XCTAssertEqual(resumed.id.uuidString.lowercased(), "00000000-0000-4000-8000-000000000101")
+
+        let requests = await transport.recordedRequests()
+        XCTAssertEqual(requests.filter { $0.method == .put }.count, 1)
+        XCTAssertEqual(requests.filter { $0.headers["Idempotency-Key"] == key }.count, 2)
+        XCTAssertEqual(requests.count, 7)
     }
 
     func testSendTelemetryBatchUsesAuthenticatedContractAndValidatesReceipt() async throws {
