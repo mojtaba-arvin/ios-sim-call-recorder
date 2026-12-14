@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 public enum GhifMobileAPIError: Error, Equatable {
@@ -59,12 +60,20 @@ public actor GhifMobileAPIClient {
 
     private static func validateBaseURL(_ baseURL: URL) throws -> URL {
         guard let components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false),
-              components.scheme?.lowercased() == "https",
-              let host = components.host, !host.isEmpty,
+              let scheme = components.scheme?.lowercased(),
+              let host = components.host?.lowercased(),
+              !host.isEmpty,
               components.user == nil,
               components.password == nil,
               components.query == nil,
               components.fragment == nil else {
+            throw GhifMobileAPIError.invalidBaseURL
+        }
+        var allowsLocalHTTP = false
+        #if DEBUG
+        allowsLocalHTTP = scheme == "http" && ["localhost", "127.0.0.1", "::1"].contains(host)
+        #endif
+        guard scheme == "https" || allowsLocalHTTP else {
             throw GhifMobileAPIError.invalidBaseURL
         }
         return baseURL
@@ -211,10 +220,216 @@ public actor GhifMobileAPIClient {
         return receipt
     }
 
+
+    public func createRecordingUpload(
+        contentType: String = "audio/wav",
+        expectedSize: Int64,
+        expectedSha256: String,
+        durationMs: Int64,
+        idempotencyKey: String
+    ) async throws -> GhifUploadSession {
+        guard contentType == "audio/wav",
+              (Int64(16)...Int64(536_870_912)).contains(expectedSize),
+              (Int64(1)...Int64(14_400_000)).contains(durationMs),
+              expectedSha256.range(of: #"^[a-f0-9]{64}$"#, options: .regularExpression) != nil,
+              idempotencyKey.range(of: #"^[A-Za-z0-9._:-]{8,128}$"#, options: .regularExpression) != nil else {
+            throw GhifMobileAPIModelError.invalidUploadMetadata
+        }
+        let body = try encode(
+            GhifRecordingUploadRequest(
+                contentType: contentType,
+                expectedSize: expectedSize,
+                expectedSha256: expectedSha256,
+                durationMs: durationMs
+            )
+        )
+        let response = try await authenticatedRequest(
+            path: "v1/recordings/uploads",
+            method: .post,
+            body: body,
+            headers: ["Idempotency-Key": idempotencyKey]
+        )
+        try requireStatus(response, expected: [201])
+        return try decode(GhifUploadSession.self, from: response.body)
+    }
+
+    public func getRecordingUpload(sessionID: UUID) async throws -> GhifUploadSessionSnapshot {
+        let path = "v1/recordings/uploads/" + sessionID.uuidString.lowercased()
+        let response = try await authenticatedRequest(path: path, method: .get)
+        try requireStatus(response, expected: [200])
+        let snapshot = try decode(GhifUploadSessionSnapshot.self, from: response.body)
+        guard Set(snapshot.parts.map(\.partNumber)).count == snapshot.parts.count else {
+            throw GhifMobileAPIModelError.invalidUploadMetadata
+        }
+        return snapshot
+    }
+
+    @discardableResult
+    public func uploadRecordingPart(
+        sessionID: UUID,
+        partNumber: Int,
+        data: Data,
+        sha256: String
+    ) async throws -> GhifUploadPartReceipt {
+        guard partNumber > 0, !data.isEmpty, data.count <= 16 * 1024 * 1024,
+              sha256.range(of: #"^[a-f0-9]{64}$"#, options: .regularExpression) != nil else {
+            throw GhifMobileAPIModelError.invalidUploadMetadata
+        }
+        let path = "v1/recordings/uploads/" + sessionID.uuidString.lowercased() + "/parts/" + String(partNumber)
+        let response = try await authenticatedRequest(
+            path: path,
+            method: .put,
+            body: data,
+            headers: [
+                "Content-Type": "application/octet-stream",
+                "X-Part-SHA256": sha256
+            ]
+        )
+        try requireStatus(response, expected: [200])
+        let receipt = try decode(GhifUploadPartReceipt.self, from: response.body)
+        guard receipt.partNumber == partNumber,
+              receipt.size == data.count,
+              receipt.sha256 == sha256 else {
+            throw GhifMobileAPIModelError.invalidUploadMetadata
+        }
+        return receipt
+    }
+
+    public func finalizeRecordingUpload(sessionID: UUID) async throws -> GhifRecording {
+        let path = "v1/recordings/uploads/" + sessionID.uuidString.lowercased() + "/finalize"
+        let response = try await authenticatedRequest(path: path, method: .post)
+        try requireStatus(response, expected: [200, 202])
+        return try decode(GhifRecording.self, from: response.body)
+    }
+
+    public func getRecordingProcessingStatus(recordingID: UUID) async throws -> GhifRecordingProcessingStatus {
+        let path = "v1/recordings/" + recordingID.uuidString.lowercased() + "/processing"
+        let response = try await authenticatedRequest(path: path, method: .get)
+        try requireStatus(response, expected: [200])
+        let status = try decode(GhifRecordingProcessingStatus.self, from: response.body)
+        guard status.recordingID == recordingID else {
+            throw GhifMobileAPIModelError.invalidTranscriptResponse
+        }
+        return status
+    }
+
+    public func getRecordingProcessingResult(recordingID: UUID) async throws -> GhifRecordingProcessingResult {
+        let path = "v1/recordings/" + recordingID.uuidString.lowercased() + "/processing/result"
+        let response = try await authenticatedRequest(path: path, method: .get)
+        try requireStatus(response, expected: [200, 202])
+        let result = try decode(GhifRecordingProcessingResult.self, from: response.body)
+        guard result.recordingID == recordingID else {
+            throw GhifMobileAPIModelError.invalidTranscriptResponse
+        }
+        return result
+    }
+
+    public func cancelRecordingUpload(sessionID: UUID) async throws {
+        let path = "v1/recordings/uploads/" + sessionID.uuidString.lowercased()
+        let response = try await authenticatedRequest(path: path, method: .delete)
+        try requireStatus(response, expected: [204])
+    }
+
+    /// Streams a WAV file in bounded parts. Retrying with the same idempotency
+    /// key retrieves the original upload session and skips parts already stored
+    /// by the server, including after app termination or a lost response.
+    public func uploadRecording(
+        at fileURL: URL,
+        durationMs: Int64,
+        idempotencyKey: String
+    ) async throws -> GhifRecording {
+        let (expectedSize, expectedSha256) = try Self.recordingFingerprint(at: fileURL)
+        let session = try await createRecordingUpload(
+            expectedSize: expectedSize,
+            expectedSha256: expectedSha256,
+            durationMs: durationMs,
+            idempotencyKey: idempotencyKey
+        )
+        guard session.status != "cancelled", session.status != "expired", session.status != "failed",
+              session.expectedSize == expectedSize,
+              session.expectedSha256 == expectedSha256,
+              session.contentType == "audio/wav" else {
+            throw GhifMobileAPIModelError.invalidUploadMetadata
+        }
+        let snapshot = try await getRecordingUpload(sessionID: session.id)
+        guard snapshot.session.id == session.id,
+              snapshot.session.recordingID == session.recordingID,
+              snapshot.session.expectedSize == expectedSize,
+              snapshot.session.expectedSha256 == expectedSha256 else {
+            throw GhifMobileAPIModelError.invalidUploadMetadata
+        }
+        let expectedParts = Int((expectedSize + Int64(session.partSize) - 1) / Int64(session.partSize))
+        guard session.partSize >= 16, session.expectedParts == expectedParts else {
+            throw GhifMobileAPIModelError.invalidUploadMetadata
+        }
+
+        let storedParts = Dictionary(uniqueKeysWithValues: snapshot.parts.map { ($0.partNumber, $0) })
+        let handle = try FileHandle(forReadingFrom: fileURL)
+        defer { try? handle.close() }
+        for partNumber in 1...session.expectedParts {
+            let offset = Int64(partNumber - 1) * Int64(session.partSize)
+            let count = Int(min(Int64(session.partSize), expectedSize - offset))
+            try handle.seek(toOffset: UInt64(offset))
+            guard let data = try handle.read(upToCount: count), data.count == count else {
+                throw GhifMobileAPIError.invalidResponse
+            }
+            let partHash = Self.sha256(data)
+            if let stored = storedParts[partNumber] {
+                guard stored.size == data.count, stored.sha256 == partHash else {
+                    throw GhifMobileAPIModelError.invalidUploadMetadata
+                }
+                continue
+            }
+            _ = try await uploadRecordingPart(
+                sessionID: session.id,
+                partNumber: partNumber,
+                data: data,
+                sha256: partHash
+            )
+        }
+        let recording = try await finalizeRecordingUpload(sessionID: session.id)
+        guard recording.id == session.recordingID else {
+            throw GhifMobileAPIModelError.invalidUploadMetadata
+        }
+        return recording
+    }
+
+    public static func sha256(of fileURL: URL) throws -> String {
+        try recordingFingerprint(at: fileURL).1
+    }
+
+    private static func recordingFingerprint(at fileURL: URL) throws -> (Int64, String) {
+        let attributes = try FileManager.default.attributesOfItem(atPath: fileURL.path)
+        guard let size = (attributes[.size] as? NSNumber)?.int64Value,
+              (Int64(16)...Int64(536_870_912)).contains(size) else {
+            throw GhifMobileAPIModelError.invalidUploadMetadata
+        }
+        let handle = try FileHandle(forReadingFrom: fileURL)
+        defer { try? handle.close() }
+        guard let header = try handle.read(upToCount: 12),
+              header.count == 12,
+              String(decoding: header.prefix(4), as: UTF8.self) == "RIFF",
+              String(decoding: header.suffix(4), as: UTF8.self) == "WAVE" else {
+            throw GhifMobileAPIModelError.invalidUploadMetadata
+        }
+        try handle.seek(toOffset: 0)
+        var hasher = SHA256()
+        while let chunk = try handle.read(upToCount: 1024 * 1024), !chunk.isEmpty {
+            hasher.update(data: chunk)
+        }
+        let digest = hasher.finalize().map { String(format: "%02x", $0) }.joined()
+        return (size, digest)
+    }
+
+    private static func sha256(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
     private func authenticatedRequest(
         path: String,
         method: GhifHTTPMethod,
-        body: Data? = nil
+        body: Data? = nil,
+        headers: [String: String] = [:]
     ) async throws -> GhifHTTPResponse {
         let requestGeneration = credentialGeneration
         let initial = try await validCredentials()
@@ -225,7 +440,8 @@ public actor GhifMobileAPIClient {
             path: path,
             method: method,
             body: body,
-            accessToken: initial.accessToken
+            accessToken: initial.accessToken,
+            headers: headers
         )
         guard credentialGeneration == requestGeneration else {
             throw GhifMobileAPIError.sessionChanged
@@ -253,7 +469,8 @@ public actor GhifMobileAPIClient {
                 path: path,
                 method: method,
                 body: body,
-                accessToken: refreshed.accessToken
+                accessToken: refreshed.accessToken,
+                headers: headers
             )
             guard credentialGeneration == requestGeneration else {
                 throw GhifMobileAPIError.sessionChanged
@@ -356,7 +573,8 @@ public actor GhifMobileAPIClient {
         path: String,
         method: GhifHTTPMethod,
         body: Data? = nil,
-        accessToken: String? = nil
+        accessToken: String? = nil,
+        headers additionalHeaders: [String: String] = [:]
     ) async throws -> GhifHTTPResponse {
         let url = baseURL.appending(path: path)
         var headers = ["Accept": "application/json", "Cache-Control": "no-store"]
