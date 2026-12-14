@@ -679,4 +679,77 @@ private struct DeviceListFixture: Encodable {
         }
     }
 
+
+    func testTelemetrySyncAcknowledgesOnlyAfterExactServerReceipt() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("GhifTelemetrySyncTests-\\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let queue = try GhifTelemetryQueue(
+            storageURL: directory.appendingPathComponent("queue.json"),
+            enabled: true
+        )
+        try await queue.bindAccount("account-a")
+        let event = try await queue.enqueue(
+            eventType: .appOpened,
+            appVersion: "1.2.3",
+            properties: ["launch_source": "launcher"]
+        )
+        let queuedEvent = try XCTUnwrap(event)
+        let receipt = TelemetryReceiptFixture(
+            acceptedCount: 1,
+            duplicateCount: 0,
+            events: [TelemetryReceiptEventFixture(eventID: queuedEvent.eventID, disposition: "accepted")]
+        )
+        let transport = StubGhifTransport(responses: [try response(200, receipt)])
+        let api = try client(transport: transport, store: MemoryGhifCredentialStore(try credentials()))
+        let coordinator = GhifTelemetrySyncCoordinator(
+            queue: queue,
+            apiClient: api,
+            accountBinding: "account-a"
+        )
+
+        let outcome = try await coordinator.flushOneBatch()
+        XCTAssertEqual(outcome, .acknowledged(accepted: 1, duplicates: 0))
+        let snapshot = await queue.snapshot()
+        XCTAssertEqual(snapshot.pendingEventCount, 0)
+    }
+
+    func testTelemetrySyncRetainsEventsAndSchedulesRetryAfterRateLimit() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("GhifTelemetryRateLimitTests-\\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let queue = try GhifTelemetryQueue(
+            storageURL: directory.appendingPathComponent("queue.json"),
+            enabled: true
+        )
+        try await queue.bindAccount("account-a")
+        _ = try await queue.enqueue(
+            eventType: .appOpened,
+            appVersion: "1.2.3",
+            properties: ["launch_source": "launcher"]
+        )
+        let transport = StubGhifTransport(responses: [
+            GhifHTTPResponse(statusCode: 429, headers: ["Retry-After": "30"])
+        ])
+        let api = try client(transport: transport, store: MemoryGhifCredentialStore(try credentials()))
+        let coordinator = GhifTelemetrySyncCoordinator(
+            queue: queue,
+            apiClient: api,
+            accountBinding: "account-a"
+        )
+
+        do {
+            _ = try await coordinator.flushOneBatch()
+            XCTFail("Rate-limited events must remain queued.")
+        } catch {
+            guard case GhifMobileAPIError.rateLimited(let retryAfter) = error else {
+                return XCTFail("Expected rate-limit error, got \\(error)")
+            }
+            XCTAssertEqual(retryAfter, 30)
+        }
+        let snapshot = await queue.snapshot()
+        XCTAssertEqual(snapshot.pendingEventCount, 1)
+        XCTAssertNotNil(snapshot.nextAttemptAt)
+    }
+
 }
