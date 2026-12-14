@@ -586,7 +586,11 @@ public actor GhifMobileAPIClient {
     }
 
     private func requireStatus(_ response: GhifHTTPResponse, expected: Int) throws {
-        guard response.statusCode != expected else { return }
+        try requireStatus(response, expected: Set([expected]))
+    }
+
+    private func requireStatus(_ response: GhifHTTPResponse, expected: Set<Int>) throws {
+        guard !expected.contains(response.statusCode) else { return }
         if response.statusCode == 401 { throw GhifMobileAPIError.unauthorized }
         if response.statusCode == 429 {
             let retryAfter = response.header("retry-after").flatMap(TimeInterval.init) ?? 60
