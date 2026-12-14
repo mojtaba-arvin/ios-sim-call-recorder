@@ -6,6 +6,7 @@ import FoundationNetworking
 enum GhifHTTPMethod: String, Sendable {
     case get = "GET"
     case post = "POST"
+    case put = "PUT"
     case delete = "DELETE"
 }
 
@@ -85,7 +86,7 @@ final class URLSessionGhifHTTPTransport: GhifHTTPTransport, @unchecked Sendable 
     private let redirectRejector: GhifRedirectRejector
     private let timeout: TimeInterval
 
-    init(timeout: TimeInterval = 20) {
+    init(timeout: TimeInterval = 60) {
         self.timeout = max(1, min(timeout, 60))
         let configuration = URLSessionConfiguration.ephemeral
         configuration.urlCache = nil
