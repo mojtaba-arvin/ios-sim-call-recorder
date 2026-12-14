@@ -110,8 +110,15 @@ def validate_configuration(environment: Mapping[str, str], repository_root: Path
         if api_url:
             from urllib.parse import urlsplit
             parsed = urlsplit(api_url)
-            if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment or "$(" in api_url:
-                raise ValueError("GHIF_API_BASE_URL must be a literal HTTPS base URL without credentials, build-setting syntax, query or fragment.")
+            allow_local_http = environment.get("GHIF_API_ALLOW_LOCAL_HTTP", "false").strip().lower()
+            if allow_local_http not in {"true", "false"}:
+                raise ValueError("GHIF_API_ALLOW_LOCAL_HTTP must be true or false.")
+            local_loopback = parsed.hostname in {"localhost", "127.0.0.1", "::1"}
+            secure_scheme = parsed.scheme == "https" or (
+                allow_local_http == "true" and parsed.scheme == "http" and local_loopback
+            )
+            if not secure_scheme or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment or "$(" in api_url:
+                raise ValueError("GHIF_API_BASE_URL must be HTTPS, except for explicitly enabled simulator loopback HTTP, and must not contain credentials, build-setting syntax, query or fragment.")
             try:
                 parsed.port
             except ValueError as error:
