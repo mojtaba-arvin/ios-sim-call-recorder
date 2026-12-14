@@ -9,7 +9,7 @@ enum GhifTelemetryAppServices {
 
     private static var didEnqueueLaunchEvent = false
 
-    private static let apiClient: GhifMobileAPIClient? = {
+    static let apiClient: GhifMobileAPIClient? = {
         guard AppBrandConfiguration.isGhif,
               let raw = Bundle.main.object(forInfoDictionaryKey: "GHIF_API_BASE_URL") as? String,
               let url = URL(string: raw) else {
