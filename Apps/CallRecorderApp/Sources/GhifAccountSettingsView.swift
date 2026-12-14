@@ -4,6 +4,7 @@ import SwiftUI
 @MainActor
 struct GhifAccountSettingsView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage(GhifTelemetryAppServices.optInKey) private var telemetryOptIn = false
     @State private var phoneNumber = ""
     @State private var verificationCode = ""
@@ -169,7 +170,7 @@ struct GhifAccountSettingsView: View {
             try GhifTelemetryAppServices.setOptIn(enabled)
             telemetryOptIn = enabled
             if enabled {
-                await GhifTelemetryAppServices.flushIfOptedIn()
+                await GhifTelemetryAppServices.flushIfOptedIn(sceneIsActive: scenePhase == .active)
                 showStatus("Telemetry enabled. Delivery is best-effort and remains separate from recording and import.")
             } else {
                 showStatus("Telemetry disabled and pending telemetry discarded. Local recordings are unchanged.")
