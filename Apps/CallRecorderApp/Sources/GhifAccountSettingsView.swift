@@ -137,12 +137,22 @@ struct GhifAccountSettingsView: View {
         do {
             let session = try await apiClient.inspectCurrentSession()
             sessionID = session.sessionID
+        } catch let error as GhifMobileAPIError {
+            sessionID = nil
+            switch error {
+            case .notAuthenticated, .unauthorized:
+                if telemetryOptIn {
+                    telemetryOptIn = false
+                    try? GhifTelemetryAppServices.setOptIn(false)
+                }
+            default:
+                // Preserve explicit opt-in and the account-scoped queue when
+                // the session cannot be checked because the network is unavailable.
+                showError("Could not verify the Ghif session. Pending telemetry is retained; local features remain available.")
+            }
         } catch {
             sessionID = nil
-            if telemetryOptIn {
-                telemetryOptIn = false
-                try? GhifTelemetryAppServices.setOptIn(false)
-            }
+            showError("Could not reach Ghif. Pending telemetry is retained; local features remain available.")
         }
     }
 
