@@ -257,7 +257,7 @@ public struct GhifTelemetryBatchReceipt: Decodable, Sendable {
 
         public init(from decoder: Decoder) throws {
             let dynamic = try decoder.container(keyedBy: GhifAPIDynamicCodingKey.self)
-            let allowed = Set(CodingKeys.allCases.map(\\.rawValue))
+            let allowed = Set(CodingKeys.allCases.map(\.rawValue))
             guard dynamic.allKeys.allSatisfy({ allowed.contains($0.stringValue) }) else {
                 throw GhifMobileAPIModelError.invalidTelemetryReceipt
             }
@@ -282,7 +282,7 @@ public struct GhifTelemetryBatchReceipt: Decodable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let dynamic = try decoder.container(keyedBy: GhifAPIDynamicCodingKey.self)
-        let allowed = Set(CodingKeys.allCases.map(\\.rawValue))
+        let allowed = Set(CodingKeys.allCases.map(\.rawValue))
         guard dynamic.allKeys.allSatisfy({ allowed.contains($0.stringValue) }) else {
             throw GhifMobileAPIModelError.invalidTelemetryReceipt
         }
@@ -290,7 +290,7 @@ public struct GhifTelemetryBatchReceipt: Decodable, Sendable {
         acceptedCount = try container.decode(Int.self, forKey: .acceptedCount)
         duplicateCount = try container.decode(Int.self, forKey: .duplicateCount)
         events = try container.decode([EventDisposition].self, forKey: .events)
-        let identifiers = events.map(\\.eventID)
+        let identifiers = events.map(\.eventID)
         let accepted = events.filter { $0.disposition == "accepted" }.count
         let duplicates = events.filter { $0.disposition == "duplicate" }.count
         guard acceptedCount >= 0,
@@ -303,8 +303,8 @@ public struct GhifTelemetryBatchReceipt: Decodable, Sendable {
     }
 
     func validate(acknowledges batch: GhifTelemetryBatch) throws {
-        let expected = Set(batch.events.map(\\.eventID))
-        let received = Set(events.map(\\.eventID))
+        let expected = Set(batch.events.map(\.eventID))
+        let received = Set(events.map(\.eventID))
         guard events.count == batch.events.count, received == expected else {
             throw GhifMobileAPIModelError.invalidTelemetryReceipt
         }
