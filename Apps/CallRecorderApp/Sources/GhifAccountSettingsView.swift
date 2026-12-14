@@ -53,7 +53,7 @@ struct GhifAccountSettingsView: View {
                 }
             }
 
-            if sessionID != nil {
+            if sessionID != nil || telemetryOptIn {
                 Section("Optional product telemetry") {
                     Toggle(
                         "Share privacy-minimized app events",
@@ -160,8 +160,8 @@ struct GhifAccountSettingsView: View {
 
     @MainActor
     private func updateTelemetryOptIn(_ enabled: Bool) async {
-        guard sessionID != nil else {
-            showError("Sign in before changing telemetry preferences.")
+        guard !enabled || sessionID != nil else {
+            showError("Sign in before enabling telemetry.")
             return
         }
         isWorking = true
