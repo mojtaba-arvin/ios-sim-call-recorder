@@ -320,3 +320,12 @@ No protected branch was rewritten, no required check was bypassed, and no releas
 - #247 now has a reusable pinned profile/archive build path with strict profile, URL, ZIP, PNG and workspace validation. The code does not supply production Ghif identity or assets. Remaining owner inputs are the registered bundle ID, App Group/Keychain/background-session namespaces, relevant URL/APNs entitlements, real icon/logo archive and digest, approved colors, and approved API base URL/client ID. Signing and distribution remain separate owner actions.
 - PR #273 is high-risk build-input/supply-chain code and must remain unmerged until an independent human security review is recorded. Do not treat automated self-review or a passing simulator matrix as that approval.
 - #248 remains blocked on Ghif's stable OTP/session/device and product-event contracts (#174/#175); do not invent endpoints or event schemas. #190 remains deferred on Remote Vault stable immutable v1. #3/#20 remain deferred on repeatable physical-device two-way audio evidence.
+
+
+## Live execution checkpoint — 2026-12-14 (issue #279)
+
+The authoritative current product-state addendum is [docs/PRODUCT_DIRECTION_2026-12.md](../PRODUCT_DIRECTION_2026-12.md), section **Live execution reconciliation — 2026-12-14**. This checkpoint supersedes earlier statements that PR #273 remained the sole active implementation PR: PR #273 merged at `5f559d87d65b92d36023b5447a59c031c1323141`, PR #276 merged at `97c8ac000fbe4405670837a3a020435264a2882c`, and the verified pre-task live inventory on `main` `cad9629828ddd1348f34b365bff741360d96a86d` had one branch (`main`) and zero open PRs.
+
+The latest mainline implementation includes the pinned Ghif profile consumer, bounded opt-in telemetry queue, and OTP/session/device client. These do not remove upstream contract dependencies: Ghif #174/#175 remain open; #247 still needs real Ghif-owned production identity/assets; #190 remains deferred on stable Remote Vault v1. The local offline companion, app-owned VoIP, and native SIM/accessory research remain separate product tracks.
+
+Release Preflight #49146420372 on the exact current main SHA is **incomplete**, not green: iPhone 16 XCTest passed, iPhone 16 Pro XCTest was cancelled, and the remaining relevant jobs passed or were correctly skipped for unrelated paths. Re-run the complete matrix on the exact candidate SHA before declaring the full gate passed. No external acceptance or release is implied.
