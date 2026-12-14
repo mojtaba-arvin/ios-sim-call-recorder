@@ -549,6 +549,7 @@ public enum GhifMobileAPIModelError: Error, Equatable {
     case unknownResponseFields
     case invalidTelemetryReceipt
     case invalidUploadMetadata
+    case uploadSessionExpired
     case invalidTranscriptResponse
 }
 
