@@ -288,7 +288,7 @@ public actor GhifMobileAPIClient {
         try requireStatus(response, expected: [200])
         let receipt = try decode(GhifUploadPartReceipt.self, from: response.body)
         guard receipt.partNumber == partNumber,
-              receipt.size == data.count,
+              receipt.size == Int64(data.count),
               receipt.sha256 == sha256 else {
             throw GhifMobileAPIModelError.invalidUploadMetadata
         }
