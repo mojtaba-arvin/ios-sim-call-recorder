@@ -336,3 +336,31 @@ Release Preflight #49146420372 on the exact current main SHA is **incomplete**, 
 The Ghif telemetry backend is no longer missing an ingestion operation/schema. Ghif now publishes `docs/contracts/MOBILE_TELEMETRY_V1.yaml` and `MOBILE_TELEMETRY_EVENT_V1.schema.json` at `1.0.0-draft.1`; `POST /v1/telemetry/events` and operator-only KPI reporting are implemented, with bounded batches, server-derived account/device identity, idempotency, privacy allowlists, retention/deletion and analytics-outage isolation. Ghif #175 remains open because the contract is still draft and both mobile consumers must complete client acceptance.
 
 The iOS `GhifMobileClient` package now includes an opt-in, disk-backed, bounded telemetry event queue with allowlisted event envelopes, account-switch/logout safeguards, bounded batches, expiry, overflow handling and retry scheduling. It does **not** yet send queued events to the backend; the package README explicitly records that the sender is not implemented. Therefore iOS has delivered the local queue portion of Ghif #175, not end-to-end telemetry ingestion. The queue is pinned to the exact Ghif draft commit documented in the package README; do not activate it in production or claim stable-contract conformance until the upstream contracts are promoted and an HTTP sender plus exact-version conformance tests are delivered.
+
+
+## Live execution reconciliation — 2026-12-14 after PR #281
+
+**Verified main baseline:** `9cb6af22b34002cda1fe245a0fb352130be727cc`. PR [#281](https://github.com/mojtaba-arvin/ios-sim-call-recorder/pull/281), `feat(telemetry): add authenticated iOS batch sender`, merged into protected `main` at this SHA. Its exact-head Release Preflight [#49256102581](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/49256102581) completed successfully with all 11 jobs, including both iPhone 16 and iPhone 16 Pro XCTest matrix jobs. The post-merge push workflow [#49266178248](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/49266178248) was queued at the time of this reconciliation; its result must be checked independently.
+
+### Delivered by PR #281
+
+- Authenticated `POST /v1/telemetry/events` against the pinned Ghif mobile telemetry draft.
+- Strict receipt validation: accepted/duplicate counts and dispositions must agree, event IDs must be unique, and every submitted event must be acknowledged exactly once before queue acknowledgement.
+- An explicit one-batch `GhifTelemetrySyncCoordinator`; events remain queued on authentication/client failures, rate limits and transient failures receive bounded retry behavior.
+- Deterministic tests cover authenticated request shape, privacy-safe payload, mismatched receipt rejection, queue acknowledgement and 429 retry retention.
+- Sender remains opt-in and is not started from recording/import flows. It targets Ghif `1.0.0-draft.1`, not a stable production contract.
+
+### Remaining Ghif integration work
+
+- #248 remains open. The next repository-owned slice is explicit app-lifecycle wiring for the opt-in sender: bind only the authenticated Ghif account, flush at most one bounded batch from a safe app lifecycle point, preserve local/offline workflows, and cover logout/account-switch/disabled-consent behavior. Do not start telemetry from recording or import operations.
+- Ghif #174 and #175 remain draft-contract dependencies. Do not claim stable-version conformance or enable production telemetry until Ghif promotes the contracts and exact-version consumer acceptance is recorded.
+- APNs registration remains separately gated on a documented backend contract. Remote Vault remains independent and deferred on stable immutable v1.
+- #247 still needs Ghif-owned production identifiers, entitlements/namespaces and real brand assets. Do not invent owner-owned values.
+
+### Branch-lifecycle result
+
+The complete live branch inventory (including the follow-up page) contains only protected `main`; the open-PR inventory is empty. PR #281's head was removed after merge by repository branch auto-deletion. No unique work was discarded, no orphan refs remain, and there is no non-default branch to delete. Historical closed PRs remain audit records, not candidate branches.
+
+### Product and acceptance boundaries
+
+The offline Local Companion remains independent of Ghif, Remote Vault, AWS, Twilio and network access. Native SIM/accessory claims still require exact physical-device evidence; app-owned VoIP remains distinct from native SIM capture. No physical-device acceptance, signed IPA, TestFlight, marketplace approval, live provider call, paid deployment or public product release is implied by the merged software or CI.
