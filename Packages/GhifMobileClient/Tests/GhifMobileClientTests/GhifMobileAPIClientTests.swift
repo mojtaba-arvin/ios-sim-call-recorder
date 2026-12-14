@@ -82,6 +82,24 @@ private struct TokenFixture: Encodable {
     }
 }
 
+
+private struct TelemetryReceiptEventFixture: Encodable {
+    let eventID: UUID
+    let disposition: String
+    enum CodingKeys: String, CodingKey { case eventID = "event_id"; case disposition }
+}
+
+private struct TelemetryReceiptFixture: Encodable {
+    let acceptedCount: Int
+    let duplicateCount: Int
+    let events: [TelemetryReceiptEventFixture]
+    enum CodingKeys: String, CodingKey {
+        case acceptedCount = "accepted_count"
+        case duplicateCount = "duplicate_count"
+        case events
+    }
+}
+
 final class GhifMobileAPIClientTests: XCTestCase {
     private let fixedNow = Date(timeIntervalSince1970: 1_800_000_000)
 
@@ -595,4 +613,70 @@ private struct DeviceFixture: Encodable {
 
 private struct DeviceListFixture: Encodable {
     let devices: [DeviceFixture]
+
+    func testSendTelemetryBatchUsesAuthenticatedContractAndValidatesReceipt() async throws {
+        let eventID = UUID(uuidString: "7d64e8b0-2b44-4c8f-a5e1-4f4a0f2c1001")!
+        let event = try GhifTelemetryEvent(
+            eventID: eventID,
+            sequence: 1,
+            eventType: .appOpened,
+            occurredAt: fixedNow,
+            appVersion: "1.2.3",
+            properties: ["launch_source": "launcher"]
+        )
+        let batch = try GhifTelemetryBatch(events: [event])
+        let receipt = TelemetryReceiptFixture(
+            acceptedCount: 1,
+            duplicateCount: 0,
+            events: [TelemetryReceiptEventFixture(eventID: eventID, disposition: "accepted")]
+        )
+        let transport = StubGhifTransport(responses: [try response(200, receipt)])
+        let store = MemoryGhifCredentialStore(try credentials())
+        let api = try client(transport: transport, store: store)
+
+        let result = try await api.sendTelemetryBatch(batch)
+        XCTAssertEqual(result.acceptedCount, 1)
+        XCTAssertEqual(result.duplicateCount, 0)
+
+        let requests = await transport.recordedRequests()
+        XCTAssertEqual(requests.count, 1)
+        XCTAssertEqual(requests[0].method, .post)
+        XCTAssertEqual(requests[0].url.path, "/v1/telemetry/events")
+        XCTAssertEqual(requests[0].headers["Authorization"], "Bearer access-token-old")
+        let body = try XCTUnwrap(requests[0].body)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        XCTAssertEqual(object["schema_version"] as? Int, 1)
+        XCTAssertNil(object["user_id"])
+        XCTAssertNil(object["device_id"])
+        XCTAssertNil(object["account_id"])
+    }
+
+    func testSendTelemetryBatchRejectsReceiptForDifferentEvent() async throws {
+        let eventID = UUID(uuidString: "7d64e8b0-2b44-4c8f-a5e1-4f4a0f2c1001")!
+        let otherID = UUID(uuidString: "7d64e8b0-2b44-4c8f-a5e1-4f4a0f2c1002")!
+        let event = try GhifTelemetryEvent(
+            eventID: eventID,
+            sequence: 1,
+            eventType: .appOpened,
+            occurredAt: fixedNow,
+            appVersion: "1.2.3",
+            properties: ["launch_source": "launcher"]
+        )
+        let batch = try GhifTelemetryBatch(events: [event])
+        let receipt = TelemetryReceiptFixture(
+            acceptedCount: 1,
+            duplicateCount: 0,
+            events: [TelemetryReceiptEventFixture(eventID: otherID, disposition: "accepted")]
+        )
+        let transport = StubGhifTransport(responses: [try response(200, receipt)])
+        let api = try client(transport: transport, store: MemoryGhifCredentialStore(try credentials()))
+
+        do {
+            _ = try await api.sendTelemetryBatch(batch)
+            XCTFail("A receipt must acknowledge exactly the submitted event IDs.")
+        } catch {
+            XCTAssertEqual(error as? GhifMobileAPIModelError, .invalidTelemetryReceipt)
+        }
+    }
+
 }
