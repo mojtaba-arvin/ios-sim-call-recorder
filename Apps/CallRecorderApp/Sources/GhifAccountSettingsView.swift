@@ -154,6 +154,113 @@ struct GhifAccountSettingsView: View {
         }
     }
 
+
+    @MainActor
+    private func uploadRecording(from sourceURL: URL?, copyToQueue: Bool) async {
+        guard let apiClient, sessionID != nil, let sourceURL else { return }
+        isWorking = true
+        defer { isWorking = false }
+        let hasSecurityScope = copyToQueue && sourceURL.startAccessingSecurityScopedResource()
+        defer {
+            if hasSecurityScope { sourceURL.stopAccessingSecurityScopedResource() }
+        }
+
+        do {
+            let directory = try pendingUploadDirectory()
+            let sourceHash = try GhifMobileAPIClient.sha256(of: sourceURL)
+            let queuedURL = directory.appendingPathComponent(sourceHash + ".wav")
+            if copyToQueue && !FileManager.default.fileExists(atPath: queuedURL.path) {
+                try FileManager.default.copyItem(at: sourceURL, to: queuedURL)
+            }
+            let uploadURL = copyToQueue ? queuedURL : sourceURL
+            let keyName = idempotencyKeyPrefix + sourceHash
+            let idempotencyKey = UserDefaults.standard.string(forKey: keyName) ?? UUID().uuidString.lowercased()
+            UserDefaults.standard.set(idempotencyKey, forKey: keyName)
+
+            let player = try AVAudioPlayer(contentsOf: uploadURL)
+            let durationMs = Int64(player.duration * 1_000)
+            guard durationMs > 0 else {
+                throw GhifMobileAPIModelError.invalidUploadMetadata
+            }
+            showStatus("Uploading a checksummed WAV recording to Ghif.")
+            let recording = try await apiClient.uploadRecording(
+                at: uploadURL,
+                durationMs: durationMs,
+                idempotencyKey: idempotencyKey
+            )
+            recordingID = recording.id
+            UserDefaults.standard.set(recording.id.uuidString, forKey: lastRecordingIDKey)
+            UserDefaults.standard.removeObject(forKey: keyName)
+            try? FileManager.default.removeItem(at: uploadURL)
+            pendingUploadURL = nil
+            showStatus("Recording accepted by Ghif. Waiting for the transcript result.")
+            await refreshRecordingResult(waitForCompletion: true)
+        } catch {
+            loadPendingUploadReference()
+            showError("The upload did not finish. The private retry copy and idempotency key were retained; retry to resume from stored parts.")
+        }
+    }
+
+    @MainActor
+    private func refreshRecordingResult(waitForCompletion: Bool) async {
+        guard let apiClient, let recordingID else { return }
+        let attempts = waitForCompletion ? 45 : 1
+        for _ in 0..<attempts {
+            do {
+                processingStatus = try await apiClient.getRecordingProcessingStatus(recordingID: recordingID)
+                processingResult = try await apiClient.getRecordingProcessingResult(recordingID: recordingID)
+                if processingResult?.state == "completed" {
+                    showStatus("Transcript result is available from the Ghif API.")
+                    return
+                }
+                if processingResult?.state == "failed" || processingResult?.state == "cancelled" {
+                    showError("Ghif processing ended with state " + (processingResult?.state ?? "unknown") + ".")
+                    return
+                }
+                if !waitForCompletion { return }
+                try await Task.sleep(nanoseconds: 2_000_000_000)
+            } catch {
+                showError("The Ghif processing result is not available yet. Retry the refresh.")
+                return
+            }
+        }
+        showStatus("Processing is still pending. Use Refresh transcript to check again.")
+    }
+
+    private func pendingUploadDirectory() throws -> URL {
+        guard let support = FileManager.default.urls(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask
+        ).first else {
+            throw GhifMobileAPIError.invalidResponse
+        }
+        let directory = support.appendingPathComponent("GhifUploads", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        return directory
+    }
+
+    private func loadPendingUploadReference() {
+        guard let directory = try? pendingUploadDirectory(),
+              let files = try? FileManager.default.contentsOfDirectory(
+                at: directory,
+                includingPropertiesForKeys: nil
+              ) else {
+            pendingUploadURL = nil
+            return
+        }
+        pendingUploadURL = files.first { $0.pathExtension.lowercased() == "wav" }
+    }
+
+    private func clearPendingUploadQueue() {
+        if let directory = try? pendingUploadDirectory() {
+            try? FileManager.default.removeItem(at: directory)
+        }
+        for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix(idempotencyKeyPrefix) {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
+        pendingUploadURL = nil
+    }
+
     @MainActor
     private func requestCode() async {
         guard let apiClient else {
@@ -184,6 +291,12 @@ struct GhifAccountSettingsView: View {
             )
             let session = try await apiClient.inspectCurrentSession()
             sessionID = session.sessionID
+            loadPendingUploadReference()
+            if let storedID = UserDefaults.standard.string(forKey: lastRecordingIDKey),
+               let id = UUID(uuidString: storedID) {
+                recordingID = id
+                await refreshRecordingResult(waitForCompletion: false)
+            }
             self.challenge = nil
             verificationCode = ""
             phoneNumber = ""
@@ -261,6 +374,11 @@ struct GhifAccountSettingsView: View {
         sessionID = nil
         challenge = nil
         verificationCode = ""
+        recordingID = nil
+        processingStatus = nil
+        processingResult = nil
+        UserDefaults.standard.removeObject(forKey: lastRecordingIDKey)
+        clearPendingUploadQueue()
     }
 
     @MainActor
@@ -274,4 +392,7 @@ struct GhifAccountSettingsView: View {
         status = message
         isError = true
     }
+
+    private let lastRecordingIDKey = "ghif.recording.last_id"
+    private let idempotencyKeyPrefix = "ghif.recording.upload.idempotency."
 }
