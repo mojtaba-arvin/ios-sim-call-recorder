@@ -4,13 +4,13 @@ This package contains optional Ghif mobile API adapters and a privacy-minimized 
 
 ## Contract pin
 
-The implementation follows Ghif's client API and mobile telemetry drafts at repository `mojtaba-arvin/ghif`, immutable source commit `e4f8d5cd1eda0908888d814b7c32d2121dad01ea`:
+The implementation follows Ghif's client API and mobile telemetry contracts at repository `mojtaba-arvin/ghif`, immutable source commit `bd7773158754db477eca896da1f47b0eb8ffbf02`:
 
-- `docs/contracts/MOBILE_CLIENT_API_V1.yaml` — `1.0.0-draft.1`
-- `docs/contracts/MOBILE_TELEMETRY_V1.yaml` — `1.0.0-draft.1`
+- `docs/contracts/MOBILE_CLIENT_API_V1.yaml` — stable `1.0.0`
+- `docs/contracts/MOBILE_TELEMETRY_V1.yaml` — draft `1.0.0-draft.1`
 - `docs/contracts/MOBILE_TELEMETRY_EVENT_V1.schema.json`
 
-These are deterministic consumer-integration targets, not claims of stable production activation. The API origin is operator-supplied; this package has no baked-in production host.
+The auth/device API contract is stable and version-pinned; the telemetry contract remains a draft pending Ghif #175 promotion and exact-version consumer acceptance. This does not imply production activation. The API origin is operator-supplied; this package has no baked-in production host.
 
 ## Authentication and devices
 
@@ -34,4 +34,4 @@ These are deterministic consumer-integration targets, not claims of stable produ
 
 ## Scope boundary
 
-The package provides OTP/session/device client primitives, a local telemetry queue, an explicit authenticated one-batch sender, and a sync coordinator. The sender is never started automatically: app integration must opt in, bind the authenticated account, and invoke one bounded flush from its own lifecycle. A batch is removed only after the server receipt acknowledges the exact event IDs; 429 and transient server/transport failures schedule bounded retry. The package does not enable the Ghif feature flag, register APNs, implement account deletion receipts, or enable Remote Vault. The sender targets the pinned `1.0.0-draft.1` contract and is not production-stable until Ghif promotes the contract and exact-version conformance is accepted. No production account, phone number, credential, media, or real user telemetry is used.
+The package provides OTP/session/device client primitives, a local telemetry queue, an explicit authenticated one-batch sender, and a sync coordinator. The sender is never started automatically: app integration must opt in, bind the authenticated account, and invoke one bounded flush from its own lifecycle. A batch is removed only after the server receipt acknowledges the exact event IDs; 429 and transient server/transport failures schedule bounded retry. The package does not enable the Ghif feature flag, register APNs, implement account deletion receipts, or enable Remote Vault. The auth/device adapter targets stable Mobile Client API `1.0.0`. The telemetry sender targets draft telemetry contract `1.0.0-draft.1` and remains opt-in/manual until Ghif promotes #175 and exact-version conformance is accepted. No production account, phone number, credential, media, or real user telemetry is used.
