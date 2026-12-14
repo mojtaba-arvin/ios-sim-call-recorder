@@ -25,7 +25,7 @@ final class GhifSharedContractFixtureTests: XCTestCase {
             "recording-upload-create-response",
             "recording-upload-part-request",
             "recording-upload-part-response",
-            "recording-upload-status-response",
+            "recording-upload-session-response",
             "recording-upload-finalize-response",
             "recording-processing-pending-response",
             "recording-processing-completed-response",
@@ -35,16 +35,15 @@ final class GhifSharedContractFixtureTests: XCTestCase {
         XCTAssertTrue(Set(expected).isSubset(of: Set(byName.keys)))
 
         let create = try XCTUnwrap(byName["recording-upload-create-request"])
-        XCTAssertEqual(create["method"] as? String, "POST")
+        XCTAssertEqual(create["method"] as? String, "post")
         XCTAssertEqual(create["path"] as? String, "/v1/recordings/uploads")
         let createBody = try XCTUnwrap(create["body"] as? [String: Any])
         XCTAssertEqual(createBody["content_type"] as? String, "audio/wav")
         XCTAssertGreaterThan(createBody["expected_size"] as? Int ?? 0, 0)
 
         let part = try XCTUnwrap(byName["recording-upload-part-request"])
-        XCTAssertEqual(part["method"] as? String, "PUT")
-        let partHeaders = try XCTUnwrap(part["headers"] as? [String: String])
-        XCTAssertEqual(partHeaders["Content-Type"], "application/octet-stream")
+        XCTAssertEqual(part["method"] as? String, "put")
+        XCTAssertFalse((part["body"] as? String ?? "").isEmpty)
 
         let completed = try XCTUnwrap(byName["recording-processing-result-completed-response"])
         let completedBody = try XCTUnwrap(completed["body"] as? [String: Any])
