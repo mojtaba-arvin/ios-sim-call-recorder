@@ -197,6 +197,20 @@ public actor GhifMobileAPIClient {
         try requireStatus(response, expected: 204)
     }
 
+    /// Sends one bounded telemetry batch through the authenticated, optional API path.
+    /// The caller remains responsible for explicit opt-in and queue acknowledgement.
+    public func sendTelemetryBatch(_ batch: GhifTelemetryBatch) async throws -> GhifTelemetryBatchReceipt {
+        let response = try await authenticatedRequest(
+            path: "v1/telemetry/events",
+            method: .post,
+            body: try encode(batch)
+        )
+        try requireStatus(response, expected: 200)
+        let receipt = try decode(GhifTelemetryBatchReceipt.self, from: response.body)
+        try receipt.validate(acknowledges: batch)
+        return receipt
+    }
+
     private func authenticatedRequest(
         path: String,
         method: GhifHTTPMethod,
