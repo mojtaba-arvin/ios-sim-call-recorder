@@ -742,7 +742,8 @@ private struct DeviceListFixture: Encodable {
             _ = try await coordinator.flushOneBatch()
             XCTFail("Rate-limited events must remain queued.")
         } catch {
-            guard case GhifMobileAPIError.rateLimited(let retryAfter) = error else {
+            guard let apiError = error as? GhifMobileAPIError,
+                  case .rateLimited(let retryAfter) = apiError else {
                 return XCTFail("Expected rate-limit error, got \\(error)")
             }
             XCTAssertEqual(retryAfter, 30)
