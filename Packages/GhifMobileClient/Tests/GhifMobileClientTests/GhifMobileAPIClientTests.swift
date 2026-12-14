@@ -199,7 +199,20 @@ final class GhifMobileAPIClientTests: XCTestCase {
         }
     }
 
-    func testBaseURLRequiresHTTPSAndRejectsEmbeddedCredentials() {
+    func testBaseURLAllowsOnlyDebugLoopbackHTTPAndRejectsEmbeddedCredentials() {
+        #if DEBUG
+        XCTAssertNoThrow(try GhifMobileAPIClient(
+            baseURL: URL(string: "http://127.0.0.1:8080")!,
+            transport: StubGhifTransport(responses: []),
+            credentialStore: MemoryGhifCredentialStore()
+        ))
+        #else
+        XCTAssertThrowsError(try GhifMobileAPIClient(
+            baseURL: URL(string: "http://127.0.0.1:8080")!,
+            transport: StubGhifTransport(responses: []),
+            credentialStore: MemoryGhifCredentialStore()
+        ))
+        #endif
         XCTAssertThrowsError(try GhifMobileAPIClient(
             baseURL: URL(string: "http://api.ghif.example")!,
             transport: StubGhifTransport(responses: []),
