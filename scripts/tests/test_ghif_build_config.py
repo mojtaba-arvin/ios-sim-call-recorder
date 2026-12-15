@@ -40,6 +40,30 @@ class GhifBuildConfigurationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "GHIF_DISPLAY_NAME"):
                 validate_configuration(environment, Path(temporary))
 
+    def test_local_simulator_api_is_valid_without_pinned_brand_profile(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            create_test_brand_assets(root)
+            environment = test_environment()
+            environment.update(
+                {
+                    "GHIF_API_BASE_URL": "http://127.0.0.1:8080",
+                    "GHIF_CLIENT_ID": "ghif-ios-local",
+                    "GHIF_API_ALLOW_LOCAL_HTTP": "true",
+                }
+            )
+            validate_configuration(environment, root)
+
+            environment["GHIF_API_BASE_URL"] = "http://api.ghif.invalid:8080"
+            with self.assertRaisesRegex(ValueError, "GHIF_API_BASE_URL"):
+                validate_configuration(environment, root)
+
+            environment["GHIF_API_BASE_URL"] = "http://127.0.0.1:8080"
+            environment["GHIF_API_CLIENT_ID"] = ""
+            environment["GHIF_CLIENT_ID"] = ""
+            with self.assertRaisesRegex(ValueError, "supplied together"):
+                validate_configuration(environment, root)
+
     def test_profile_api_url_rejects_invalid_port(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             environment = test_environment()
