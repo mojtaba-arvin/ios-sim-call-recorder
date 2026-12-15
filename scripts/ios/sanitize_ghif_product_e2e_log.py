@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""Redact ephemeral GHif local-product credentials before CI artifacts are uploaded."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+
+_FIXTURE_FIELDS = ("phone", "otp", "challenge_id")
+
+
+def sanitize_text(content: str, fixture: dict[str, Any] | None = None) -> str:
+    secrets: list[str] = []
+    if fixture:
+        for field in _FIXTURE_FIELDS:
+            value = fixture.get(field)
+            if isinstance(value, str) and value:
+                secrets.append(value)
+
+    for secret in sorted(set(secrets), key=len, reverse=True):
+        content = content.replace(secret, "[REDACTED]")
+
+    content = re.sub(
+        r"(?i)(authorization\s*[:=]\s*bearer\s+)[A-Za-z0-9._~+/-]+=*",
+        r"\1[REDACTED]",
+        content,
+    )
+    content = re.sub(
+        r"(?i)([\"']?(?:access_token|refresh_token|id_token|authorization|otp|challenge_id|phone)[\"']?\s*[:=]\s*[\"']?)[^\"'\s,}]+",
+        r"\1[REDACTED]",
+        content,
+    )
+    content = re.sub(
+        r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b",
+        "[REDACTED_JWT]",
+        content,
+    )
+    return content
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--raw", required=True, type=Path)
+    parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--fixture", type=Path)
+    args = parser.parse_args()
+
+    fixture = None
+    if args.fixture and args.fixture.is_file():
+        fixture = json.loads(args.fixture.read_text(encoding="utf-8"))
+
+    raw = args.raw.read_text(encoding="utf-8", errors="replace")
+    sanitized = sanitize_text(raw, fixture)
+    if fixture:
+        for field in _FIXTURE_FIELDS:
+            value = fixture.get(field)
+            if isinstance(value, str) and value and value in sanitized:
+                raise SystemExit(f"Sanitization failed for fixture field: {field}")
+
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(sanitized, encoding="utf-8")
+    args.output.chmod(0o600)
+    print("Sanitized local-product diagnostics; fixture credentials and tokens redacted.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
