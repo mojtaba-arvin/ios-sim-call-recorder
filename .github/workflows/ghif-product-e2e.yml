@@ -131,6 +131,7 @@ jobs:
           fixture = {
               "challenge_id": challenge["challenge_id"],
               "otp": code,
+              "phone": os.environ["GHIF_LOCAL_PHONE"],
           }
           path = Path(os.environ["GITHUB_WORKSPACE"]) / "Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json"
           path.write_text(json.dumps(fixture), encoding="utf-8")
