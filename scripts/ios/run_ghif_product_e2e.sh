@@ -11,41 +11,32 @@ GHIF_ACCENT_COLOR_HEX="${GHIF_ACCENT_COLOR_HEX:-#374151}"
 GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE="${GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE:-com.example.ghif.local.test.remote-vault}"
 GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER="${GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER:-com.example.ghif.local.test.remote-vault.uploads}"
 GHIF_BRAND_ID="${GHIF_BRAND_ID:-ghif}"
-GHIF_BRAND_ASSETS_MODE="${GHIF_BRAND_ASSETS_MODE:-test}"
-GHIF_ALLOW_TEST_BRANDING="${GHIF_ALLOW_TEST_BRANDING:-true}"
 GHIF_API_BASE_URL="${GHIF_API_BASE_URL:-http://127.0.0.1:8080}"
 GHIF_CLIENT_ID="${GHIF_CLIENT_ID:-ghif-ios-local}"
-GHIF_API_ALLOW_LOCAL_HTTP="${GHIF_API_ALLOW_LOCAL_HTTP:-true}"
 SIMULATOR_NAME="${SIMULATOR_NAME:-iPhone 16}"
 DERIVED_DATA_PATH="${DERIVED_DATA_PATH:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/GhifIOSProductE2E}"
 RESULT_BUNDLE="${RESULT_BUNDLE:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/GhifIOSProductE2E.xcresult}"
 
-export GHIF_BUNDLE_IDENTIFIER GHIF_DISPLAY_NAME GHIF_APP_GROUP_IDENTIFIER
-export GHIF_ACCENT_COLOR_HEX GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE
-export GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER GHIF_BRAND_ID
-export GHIF_BRAND_ASSETS_MODE GHIF_ALLOW_TEST_BRANDING
-export GHIF_API_BASE_URL GHIF_CLIENT_ID GHIF_API_ALLOW_LOCAL_HTTP
+export SIMULATOR_NAME DERIVED_DATA_PATH RESULT_BUNDLE
 
-if [[ "$GHIF_API_BASE_URL" != "http://127.0.0.1:8080" ]]; then
-  echo "The live local-product simulator test requires GHIF_API_BASE_URL=http://127.0.0.1:8080." >&2
-  exit 2
-fi
 if ! curl --fail --silent --show-error "$GHIF_API_BASE_URL/readyz" >/dev/null; then
-  echo "GHif API is not ready. Start the integrated GHif + VoxPipe Compose stack first." >&2
+  echo "GHif API is not ready." >&2
   exit 2
 fi
 if [[ ! -s Apps/CallRecorderApp/Resources/ghif-local-sample.wav ]]; then
-  echo "The real VoxPipe WAV fixture is missing from the app resources." >&2
+  echo "The VoxPipe-generated WAV fixture is missing." >&2
   exit 2
 fi
 if [[ ! -s Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json ]]; then
-  echo "The disposable local OTP fixture is missing from the UI-test resources." >&2
+  echo "The fresh local OTP fixture is missing." >&2
   exit 2
 fi
 
-python3 scripts/ios/create_test_ghif_assets.py
-python3 scripts/ios/validate_ghif_build_config.py
-GHIF_BUILD_ENABLED=true xcodegen generate
+TEST_BUNDLE="$(find "$DERIVED_DATA_PATH/Build/Products" -type d -name "CallRecorderAppUITests.xctest" -print -quit)"
+if [[ -z "$TEST_BUNDLE" || ! -s "$TEST_BUNDLE/ghif-local-auth.json" ]]; then
+  echo "The fresh OTP fixture was not staged in the built UI-test bundle." >&2
+  exit 2
+fi
 
 DEVICE_ID="$(xcrun simctl list devices available -j | python3 -c '
 import json, os, sys
@@ -61,13 +52,11 @@ print(matches[0] if matches else "")
 ')"
 if [[ -z "$DEVICE_ID" ]]; then
   echo "No available iOS Simulator named '$SIMULATOR_NAME' was found." >&2
-  xcrun simctl list devices available >&2
   exit 2
 fi
 
 rm -rf "$RESULT_BUNDLE"
 mkdir -p "$(dirname "$RESULT_BUNDLE")"
-set -o pipefail
 xcodebuild -quiet \
   -project CallRecorder.xcodeproj \
   -scheme Ghif \
@@ -86,7 +75,7 @@ xcodebuild -quiet \
   "GHIF_BRAND_ID=$GHIF_BRAND_ID" \
   "GHIF_API_BASE_URL=$GHIF_API_BASE_URL" \
   "GHIF_CLIENT_ID=$GHIF_CLIENT_ID" \
-  test
+  test-without-building
 
 python3 - <<'PY'
 import json
@@ -102,8 +91,8 @@ evidence = {
     "test": "GhifLocalProductE2ETests.testNativeSimulatorUploadsRealVoxPipeAudioAndRestoresTranscriptAfterRestart",
     "simulator": os.environ.get("SIMULATOR_NAME", "iPhone 16"),
     "ios_commit": sha("."),
-    "ghif_commit": sha("../ghif"),
-    "voxpipe_commit": sha("../voxpipe"),
+    "ghif_commit": sha("ghif"),
+    "voxpipe_commit": sha("voxpipe"),
 }
 Path(os.environ.get("RUNNER_TEMP", "/tmp"), "ghif-ios-product-e2e-evidence.json").write_text(
     json.dumps(evidence, indent=2) + "\n",
