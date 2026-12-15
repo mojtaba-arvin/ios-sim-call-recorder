@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   live-ios-product-e2e:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 90
     steps:
       - name: Check out iOS application
@@ -51,13 +51,16 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install local Docker runtime and XcodeGen
-        run: brew install colima docker docker-compose xcodegen
+      - name: Set up Docker Desktop on the Intel macOS runner
+        uses: gh-workflow/setup-docker-desktop-macos@3bb829989c3168faf1beb86eff89bb047fa9889c # v0.0.16
+        with:
+          print_diagnostics: false
 
-      - name: Start Colima Docker runtime
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Verify Docker runtime
         run: |
-          colima start --cpu 4 --memory 8 --disk 100 --runtime docker
-          docker context use colima
           docker info
           docker compose version
 
@@ -205,4 +208,3 @@ jobs:
           for name in ("GhifIOSProductE2E", "GhifIOSProductE2E.xcresult"):
               shutil.rmtree(Path(os.environ["RUNNER_TEMP"]) / name, ignore_errors=True)
           PY
-          colima stop || true
