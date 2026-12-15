@@ -148,9 +148,7 @@ jobs:
   swift-core:
     needs: classify
     name: swift-core
-    runs-on: ubuntu-latest
-    container:
-      image: swift:6.2
+    runs-on: macos-15
     timeout-minutes: 15
     steps:
       - name: Skip Swift core tests when unrelated
