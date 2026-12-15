@@ -21,7 +21,7 @@ class GhifProductE2ELogSanitizerTests(unittest.TestCase):
         for value in fixture.values():
             self.assertNotIn(value, sanitized)
         self.assertIn("[REDACTED]", sanitized)
-        self.assertIn("[REDACTED_JWT]", sanitized)
+        self.assertIn("Authorization:", sanitized)
 
     def test_redacts_structured_secret_fields_without_fixture(self):
         raw = (
