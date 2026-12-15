@@ -4,14 +4,14 @@ This package contains optional Ghif mobile API adapters and a privacy-minimized 
 
 ## Contract pin
 
-The implementation follows Ghif's client API and mobile telemetry contracts at repository `mojtaba-arvin/ghif`, immutable source commit `615e84122ec9cdcd788097c3677f2c48e50204a5`:
+The implementation follows Ghif's client API and mobile telemetry contracts at repository `mojtaba-arvin/ghif`, immutable source commit `80f78050beb83106b81dbf93b3643e326742db3c`:
 
 - `docs/contracts/MOBILE_CLIENT_API_V1.yaml` — stable `1.0.0`, including resumable recording uploads, processing status and transcript result retrieval (contract blob `982aafce8cfd4b8566c0c32f4d439de5adb6f66f`)
 - `tests/fixtures/mobile-client-api-v1.json` — shared auth/device/recording fixtures (source blob `b01dc58902f86d703d39277defa3ec79b204323b`)
-- `docs/contracts/MOBILE_TELEMETRY_V1.yaml` — draft `1.0.0-draft.1`
-- `docs/contracts/MOBILE_TELEMETRY_EVENT_V1.schema.json`
+- `docs/contracts/MOBILE_TELEMETRY_V1.yaml` — stable `1.0.0` (contract blob `6dd91e023518b7799c9d2bc12e7f94a73290188e`)
+- `docs/contracts/MOBILE_TELEMETRY_EVENT_V1.schema.json` — stable event schema (blob `5477be0fd50f87e1498964d9ffa493d2994fbd2a`)
 
-The auth/device/recording API contract is stable and version-pinned; the telemetry contract remains a draft pending Ghif #175 promotion and exact-version consumer acceptance. This does not imply production activation. The API origin is operator-supplied; this package has no baked-in production host. Debug builds may use HTTP only for simulator loopback (`localhost`, `127.0.0.1`, or `::1`); release builds require HTTPS.
+The auth/device/recording and telemetry API contracts are stable and version-pinned. Ghif #175 remains open for exact-version consumer conformance and deployment qualification; this documentation pin does not imply production telemetry activation. The API origin is operator-supplied; this package has no baked-in production host. Debug builds may use HTTP only for simulator loopback (`localhost`, `127.0.0.1`, or `::1`); release builds require HTTPS.
 
 ## Authentication and devices
 
@@ -35,7 +35,7 @@ The auth/device/recording API contract is stable and version-pinned; the telemet
 
 ## Scope boundary
 
-The package provides OTP/session/device client primitives, resumable checksummed recording upload and transcript-result retrieval through Ghif, a local telemetry queue, an explicit authenticated one-batch sender, and a sync coordinator. Recording upload uses only Ghif's versioned API; the mobile client has no VoxPipe URL, credentials, or direct service dependency. The sender is never started automatically: app integration must opt in, bind the authenticated account, and invoke one bounded flush from its own lifecycle. A batch is removed only after the server receipt acknowledges the exact event IDs; 429 and transient server/transport failures schedule bounded retry. The package does not enable the Ghif feature flag, register APNs, implement account deletion receipts, or enable Remote Vault. The auth/device adapter targets stable Mobile Client API `1.0.0`. The telemetry sender targets draft telemetry contract `1.0.0-draft.1` and remains opt-in/manual until Ghif promotes #175 and exact-version conformance is accepted. No production account, phone number, credential, media, or real user telemetry is used.
+The package provides OTP/session/device client primitives, resumable checksummed recording upload and transcript-result retrieval through Ghif, a local telemetry queue, an explicit authenticated one-batch sender, and a sync coordinator. Recording upload uses only Ghif's versioned API; the mobile client has no VoxPipe URL, credentials, or direct service dependency. The sender is never started automatically: app integration must opt in, bind the authenticated account, and invoke one bounded flush from its own lifecycle. A batch is removed only after the server receipt acknowledges the exact event IDs; 429 and transient server/transport failures schedule bounded retry. The package does not enable the Ghif feature flag, register APNs, implement account deletion receipts, or enable Remote Vault. The auth/device adapter targets stable Mobile Client API `1.0.0`. The telemetry sender targets stable telemetry contract `1.0.0` and remains opt-in/manual until exact-version consumer conformance and deployment qualification under Ghif #175 are accepted. No production account, phone number, credential, media, or real user telemetry is used.
 
 
 ## Local simulator endpoint
