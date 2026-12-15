@@ -156,6 +156,22 @@ final class GhifTelemetryQueueTests: XCTestCase {
     }
 
 
+    func testNewBatchesEncodeThePinnedStableV1SchemaVersion() async throws {
+        let queue = try GhifTelemetryQueue(storageURL: try temporaryStore(), enabled: true)
+        try await queue.bindAccount("account-a")
+        _ = try await enqueueAppOpen(queue)
+
+        let batch = try XCTUnwrap(await queue.nextBatch(for: "account-a"))
+        XCTAssertEqual(batch.schemaVersion, 1)
+
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let payload = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: encoder.encode(batch)) as? [String: Any]
+        )
+        XCTAssertEqual(payload["schema_version"] as? Int, 1)
+    }
+
     func testDecodesPublishedGhifTelemetryV1FixtureShape() throws {
         let fixture = """
         {
