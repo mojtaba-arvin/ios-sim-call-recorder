@@ -72,6 +72,24 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/Apps/CallRecorderApp/Resources"
           cp "$RUNNER_TEMP/ghif-ios-local-sample.wav" "$GITHUB_WORKSPACE/Apps/CallRecorderApp/Resources/ghif-local-sample.wav"
 
+      - name: Build native iOS Simulator app and UI tests
+        env:
+          GHIF_BUNDLE_IDENTIFIER: com.example.ghif.local.test
+          GHIF_DISPLAY_NAME: Ghif Local
+          GHIF_APP_GROUP_IDENTIFIER: group.com.example.ghif.local.test
+          GHIF_ACCENT_COLOR_HEX: "#374151"
+          GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE: com.example.ghif.local.test.remote-vault
+          GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER: com.example.ghif.local.test.remote-vault.uploads
+          GHIF_BRAND_ID: ghif
+          GHIF_BRAND_ASSETS_MODE: test
+          GHIF_ALLOW_TEST_BRANDING: "true"
+          GHIF_API_BASE_URL: http://127.0.0.1:8080
+          GHIF_CLIENT_ID: ghif-ios-local
+          GHIF_API_ALLOW_LOCAL_HTTP: "true"
+          SIMULATOR_NAME: iPhone 16
+          DERIVED_DATA_PATH: ${{ runner.temp }}/GhifIOSProductE2E
+        run: bash scripts/ios/build_ghif_product_e2e.sh
+
       - name: Create a disposable real GHif OTP challenge
         working-directory: ghif
         env:
@@ -119,6 +137,17 @@ jobs:
           path.chmod(0o600)
           PY
 
+      - name: Stage fresh OTP fixture in the built UI-test bundle
+        run: |
+          set -euo pipefail
+          TEST_BUNDLE="$(find "$RUNNER_TEMP/GhifIOSProductE2E/Build/Products" -type d -name "CallRecorderAppUITests.xctest" -print -quit)"
+          if [[ -z "$TEST_BUNDLE" ]]; then
+            echo "::error::The built CallRecorderApp UI-test bundle was not found."
+            exit 1
+          fi
+          cp Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json "$TEST_BUNDLE/ghif-local-auth.json"
+          chmod 600 "$TEST_BUNDLE/ghif-local-auth.json"
+
       - name: Run native iOS Simulator product E2E
         env:
           GHIF_BUNDLE_IDENTIFIER: com.example.ghif.local.test
@@ -142,7 +171,7 @@ jobs:
 
       - name: Upload sanitized iOS E2E evidence
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: ghif-local-product-ios-e2e
           path: |
