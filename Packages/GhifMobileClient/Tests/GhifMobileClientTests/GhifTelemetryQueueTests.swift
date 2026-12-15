@@ -161,14 +161,15 @@ final class GhifTelemetryQueueTests: XCTestCase {
         try await queue.bindAccount("account-a")
         _ = try await enqueueAppOpen(queue)
 
-        let batch = try XCTUnwrap(await queue.nextBatch(for: "account-a"))
+        let batchOptional = try await queue.nextBatch(for: "account-a")
+        let batch = try XCTUnwrap(batchOptional)
         XCTAssertEqual(batch.schemaVersion, 1)
 
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
-        let payload = try XCTUnwrap(
-            JSONSerialization.jsonObject(with: encoder.encode(batch)) as? [String: Any]
-        )
+        let encoded = try encoder.encode(batch)
+        let object = try JSONSerialization.jsonObject(with: encoded)
+        let payload = try XCTUnwrap(object as? [String: Any])
         XCTAssertEqual(payload["schema_version"] as? Int, 1)
     }
 
