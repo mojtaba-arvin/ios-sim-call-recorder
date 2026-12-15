@@ -253,7 +253,7 @@ public actor GhifMobileAPIClient {
         return try decode(GhifUploadSession.self, from: response.body)
     }
 
-    public func getRecordingUpload(sessionID: UUID) async throws -> GhifUploadSessionSnapshot {
+    func getRecordingUpload(sessionID: UUID) async throws -> GhifUploadSessionSnapshot {
         let path = "v1/recordings/uploads/" + sessionID.uuidString.lowercased()
         let response = try await authenticatedRequest(path: path, method: .get)
         try requireStatus(response, expected: [200])
