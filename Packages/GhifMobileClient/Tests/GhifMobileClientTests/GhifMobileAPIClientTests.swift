@@ -657,13 +657,16 @@ final class GhifMobileAPIClientTests: XCTestCase {
     }
 
     func testProcessingResultParsesCompletedTranscriptAndPendingState() async throws {
+        let recordingID = UUID(uuidString: "00000000-0000-4000-8000-000000000011")!
+        var completedBody = try fixtureBody("recording-processing-result-completed-response")
+        completedBody["recording_id"] = recordingID.uuidString.lowercased()
+        var pendingBody = try fixtureBody("recording-processing-result-pending-response")
+        pendingBody["recording_id"] = recordingID.uuidString.lowercased()
         let transport = StubGhifTransport(responses: [
-            try fixtureResponse("recording-processing-result-completed-response"),
-            try fixtureResponse("recording-processing-result-pending-response")
+            try fixtureResponse("recording-processing-result-completed-response", bodyOverride: completedBody),
+            try fixtureResponse("recording-processing-result-pending-response", bodyOverride: pendingBody)
         ])
         let api = try client(transport: transport, store: MemoryGhifCredentialStore(try credentials()))
-        let recordingID = UUID(uuidString: "00000000-0000-4000-8000-000000000011")!
-
         let completed = try await api.getRecordingProcessingResult(recordingID: recordingID)
         XCTAssertEqual(completed.state, "completed")
         XCTAssertEqual(completed.result?.language, "en")
@@ -728,7 +731,7 @@ final class GhifMobileAPIClientTests: XCTestCase {
         }
 
         let resumed = try await api.uploadRecording(at: fileURL, durationMs: 1_000, idempotencyKey: key)
-        XCTAssertEqual(resumed.id.uuidString.lowercased(), "00000000-0000-4000-8000-000000000101")
+        XCTAssertEqual(resumed.id.uuidString.lowercased(), createBody["recording_id"] as? String)
 
         let requests = await transport.recordedRequests()
         XCTAssertEqual(requests.filter { $0.method == .put }.count, 1)
