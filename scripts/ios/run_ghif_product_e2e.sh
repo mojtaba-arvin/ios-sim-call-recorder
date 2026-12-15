@@ -75,6 +75,7 @@ xcodebuild -quiet \
   "GHIF_BRAND_ID=$GHIF_BRAND_ID" \
   "GHIF_API_BASE_URL=$GHIF_API_BASE_URL" \
   "GHIF_CLIENT_ID=$GHIF_CLIENT_ID" \
+  -only-testing:CallRecorderAppUITests/GhifLocalProductE2ETests/testNativeSimulatorUploadsRealVoxPipeAudioAndRestoresTranscriptAfterRestart \
   test-without-building
 
 python3 - <<'PY'
