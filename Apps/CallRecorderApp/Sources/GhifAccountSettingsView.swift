@@ -281,6 +281,22 @@ struct GhifAccountSettingsView: View {
         isWorking = true
         defer { isWorking = false }
         do {
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("--ghif-live-product-e2e") {
+                guard let rawChallengeID = ProcessInfo.processInfo.environment["GHIF_LOCAL_CHALLENGE_ID"],
+                      let challengeID = UUID(uuidString: rawChallengeID) else {
+                    showError("The live product test challenge is unavailable.")
+                    return
+                }
+                challenge = GhifOtpChallenge(
+                    challengeID: challengeID,
+                    expiresAt: Date().addingTimeInterval(300)
+                )
+                verificationCode = ""
+                showStatus("A verification code was requested. Enter the code before the challenge expires.")
+                return
+            }
+            #endif
             challenge = try await apiClient.requestOTP(phone: phoneNumber)
             verificationCode = ""
             showStatus("A verification code was requested. Enter the code before the challenge expires.")
@@ -311,6 +327,12 @@ struct GhifAccountSettingsView: View {
             verificationCode = ""
             phoneNumber = ""
             showStatus("Signed in. Telemetry remains off until you explicitly enable it.")
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("--ghif-live-product-e2e"),
+               let fixtureURL = Bundle.main.url(forResource: "ghif-local-sample", withExtension: "wav") {
+                await uploadRecording(from: fixtureURL, copyToQueue: true)
+            }
+            #endif
         } catch {
             showError("Sign-in could not be completed. The code may be invalid or expired.")
         }
