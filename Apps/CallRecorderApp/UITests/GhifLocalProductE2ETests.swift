@@ -50,7 +50,11 @@ final class GhifLocalProductE2ETests: XCTestCase {
         openGhifAccount(in: app)
         let phone = app.textFields["ghif.phoneNumber"]
         XCTAssertTrue(phone.waitForExistence(timeout: 10), app.debugDescription)
-        XCTAssertEqual(phone.value as? String, fixture.phone)
+        let phoneExpectation = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value == %@", fixture.phone),
+            object: phone
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [phoneExpectation], timeout: 10), .completed)
 
         let requestCode = app.buttons["ghif.requestOTP"]
         XCTAssertTrue(requestCode.isHittable)
