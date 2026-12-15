@@ -59,7 +59,6 @@ class GhifBuildConfigurationTests(unittest.TestCase):
                 validate_configuration(environment, root)
 
             environment["GHIF_API_BASE_URL"] = "http://127.0.0.1:8080"
-            environment["GHIF_API_CLIENT_ID"] = ""
             environment["GHIF_CLIENT_ID"] = ""
             with self.assertRaisesRegex(ValueError, "supplied together"):
                 validate_configuration(environment, root)
