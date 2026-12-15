@@ -1,0 +1,93 @@
+import XCTest
+
+private struct GhifLocalAuthFixture: Decodable {
+    let challengeID: String
+    let otp: String
+
+    private enum CodingKeys: String, CodingKey {
+        case challengeID = "challenge_id"
+        case otp
+    }
+}
+
+final class GhifLocalProductE2ETests: XCTestCase {
+    private func openGhifAccount(in app: XCUIApplication) {
+        let settings = app.buttons["library.retentionSettingsButton"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 10), app.debugDescription)
+        settings.tap()
+
+        let account = app.buttons["Ghif Account & Telemetry"]
+        XCTAssertTrue(account.waitForExistence(timeout: 5), app.debugDescription)
+        account.tap()
+    }
+
+    func testNativeSimulatorUploadsRealVoxPipeAudioAndRestoresTranscriptAfterRestart() throws {
+        guard let fixtureURL = Bundle(for: Self.self).url(
+            forResource: "ghif-local-auth",
+            withExtension: "json"
+        ) else {
+            throw XCTSkip("Live GHif product credentials are supplied only by the local product E2E workflow.")
+        }
+        let fixture = try JSONDecoder().decode(
+            GhifLocalAuthFixture.self,
+            from: Data(contentsOf: fixtureURL)
+        )
+        XCTAssertNotNil(UUID(uuidString: fixture.challengeID))
+        XCTAssertTrue(fixture.otp.range(of: "^[0-9]{6}$", options: .regularExpression) != nil)
+
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-testing", "--ghif-live-product-e2e"]
+        app.launchEnvironment["GHIF_LOCAL_CHALLENGE_ID"] = fixture.challengeID
+        app.launch()
+
+        let allowLocalNetwork = app.alerts.buttons["Allow"]
+        if allowLocalNetwork.waitForExistence(timeout: 3) {
+            allowLocalNetwork.tap()
+        }
+
+        openGhifAccount(in: app)
+        let phone = app.textFields["ghif.phoneNumber"]
+        XCTAssertTrue(phone.waitForExistence(timeout: 10), app.debugDescription)
+        phone.tap()
+        phone.typeText("+12025550127")
+
+        let requestCode = app.buttons["ghif.requestOTP"]
+        XCTAssertTrue(requestCode.isHittable)
+        requestCode.tap()
+
+        let code = app.secureTextFields["ghif.otpCode"]
+        XCTAssertTrue(code.waitForExistence(timeout: 10), app.debugDescription)
+        code.tap()
+        code.typeText(fixture.otp)
+        app.buttons["ghif.verifyOTP"].tap()
+
+        let transcript = app.staticTexts["ghif.transcriptResult"]
+        XCTAssertTrue(
+            transcript.waitForExistence(timeout: 240),
+            "The native Ghif app did not render the real VoxPipe transcript.\n\(app.debugDescription)"
+        )
+        let firstTranscript = transcript.label.lowercased()
+        XCTAssertTrue(firstTranscript.contains("native"), firstTranscript)
+        XCTAssertTrue(firstTranscript.contains("voxpipe"), firstTranscript)
+        XCTAssertTrue(firstTranscript.contains("ghif"), firstTranscript)
+
+        let completed = app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS %@", "Processing: completed")
+        ).firstMatch
+        XCTAssertTrue(completed.exists, app.debugDescription)
+
+        app.terminate()
+        let relaunched = XCUIApplication()
+        relaunched.launchArguments = ["--ui-testing"]
+        relaunched.launch()
+        openGhifAccount(in: relaunched)
+
+        let restoredTranscript = relaunched.staticTexts["ghif.transcriptResult"]
+        XCTAssertTrue(
+            restoredTranscript.waitForExistence(timeout: 90),
+            "The Ghif transcript was not restored from the persisted session/recording after app restart.\n\(relaunched.debugDescription)"
+        )
+        XCTAssertEqual(restoredTranscript.label.lowercased(), firstTranscript)
+        print("GHIF_IOS_PRODUCT_E2E_PASSED")
+    }
+}
