@@ -23,7 +23,7 @@ if ! curl --fail --silent --show-error "$GHIF_API_BASE_URL/readyz" >/dev/null; t
   echo "GHif API is not ready." >&2
   exit 2
 fi
-if [[ ! -s Apps/CallRecorderApp/Resources/ghif-local-sample.wav ]]; then
+if [[ ! -s Apps/CallRecorderApp/Resources/LiveE2E/ghif-local-sample.wav ]]; then
   echo "The VoxPipe-generated WAV fixture is missing." >&2
   exit 2
 fi
