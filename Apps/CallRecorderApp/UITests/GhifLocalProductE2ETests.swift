@@ -57,6 +57,11 @@ final class GhifLocalProductE2ETests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [phoneExpectation], timeout: 10), .completed)
 
         let requestCode = app.buttons["ghif.requestOTP"]
+        let requestEnabled = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "isEnabled == true"),
+            object: requestCode
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [requestEnabled], timeout: 10), .completed)
         XCTAssertTrue(requestCode.isHittable)
         requestCode.tap()
 
@@ -64,7 +69,13 @@ final class GhifLocalProductE2ETests: XCTestCase {
         XCTAssertTrue(code.waitForExistence(timeout: 10), app.debugDescription)
         code.tap()
         code.typeText(fixture.otp)
-        app.buttons["ghif.verifyOTP"].tap()
+        let verifyCode = app.buttons["ghif.verifyOTP"]
+        let verifyEnabled = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "isEnabled == true"),
+            object: verifyCode
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [verifyEnabled], timeout: 10), .completed)
+        verifyCode.tap()
 
         let transcript = app.staticTexts["ghif.transcriptResult"]
         let refresh = app.buttons["ghif.refreshTranscript"]
