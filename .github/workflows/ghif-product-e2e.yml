@@ -55,7 +55,7 @@ jobs:
 
       - name: Start Colima Docker runtime
         run: |
-          colima start --cpu 4 --memory 10 --disk 100 --runtime docker
+          colima start --cpu 4 --memory 8 --disk 100 --runtime docker
           docker context use colima
           docker info
           docker compose version
