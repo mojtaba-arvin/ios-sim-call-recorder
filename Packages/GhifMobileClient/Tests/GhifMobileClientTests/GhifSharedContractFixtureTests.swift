@@ -27,8 +27,7 @@ final class GhifSharedContractFixtureTests: XCTestCase {
             "recording-upload-part-response",
             "recording-upload-session-response",
             "recording-upload-finalize-response",
-            "recording-processing-pending-response",
-            "recording-processing-completed-response",
+            "recording-processing-status-response",
             "recording-processing-result-pending-response",
             "recording-processing-result-completed-response"
         ]
