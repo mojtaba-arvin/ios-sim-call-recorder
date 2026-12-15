@@ -292,6 +292,9 @@ jobs:
           GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER: com.example.ghif.test.remote-vault.uploads
           GHIF_BRAND_ASSETS_MODE: test
           GHIF_ALLOW_TEST_BRANDING: "true"
+          GHIF_API_BASE_URL: http://127.0.0.1:8080
+          GHIF_CLIENT_ID: ghif-ios-local
+          GHIF_API_ALLOW_LOCAL_HTTP: "true"
         run: bash scripts/ios/build_ghif_simulator.sh
       - name: Upload XCTest log
         if: always() && needs.classify.outputs.ios_ci == 'true'
