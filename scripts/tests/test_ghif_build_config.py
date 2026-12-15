@@ -252,6 +252,8 @@ class GhifBuildConfigurationTests(unittest.TestCase):
         self.assertIn("path: project.ghif.yml", project)
         self.assertIn("enable: ${GHIF_BUILD_ENABLED}", project)
         ghif_project = (ROOT / "project.ghif.yml").read_text(encoding="utf-8")
+        self.assertIn("GHIF_API_BASE_URL: $(GHIF_API_BASE_URL)", ghif_project)
+        self.assertIn("GHIF_CLIENT_ID: $(GHIF_CLIENT_ID)", ghif_project)
         self.assertIn("Apps/Ghif/Resources/BrandAssets.xcassets", ghif_project)
         self.assertNotIn("Apps/Ghif/Resources/BrandAssets.xcassets", project)
         self.assertIn("GhifApp.entitlements", project)
@@ -273,6 +275,12 @@ class GhifBuildConfigurationTests(unittest.TestCase):
         self.assertIn("GHIF_BUILD_ENABLED=true xcodegen generate", wrapper)
         self.assertIn('GHIF_ALLOW_TEST_BRANDING: "true"', workflow)
         self.assertIn("matrix.device == 'iPhone 16'", workflow)
+        self.assertIn("GHIF_API_BASE_URL: http://127.0.0.1:8080", workflow)
+        self.assertIn("GHIF_CLIENT_ID: ghif-ios-local", workflow)
+        self.assertIn('GHIF_API_ALLOW_LOCAL_HTTP: "true"', workflow)
+        local_runner = (ROOT / "scripts" / "ios" / "run_ghif_local_simulator.sh").read_text(encoding="utf-8")
+        self.assertIn("com.example.ghif.local.test", local_runner)
+        self.assertIn("http://127.0.0.1:8080", local_runner)
 
 
     def test_standalone_workflows_disable_optional_ghif_spec_include(self) -> None:
