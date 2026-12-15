@@ -189,4 +189,5 @@ jobs:
           fi
           rm -f Apps/CallRecorderApp/Resources/ghif-local-sample.wav
           rm -f Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json
+          python3 -c 'import shutil; from pathlib import Path; [shutil.rmtree(Path(p), ignore_errors=True) for p in (Path.home() / "runner-temp-placeholder",)]' || true
           colima stop || true
