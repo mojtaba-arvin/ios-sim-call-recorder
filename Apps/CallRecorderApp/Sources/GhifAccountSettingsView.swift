@@ -336,7 +336,7 @@ struct GhifAccountSettingsView: View {
             showStatus("Signed in. Telemetry remains off until you explicitly enable it.")
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("--ghif-live-product-e2e"),
-               let fixtureURL = Bundle.main.url(forResource: "ghif-local-sample", withExtension: "wav") {
+               let fixtureURL = Bundle.main.url(forResource: "ghif-local-sample", withExtension: "wav", subdirectory: "LiveE2E") {
                 await uploadRecording(from: fixtureURL, copyToQueue: true)
             }
             #endif
