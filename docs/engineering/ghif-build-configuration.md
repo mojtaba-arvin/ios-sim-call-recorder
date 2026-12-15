@@ -105,7 +105,10 @@ Open the app's Settings menu, choose **Ghif Account & Telemetry**, and sign in w
 
 ```sh
 cd ../ghif
-docker compose --env-file .env.product.local -f compose.product.yaml exec ghif-api cat /run/ghif-dev/otp.json
+otp_file="$(mktemp)"
+chmod 600 "$otp_file"
+docker compose --env-file .env.product.local -f compose.product.yaml cp ghif-api:/run/ghif-dev/otp.json "$otp_file"
+python3 -c 'import json,os,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["code"]); os.remove(sys.argv[1])' "$otp_file"
 ```
 
 The file contains only the one-time code. The app stores its rotating credentials in the simulator Keychain and uses only GHif's versioned API for account, device, upload, processing status and transcript result operations. VoxPipe remains private to the backend worker.
