@@ -3,6 +3,7 @@ import XCTest
 private struct GhifLocalAuthFixture: Decodable {
     let challengeID: String
     let otp: String
+    let phone: String
 
     private enum CodingKeys: String, CodingKey {
         case challengeID = "challenge_id"
@@ -38,6 +39,7 @@ final class GhifLocalProductE2ETests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing", "--ghif-live-product-e2e"]
         app.launchEnvironment["GHIF_LOCAL_CHALLENGE_ID"] = fixture.challengeID
+        app.launchEnvironment["GHIF_LOCAL_PHONE"] = fixture.phone
         app.launch()
 
         let allowLocalNetwork = app.alerts.buttons["Allow"]
@@ -48,8 +50,7 @@ final class GhifLocalProductE2ETests: XCTestCase {
         openGhifAccount(in: app)
         let phone = app.textFields["ghif.phoneNumber"]
         XCTAssertTrue(phone.waitForExistence(timeout: 10), app.debugDescription)
-        phone.tap()
-        phone.typeText("+12025550127")
+        XCTAssertEqual(phone.value as? String, fixture.phone)
 
         let requestCode = app.buttons["ghif.requestOTP"]
         XCTAssertTrue(requestCode.isHittable)
