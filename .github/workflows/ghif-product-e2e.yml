@@ -2,12 +2,13 @@ name: GHif local product E2E
 
 on:
   workflow_dispatch:
-  push:
+  pull_request:
     branches: [main]
     paths:
       - ".github/workflows/ghif-product-e2e.yml"
       - "Apps/CallRecorderApp/Sources/GhifAccountSettingsView.swift"
       - "Apps/CallRecorderApp/UITests/**"
+      - "Apps/CallRecorderApp/Resources/LiveE2E/**"
       - "Packages/GhifMobileClient/Sources/**"
       - "project.yml"
       - "scripts/ios/**"
@@ -70,7 +71,7 @@ jobs:
           docker compose --env-file .env.product.local -f compose.product.yaml run --rm --no-deps --entrypoint espeak-ng voxpipe-workflow-worker --stdout "Local speech workflow verification. This recording is processed by the Faster Whisper model." > "$RUNNER_TEMP/ghif-ios-local-sample.wav"
           test -s "$RUNNER_TEMP/ghif-ios-local-sample.wav"
           mkdir -p "$GITHUB_WORKSPACE/Apps/CallRecorderApp/Resources"
-          cp "$RUNNER_TEMP/ghif-ios-local-sample.wav" "$GITHUB_WORKSPACE/Apps/CallRecorderApp/Resources/ghif-local-sample.wav"
+          cp "$RUNNER_TEMP/ghif-ios-local-sample.wav" "$GITHUB_WORKSPACE/Apps/CallRecorderApp/Resources/LiveE2E/ghif-local-sample.wav"
 
       - name: Build native iOS Simulator app and UI tests
         env:
@@ -187,7 +188,7 @@ jobs:
           if [ -f ghif/.env.product.local ]; then
             (cd ghif && python3 scripts/product_dev.py reset) || true
           fi
-          rm -f Apps/CallRecorderApp/Resources/ghif-local-sample.wav
+          rm -f Apps/CallRecorderApp/Resources/LiveE2E/ghif-local-sample.wav
           rm -f Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json
           python3 - <<'PY'
           import os
