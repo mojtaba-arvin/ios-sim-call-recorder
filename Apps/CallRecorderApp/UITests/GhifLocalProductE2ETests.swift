@@ -8,6 +8,7 @@ private struct GhifLocalAuthFixture: Decodable {
     private enum CodingKeys: String, CodingKey {
         case challengeID = "challenge_id"
         case otp
+        case phone
     }
 }
 
