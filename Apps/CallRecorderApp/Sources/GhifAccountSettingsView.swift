@@ -1,5 +1,7 @@
+import AVFoundation
 import GhifMobileClient
 import SwiftUI
+import UniformTypeIdentifiers
 
 @MainActor
 struct GhifAccountSettingsView: View {
@@ -13,6 +15,11 @@ struct GhifAccountSettingsView: View {
     @State private var isWorking = false
     @State private var status = ""
     @State private var isError = false
+    @State private var isImportingRecording = false
+    @State private var pendingUploadURL: URL?
+    @State private var recordingID: UUID?
+    @State private var processingStatus: GhifRecordingProcessingStatus?
+    @State private var processingResult: GhifRecordingProcessingResult?
 
     private var apiClient: GhifMobileAPIClient? {
         GhifTelemetryAppServices.apiClient
@@ -53,6 +60,50 @@ struct GhifAccountSettingsView: View {
                 }
             }
 
+
+            if sessionID != nil {
+                Section("Recordings in Ghif") {
+                    Text("Upload a WAV recording through the versioned Ghif API. The app never connects to VoxPipe directly.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Button("Choose WAV recording") {
+                        isImportingRecording = true
+                    }
+                    .disabled(isWorking)
+                    .accessibilityIdentifier("ghif.chooseRecording")
+                    if pendingUploadURL != nil {
+                        Button("Resume pending upload") {
+                            Task { await uploadRecording(from: pendingUploadURL, copyToQueue: false) }
+                        }
+                        .disabled(isWorking)
+                        .accessibilityIdentifier("ghif.resumeRecordingUpload")
+                    }
+                    if let recordingID {
+                        Text("Recording ID: " + recordingID.uuidString.lowercased())
+                            .font(.caption)
+                            .textSelection(.enabled)
+                        Text("Processing: " + (processingResult?.state ?? processingStatus?.state ?? "not checked"))
+                            .font(.footnote)
+                        Button("Refresh transcript") {
+                            Task { await refreshRecordingResult(waitForCompletion: false) }
+                        }
+                        .disabled(isWorking)
+                        .accessibilityIdentifier("ghif.refreshTranscript")
+                        if let transcript = processingResult?.result {
+                            Text("Transcript (" + transcript.language + ")")
+                                .font(.headline)
+                            Text(transcript.text)
+                                .font(.body)
+                                .textSelection(.enabled)
+                                .accessibilityIdentifier("ghif.transcriptResult")
+                        } else if processingResult?.state == "failed" {
+                            Text("Processing failed: " + (processingResult?.errorCode ?? "unknown"))
+                                .foregroundStyle(.red)
+                        }
+                    }
+                }
+            }
+
             if sessionID != nil || telemetryOptIn {
                 Section("Optional product telemetry") {
                     Toggle(
@@ -88,6 +139,137 @@ struct GhifAccountSettingsView: View {
             }
         }
         .task { await refreshSession() }
+        .fileImporter(
+            isPresented: $isImportingRecording,
+            allowedContentTypes: [.wav],
+            allowsMultipleSelection: false
+        ) { result in
+            switch result {
+            case .success(let urls):
+                guard let url = urls.first else { return }
+                Task { await uploadRecording(from: url, copyToQueue: true) }
+            case .failure:
+                showError("The selected WAV recording could not be opened.")
+            }
+        }
+    }
+
+
+    @MainActor
+    private func uploadRecording(from sourceURL: URL?, copyToQueue: Bool) async {
+        guard let apiClient, sessionID != nil, let sourceURL else { return }
+        isWorking = true
+        defer { isWorking = false }
+        let hasSecurityScope = copyToQueue && sourceURL.startAccessingSecurityScopedResource()
+        defer {
+            if hasSecurityScope { sourceURL.stopAccessingSecurityScopedResource() }
+        }
+
+        do {
+            let directory = try pendingUploadDirectory()
+            let sourceHash = try GhifMobileAPIClient.sha256(of: sourceURL)
+            let queuedURL = directory.appendingPathComponent(sourceHash + ".wav")
+            if copyToQueue && !FileManager.default.fileExists(atPath: queuedURL.path) {
+                try FileManager.default.copyItem(at: sourceURL, to: queuedURL)
+            }
+            let uploadURL = copyToQueue ? queuedURL : sourceURL
+            let keyName = idempotencyKeyPrefix + sourceHash
+            let idempotencyKey = UserDefaults.standard.string(forKey: keyName) ?? UUID().uuidString.lowercased()
+            UserDefaults.standard.set(idempotencyKey, forKey: keyName)
+
+            let player = try AVAudioPlayer(contentsOf: uploadURL)
+            let durationMs = Int64(player.duration * 1_000)
+            guard durationMs > 0 else {
+                throw GhifMobileAPIModelError.invalidUploadMetadata
+            }
+            showStatus("Uploading a checksummed WAV recording to Ghif.")
+            let recording: GhifRecording
+            do {
+                recording = try await apiClient.uploadRecording(
+                    at: uploadURL,
+                    durationMs: durationMs,
+                    idempotencyKey: idempotencyKey
+                )
+            } catch GhifMobileAPIModelError.uploadSessionExpired {
+                let replacementKey = UUID().uuidString.lowercased()
+                UserDefaults.standard.set(replacementKey, forKey: keyName)
+                recording = try await apiClient.uploadRecording(
+                    at: uploadURL,
+                    durationMs: durationMs,
+                    idempotencyKey: replacementKey
+                )
+            }
+            recordingID = recording.id
+            UserDefaults.standard.set(recording.id.uuidString, forKey: lastRecordingIDKey)
+            UserDefaults.standard.removeObject(forKey: keyName)
+            try? FileManager.default.removeItem(at: uploadURL)
+            pendingUploadURL = nil
+            showStatus("Recording accepted by Ghif. Waiting for the transcript result.")
+            await refreshRecordingResult(waitForCompletion: true)
+        } catch {
+            loadPendingUploadReference()
+            showError("The upload did not finish. The private retry copy and idempotency key were retained; retry to resume from stored parts.")
+        }
+    }
+
+    @MainActor
+    private func refreshRecordingResult(waitForCompletion: Bool) async {
+        guard let apiClient, let recordingID else { return }
+        let attempts = waitForCompletion ? 45 : 1
+        for _ in 0..<attempts {
+            do {
+                processingStatus = try await apiClient.getRecordingProcessingStatus(recordingID: recordingID)
+                processingResult = try await apiClient.getRecordingProcessingResult(recordingID: recordingID)
+                if processingResult?.state == "completed" {
+                    showStatus("Transcript result is available from the Ghif API.")
+                    return
+                }
+                if processingResult?.state == "failed" || processingResult?.state == "cancelled" {
+                    showError("Ghif processing ended with state " + (processingResult?.state ?? "unknown") + ".")
+                    return
+                }
+                if !waitForCompletion { return }
+                try await Task.sleep(nanoseconds: 2_000_000_000)
+            } catch {
+                showError("The Ghif processing result is not available yet. Retry the refresh.")
+                return
+            }
+        }
+        showStatus("Processing is still pending. Use Refresh transcript to check again.")
+    }
+
+    private func pendingUploadDirectory() throws -> URL {
+        guard let support = FileManager.default.urls(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask
+        ).first else {
+            throw GhifMobileAPIError.invalidResponse
+        }
+        let directory = support.appendingPathComponent("GhifUploads", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        return directory
+    }
+
+    private func loadPendingUploadReference() {
+        guard let directory = try? pendingUploadDirectory(),
+              let files = try? FileManager.default.contentsOfDirectory(
+                at: directory,
+                includingPropertiesForKeys: nil
+              ) else {
+            pendingUploadURL = nil
+            return
+        }
+        pendingUploadURL = files.first { $0.pathExtension.lowercased() == "wav" }
+    }
+
+    private func clearPendingUploadQueue() {
+        if let directory = try? pendingUploadDirectory() {
+            try? FileManager.default.removeItem(at: directory)
+        }
+        for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix(idempotencyKeyPrefix) {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
+        pendingUploadURL = nil
     }
 
     @MainActor
@@ -120,6 +302,11 @@ struct GhifAccountSettingsView: View {
             )
             let session = try await apiClient.inspectCurrentSession()
             sessionID = session.sessionID
+            recordingID = nil
+            processingStatus = nil
+            processingResult = nil
+            UserDefaults.standard.removeObject(forKey: lastRecordingIDKey)
+            clearPendingUploadQueue()
             self.challenge = nil
             verificationCode = ""
             phoneNumber = ""
@@ -139,6 +326,12 @@ struct GhifAccountSettingsView: View {
         do {
             let session = try await apiClient.inspectCurrentSession()
             sessionID = session.sessionID
+            loadPendingUploadReference()
+            if let storedID = UserDefaults.standard.string(forKey: lastRecordingIDKey),
+               let id = UUID(uuidString: storedID) {
+                recordingID = id
+                await refreshRecordingResult(waitForCompletion: false)
+            }
         } catch let error as GhifMobileAPIError {
             sessionID = nil
             switch error {
@@ -197,6 +390,11 @@ struct GhifAccountSettingsView: View {
         sessionID = nil
         challenge = nil
         verificationCode = ""
+        recordingID = nil
+        processingStatus = nil
+        processingResult = nil
+        UserDefaults.standard.removeObject(forKey: lastRecordingIDKey)
+        clearPendingUploadQueue()
     }
 
     @MainActor
@@ -210,4 +408,7 @@ struct GhifAccountSettingsView: View {
         status = message
         isError = true
     }
+
+    private let lastRecordingIDKey = "ghif.recording.last_id"
+    private let idempotencyKeyPrefix = "ghif.recording.upload.idempotency."
 }

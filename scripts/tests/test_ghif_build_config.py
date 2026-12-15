@@ -40,6 +40,29 @@ class GhifBuildConfigurationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "GHIF_DISPLAY_NAME"):
                 validate_configuration(environment, Path(temporary))
 
+    def test_local_simulator_api_is_valid_without_pinned_brand_profile(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            create_test_brand_assets(root)
+            environment = test_environment()
+            environment.update(
+                {
+                    "GHIF_API_BASE_URL": "http://127.0.0.1:8080",
+                    "GHIF_CLIENT_ID": "ghif-ios-local",
+                    "GHIF_API_ALLOW_LOCAL_HTTP": "true",
+                }
+            )
+            validate_configuration(environment, root)
+
+            environment["GHIF_API_BASE_URL"] = "http://api.ghif.invalid:8080"
+            with self.assertRaisesRegex(ValueError, "GHIF_API_BASE_URL"):
+                validate_configuration(environment, root)
+
+            environment["GHIF_API_BASE_URL"] = "http://127.0.0.1:8080"
+            environment["GHIF_CLIENT_ID"] = ""
+            with self.assertRaisesRegex(ValueError, "supplied together"):
+                validate_configuration(environment, root)
+
     def test_profile_api_url_rejects_invalid_port(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             environment = test_environment()
@@ -62,6 +85,42 @@ class GhifBuildConfigurationTests(unittest.TestCase):
             )
             with self.assertRaisesRegex(ValueError, "invalid port"):
                 validate_configuration(environment, Path(temporary))
+
+
+    def test_api_url_allows_only_explicit_simulator_loopback_http(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            create_test_brand_assets(root)
+            (root / "Apps" / "Ghif" / "Resources" / ".ghif-test-brand-assets").unlink()
+            environment = test_environment()
+            environment.update(
+                {
+                    "GHIF_BRAND_ASSETS_MODE": "provided",
+                    "GHIF_BUNDLE_IDENTIFIER": "com.ghif.ios",
+                    "GHIF_APP_GROUP_IDENTIFIER": "group.com.ghif.ios",
+                    "GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE": "com.ghif.ios.keychain",
+                    "GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER": "com.ghif.ios.background",
+                    "GHIF_BRAND_PROFILE_REVISION": "2026.12.1",
+                    "GHIF_BRAND_PROFILE_SOURCE_COMMIT": "a" * 40,
+                    "GHIF_BRAND_PROFILE_SHA256": "b" * 64,
+                    "GHIF_BRAND_ARCHIVE_SHA256": "c" * 64,
+                    "GHIF_BRAND_ON_PRIMARY_HEX": "#FFFFFF",
+                    "GHIF_BRAND_SECONDARY_HEX": "#000000",
+                    "GHIF_API_BASE_URL": "http://127.0.0.1:8080",
+                    "GHIF_CLIENT_ID": "ios-ci",
+                    "GHIF_API_ALLOW_LOCAL_HTTP": "true",
+                }
+            )
+            validate_configuration(environment, root)
+
+            environment["GHIF_API_BASE_URL"] = "http://api.ghif.invalid:8080"
+            with self.assertRaisesRegex(ValueError, "GHIF_API_BASE_URL"):
+                validate_configuration(environment, root)
+
+            environment["GHIF_API_BASE_URL"] = "http://127.0.0.1:8080"
+            environment["GHIF_API_ALLOW_LOCAL_HTTP"] = "false"
+            with self.assertRaisesRegex(ValueError, "GHIF_API_BASE_URL"):
+                validate_configuration(environment, root)
 
     def test_missing_identity_inputs_fail_clearly(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -193,6 +252,8 @@ class GhifBuildConfigurationTests(unittest.TestCase):
         self.assertIn("path: project.ghif.yml", project)
         self.assertIn("enable: ${GHIF_BUILD_ENABLED}", project)
         ghif_project = (ROOT / "project.ghif.yml").read_text(encoding="utf-8")
+        self.assertIn("GHIF_API_BASE_URL: $(GHIF_API_BASE_URL)", ghif_project)
+        self.assertIn("GHIF_CLIENT_ID: $(GHIF_CLIENT_ID)", ghif_project)
         self.assertIn("Apps/Ghif/Resources/BrandAssets.xcassets", ghif_project)
         self.assertNotIn("Apps/Ghif/Resources/BrandAssets.xcassets", project)
         self.assertIn("GhifApp.entitlements", project)
@@ -214,6 +275,12 @@ class GhifBuildConfigurationTests(unittest.TestCase):
         self.assertIn("GHIF_BUILD_ENABLED=true xcodegen generate", wrapper)
         self.assertIn('GHIF_ALLOW_TEST_BRANDING: "true"', workflow)
         self.assertIn("matrix.device == 'iPhone 16'", workflow)
+        self.assertIn("GHIF_API_BASE_URL: http://127.0.0.1:8080", workflow)
+        self.assertIn("GHIF_CLIENT_ID: ghif-ios-local", workflow)
+        self.assertIn('GHIF_API_ALLOW_LOCAL_HTTP: "true"', workflow)
+        local_runner = (ROOT / "scripts" / "ios" / "run_ghif_local_simulator.sh").read_text(encoding="utf-8")
+        self.assertIn("com.example.ghif.local.test", local_runner)
+        self.assertIn("http://127.0.0.1:8080", local_runner)
 
 
     def test_standalone_workflows_disable_optional_ghif_spec_include(self) -> None:

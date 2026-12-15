@@ -103,22 +103,31 @@ def validate_configuration(environment: Mapping[str, str], repository_root: Path
         for key in ("GHIF_BRAND_ON_PRIMARY_HEX", "GHIF_BRAND_SECONDARY_HEX"):
             if not re.fullmatch(r"#[0-9A-Fa-f]{6}", profile_values[key]):
                 raise ValueError(f"{key} must use #RRGGBB format.")
-        api_url = environment.get("GHIF_API_BASE_URL", "").strip()
-        client_id = environment.get("GHIF_CLIENT_ID", "").strip()
-        if bool(api_url) != bool(client_id):
-            raise ValueError("GHIF_API_BASE_URL and GHIF_CLIENT_ID must be supplied together.")
-        if api_url:
-            from urllib.parse import urlsplit
-            parsed = urlsplit(api_url)
-            if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment or "$(" in api_url:
-                raise ValueError("GHIF_API_BASE_URL must be a literal HTTPS base URL without credentials, build-setting syntax, query or fragment.")
-            try:
-                parsed.port
-            except ValueError as error:
-                raise ValueError("GHIF_API_BASE_URL contains an invalid port.") from error
-            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", client_id):
-                raise ValueError("GHIF_CLIENT_ID contains unsupported characters.")
 
+
+
+    api_url = environment.get("GHIF_API_BASE_URL", "").strip()
+    client_id = environment.get("GHIF_CLIENT_ID", "").strip()
+    if bool(api_url) != bool(client_id):
+        raise ValueError("GHIF_API_BASE_URL and GHIF_CLIENT_ID must be supplied together.")
+    if api_url:
+        from urllib.parse import urlsplit
+        parsed = urlsplit(api_url)
+        allow_local_http = environment.get("GHIF_API_ALLOW_LOCAL_HTTP", "false").strip().lower()
+        if allow_local_http not in {"true", "false"}:
+            raise ValueError("GHIF_API_ALLOW_LOCAL_HTTP must be true or false.")
+        local_loopback = parsed.hostname in {"localhost", "127.0.0.1", "::1"}
+        secure_scheme = parsed.scheme == "https" or (
+            allow_local_http == "true" and parsed.scheme == "http" and local_loopback
+        )
+        if not secure_scheme or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment or "$(" in api_url:
+            raise ValueError("GHIF_API_BASE_URL must be HTTPS, except for explicitly enabled simulator loopback HTTP, and must not contain credentials, build-setting syntax, query or fragment.")
+        try:
+            parsed.port
+        except ValueError as error:
+            raise ValueError("GHIF_API_BASE_URL contains an invalid port.") from error
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", client_id):
+            raise ValueError("GHIF_CLIENT_ID contains unsupported characters.")
     resources = repository_root / "Apps" / "Ghif" / "Resources"
     catalog = resources / "BrandAssets.xcassets"
     marker = resources / ".ghif-test-brand-assets"

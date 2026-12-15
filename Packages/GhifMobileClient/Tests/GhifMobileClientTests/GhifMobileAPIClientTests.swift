@@ -130,6 +130,41 @@ final class GhifMobileAPIClientTests: XCTestCase {
         return GhifStoredCredentials(tokenSet: tokenSet)
     }
 
+
+    private func fixtureObject(_ name: String) throws -> [String: Any] {
+        let url = try XCTUnwrap(
+            Bundle.module.url(forResource: "mobile-client-api-v1", withExtension: "json")
+        )
+        let root = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
+        )
+        let fixtures = try XCTUnwrap(root["fixtures"] as? [[String: Any]])
+        return try XCTUnwrap(fixtures.first { ($0["name"] as? String) == name })
+    }
+
+    private func fixtureBody(_ name: String) throws -> [String: Any] {
+        try XCTUnwrap(fixtureObject(name)["body"] as? [String: Any])
+    }
+
+    private func fixtureResponse(
+        _ name: String,
+        bodyOverride: [String: Any]? = nil,
+        statusOverride: Int? = nil
+    ) throws -> GhifHTTPResponse {
+        let fixture = try fixtureObject(name)
+        let status = statusOverride
+            ?? (fixture["status"] as? Int)
+            ?? (fixture["status"] as? String).flatMap(Int.init)
+            ?? 200
+        let headers = fixture["headers"] as? [String: String] ?? [:]
+        let body = try XCTUnwrap(bodyOverride ?? (fixture["body"] as? [String: Any]))
+        return GhifHTTPResponse(
+            statusCode: status,
+            headers: headers,
+            body: try JSONSerialization.data(withJSONObject: body)
+        )
+    }
+
     private func sessionResponse() throws -> GhifHTTPResponse {
         try response(200, SessionFixture(
             sessionID: UUID(uuidString: "7d64e8b0-2b44-4c8f-a5e1-4f4a0f2c1001")!,
@@ -142,11 +177,12 @@ final class GhifMobileAPIClientTests: XCTestCase {
     private func client(
         transport: StubGhifTransport,
         store: MemoryGhifCredentialStore = MemoryGhifCredentialStore(),
-        installationStore: (any GhifInstallationIdentifierStore)? = nil
+        installationStore: (any GhifInstallationIdentifierStore)? = nil,
+        baseURL: URL = URL(string: "https://api.ghif.example")!
     ) throws -> GhifMobileAPIClient {
         let instant = fixedNow
         return try GhifMobileAPIClient(
-            baseURL: URL(string: "https://api.ghif.example")!,
+            baseURL: baseURL,
             transport: transport,
             credentialStore: store,
             installationIdentifierStore: installationStore,
@@ -198,7 +234,20 @@ final class GhifMobileAPIClientTests: XCTestCase {
         }
     }
 
-    func testBaseURLRequiresHTTPSAndRejectsEmbeddedCredentials() {
+    func testBaseURLAllowsOnlyDebugLoopbackHTTPAndRejectsEmbeddedCredentials() {
+        #if DEBUG
+        XCTAssertNoThrow(try GhifMobileAPIClient(
+            baseURL: URL(string: "http://127.0.0.1:8080")!,
+            transport: StubGhifTransport(responses: []),
+            credentialStore: MemoryGhifCredentialStore()
+        ))
+        #else
+        XCTAssertThrowsError(try GhifMobileAPIClient(
+            baseURL: URL(string: "http://127.0.0.1:8080")!,
+            transport: StubGhifTransport(responses: []),
+            credentialStore: MemoryGhifCredentialStore()
+        ))
+        #endif
         XCTAssertThrowsError(try GhifMobileAPIClient(
             baseURL: URL(string: "http://api.ghif.example")!,
             transport: StubGhifTransport(responses: []),
@@ -556,6 +605,140 @@ final class GhifMobileAPIClientTests: XCTestCase {
         let requests = await transport.recordedRequests()
         XCTAssertTrue(requests.isEmpty)
     }
+
+    func testRecordingUploadCreateUsesIdempotencyKeyAndStableRoute() async throws {
+        let transport = StubGhifTransport(
+            responses: [try fixtureResponse("recording-upload-create-response")]
+        )
+        let api = try client(transport: transport, store: MemoryGhifCredentialStore(try credentials()))
+        let sha256 = String(repeating: "a", count: 64)
+
+        let session = try await api.createRecordingUpload(
+            expectedSize: 44,
+            expectedSha256: sha256,
+            durationMs: 1_200,
+            idempotencyKey: "ios-upload-fixture-001"
+        )
+
+        XCTAssertEqual(session.contentType, "audio/wav")
+        XCTAssertEqual(session.expectedSize, 44)
+        let requests = await transport.recordedRequests()
+        XCTAssertEqual(requests.count, 1)
+        XCTAssertEqual(requests[0].method, .post)
+        XCTAssertEqual(requests[0].url.path, "/v1/recordings/uploads")
+        XCTAssertEqual(requests[0].headers["Idempotency-Key"], "ios-upload-fixture-001")
+        XCTAssertEqual(requests[0].headers["Authorization"], "Bearer access-token-old")
+    }
+
+    func testRecordingPartUploadUsesBinaryBodyAndChecksumHeader() async throws {
+        let transport = StubGhifTransport(
+            responses: [try fixtureResponse("recording-upload-part-response")]
+        )
+        let api = try client(transport: transport, store: MemoryGhifCredentialStore(try credentials()))
+        let sessionID = UUID(uuidString: "00000000-0000-4000-8000-000000000010")!
+        let bytes = Data(repeating: 0x42, count: 44)
+        let checksum = String(repeating: "a", count: 64)
+
+        let receipt = try await api.uploadRecordingPart(
+            sessionID: sessionID,
+            partNumber: 1,
+            data: bytes,
+            sha256: checksum
+        )
+
+        XCTAssertEqual(receipt.partNumber, 1)
+        XCTAssertEqual(receipt.size, Int64(bytes.count))
+        let requests = await transport.recordedRequests()
+        XCTAssertEqual(requests[0].method, .put)
+        XCTAssertEqual(requests[0].url.path, "/v1/recordings/uploads/00000000-0000-4000-8000-000000000010/parts/1")
+        XCTAssertEqual(requests[0].headers["Content-Type"], "application/octet-stream")
+        XCTAssertEqual(requests[0].headers["X-Part-SHA256"], checksum)
+        XCTAssertEqual(requests[0].body, bytes)
+    }
+
+    func testProcessingResultParsesCompletedTranscriptAndPendingState() async throws {
+        let recordingID = UUID(uuidString: "00000000-0000-4000-8000-000000000011")!
+        var completedBody = try fixtureBody("recording-processing-result-completed-response")
+        completedBody["recording_id"] = recordingID.uuidString.lowercased()
+        var pendingBody = try fixtureBody("recording-processing-result-pending-response")
+        pendingBody["recording_id"] = recordingID.uuidString.lowercased()
+        let transport = StubGhifTransport(responses: [
+            try fixtureResponse("recording-processing-result-completed-response", bodyOverride: completedBody),
+            try fixtureResponse("recording-processing-result-pending-response", bodyOverride: pendingBody)
+        ])
+        let api = try client(transport: transport, store: MemoryGhifCredentialStore(try credentials()))
+        let completed = try await api.getRecordingProcessingResult(recordingID: recordingID)
+        XCTAssertEqual(completed.state, "completed")
+        XCTAssertEqual(completed.result?.language, "en")
+        XCTAssertFalse(completed.result?.text.isEmpty ?? true)
+
+        let pending = try await api.getRecordingProcessingResult(recordingID: recordingID)
+        XCTAssertEqual(pending.state, "pending")
+        XCTAssertNil(pending.result)
+    }
+
+
+    func testUploadRetryAfterInterruptedFinalizeResumesFromStoredServerParts() async throws {
+        var wav = Data(repeating: 0x42, count: 44)
+        wav.replaceSubrange(0..<4, with: Data("RIFF".utf8))
+        wav.replaceSubrange(8..<12, with: Data("WAVE".utf8))
+        let fileURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString + ".wav")
+        try wav.write(to: fileURL)
+        defer { try? FileManager.default.removeItem(at: fileURL) }
+        let fileHash = try GhifMobileAPIClient.sha256(of: fileURL)
+
+        var createBody = try fixtureBody("recording-upload-create-response")
+        createBody["expected_sha256"] = fileHash
+
+        var snapshotBody = try fixtureBody("recording-upload-session-response")
+        var session = try XCTUnwrap(snapshotBody["session"] as? [String: Any])
+        session["expected_sha256"] = fileHash
+        snapshotBody["session"] = session
+        var storedSnapshot = snapshotBody
+        storedSnapshot["parts"] = [[
+            "part_number": 1,
+            "size": 44,
+            "sha256": fileHash,
+            "status": "stored"
+        ]]
+        var emptySnapshot = snapshotBody
+        emptySnapshot["parts"] = []
+
+        var partBody = try fixtureBody("recording-upload-part-response")
+        partBody["sha256"] = fileHash
+        var finalizedBody = try fixtureBody("recording-upload-finalize-response")
+        finalizedBody["sha256"] = fileHash
+
+        let responses = [
+            try fixtureResponse("recording-upload-create-response", bodyOverride: createBody),
+            try fixtureResponse("recording-upload-session-response", bodyOverride: emptySnapshot),
+            try fixtureResponse("recording-upload-part-response", bodyOverride: partBody),
+            try fixtureResponse("recording-upload-finalize-response", bodyOverride: ["error": "temporary_unavailable"], statusOverride: 503),
+            try fixtureResponse("recording-upload-create-response", bodyOverride: createBody),
+            try fixtureResponse("recording-upload-session-response", bodyOverride: storedSnapshot),
+            try fixtureResponse("recording-upload-finalize-response", bodyOverride: finalizedBody)
+        ]
+        let transport = StubGhifTransport(responses: responses)
+        let api = try client(transport: transport, store: MemoryGhifCredentialStore(try credentials()))
+        let key = "ios-resume-fixture-001"
+
+        do {
+            _ = try await api.uploadRecording(at: fileURL, durationMs: 1_000, idempotencyKey: key)
+            XCTFail("The simulated finalize interruption should be surfaced.")
+        } catch GhifMobileAPIError.httpFailure(let status, _) {
+            XCTAssertEqual(status, 503)
+        }
+
+        let resumed = try await api.uploadRecording(at: fileURL, durationMs: 1_000, idempotencyKey: key)
+        XCTAssertEqual(resumed.id.uuidString.lowercased(), createBody["recording_id"] as? String)
+
+        let requests = await transport.recordedRequests()
+        XCTAssertEqual(requests.filter { $0.method == .put }.count, 1)
+        XCTAssertEqual(requests.filter { $0.headers["Idempotency-Key"] == key }.count, 2)
+        XCTAssertEqual(requests.count, 7)
+    }
+
     func testSendTelemetryBatchUsesAuthenticatedContractAndValidatesReceipt() async throws {
         let eventID = UUID(uuidString: "7d64e8b0-2b44-4c8f-a5e1-4f4a0f2c1001")!
         let event = try GhifTelemetryEvent(

@@ -74,3 +74,40 @@ The wrapper validates the configuration, regenerates the Xcode project with `GHI
 Release Preflight may generate a neutral 1024×1024 icon fixture in the ephemeral CI workspace with `scripts/ios/create_test_ghif_assets.py`. The fixture is marked, uses `com.example.ghif.test` identities, and is accepted only with `GHIF_BRAND_ASSETS_MODE=test` and `GHIF_ALLOW_TEST_BRANDING=true`. The generator refuses to overwrite an existing asset catalog. The fixture is never committed, packaged for distribution or represented as Ghif branding.
 
 The actual Ghif icon, palette, profile revision, bundle ID and registered App Group remain owner-supplied inputs. Until supplied, the configuration infrastructure can be tested but the branded product acceptance remains open.
+
+## Local simulator development (no production identity)
+
+The native Ghif integration can be run against the disposable GHif + VoxPipe backend without a published brand profile or production Apple identifiers. Start the backend from a sibling GHif checkout first:
+
+```sh
+cd ../ghif
+python3 scripts/product_dev.py up
+```
+
+Then, from this repository:
+
+```sh
+SIMULATOR_NAME="iPhone 16" bash scripts/ios/run_ghif_local_simulator.sh
+```
+
+The runner creates a neutral, CI-style test icon only in the local workspace and builds the existing Ghif app/Share Extension targets with explicitly non-production values:
+
+- Bundle ID: `com.example.ghif.local.test`
+- App Group: `group.com.example.ghif.local.test`
+- Keychain service and background session: isolated `.test` namespaces
+- Display name: `Ghif Local`
+- API: `http://127.0.0.1:8080`
+- Client ID: `ghif-ios-local`
+
+The API URL is accepted only because `GHIF_API_ALLOW_LOCAL_HTTP=true` is explicitly supplied and the app is built with the Debug configuration. The API client independently rejects non-loopback HTTP and release builds. The Ghif Info.plist enables local networking for the simulator; no arbitrary remote cleartext exception is added.
+
+Open the app's Settings menu, choose **Ghif Account & Telemetry**, and sign in with the reserved local number `+15555550100`. After requesting the code, read the current one-time code only from the API container:
+
+```sh
+cd ../ghif
+docker compose --env-file .env.product.local -f compose.product.yaml exec ghif-api cat /run/ghif-dev/otp.json
+```
+
+The file contains only the one-time code. The app stores its rotating credentials in the simulator Keychain and uses only GHif's versioned API for account, device, upload, processing status and transcript result operations. VoxPipe remains private to the backend worker.
+
+These `.test` identifiers and neutral assets are for local simulator execution only. They are not a Ghif brand profile, a production app identity, a signed archive or a distributable build. Remote Vault is not required for this path.

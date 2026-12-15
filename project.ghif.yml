@@ -14,6 +14,9 @@ targets:
         GHIF_BRAND_SECONDARY_HEX: $(GHIF_BRAND_SECONDARY_HEX)
         GHIF_API_BASE_URL: $(GHIF_API_BASE_URL)
         GHIF_CLIENT_ID: $(GHIF_CLIENT_ID)
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSLocalNetworkUsageDescription: Connect to the local GHif development service when running the iOS Simulator.
     settings:
       configs:
         ghif:
