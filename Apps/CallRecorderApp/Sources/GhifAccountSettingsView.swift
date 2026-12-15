@@ -138,7 +138,14 @@ struct GhifAccountSettingsView: View {
                 Button("Done") { dismiss() }
             }
         }
-        .task { await refreshSession() }
+        .task {
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("--ghif-live-product-e2e") {
+                phoneNumber = ProcessInfo.processInfo.environment["GHIF_LOCAL_PHONE"] ?? phoneNumber
+            }
+            #endif
+            await refreshSession()
+        }
         .fileImporter(
             isPresented: $isImportingRecording,
             allowedContentTypes: [.wav],
