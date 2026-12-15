@@ -101,7 +101,7 @@ The runner creates a neutral, CI-style test icon only in the local workspace and
 
 The API URL is accepted only because `GHIF_API_ALLOW_LOCAL_HTTP=true` is explicitly supplied and the app is built with the Debug configuration. The API client independently rejects non-loopback HTTP and release builds. The Ghif Info.plist enables local networking for the simulator; no arbitrary remote cleartext exception is added.
 
-Open the app's Settings menu, choose **Ghif Account & Telemetry**, and sign in with the reserved local number `+15555550100`. After requesting the code, read the current one-time code only from the API container:
+Open the app's Settings menu, choose **Ghif Account & Telemetry**, and sign in with the reserved local number `+12025550123`. After requesting the code, read the current one-time code only from the API container:
 
 ```sh
 cd ../ghif
