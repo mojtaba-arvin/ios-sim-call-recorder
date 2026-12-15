@@ -62,14 +62,23 @@ final class GhifLocalProductE2ETests: XCTestCase {
         app.buttons["ghif.verifyOTP"].tap()
 
         let transcript = app.staticTexts["ghif.transcriptResult"]
+        let refresh = app.buttons["ghif.refreshTranscript"]
+        let transcriptDeadline = Date().addingTimeInterval(240)
+        while Date() < transcriptDeadline && !transcript.exists {
+            if refresh.exists && refresh.isHittable {
+                refresh.tap()
+            }
+            _ = transcript.waitForExistence(timeout: 5)
+        }
         XCTAssertTrue(
-            transcript.waitForExistence(timeout: 240),
+            transcript.exists,
             "The native Ghif app did not render the real VoxPipe transcript.\n\(app.debugDescription)"
         )
         let firstTranscript = transcript.label.lowercased()
-        XCTAssertTrue(firstTranscript.contains("native"), firstTranscript)
-        XCTAssertTrue(firstTranscript.contains("voxpipe"), firstTranscript)
-        XCTAssertTrue(firstTranscript.contains("ghif"), firstTranscript)
+        XCTAssertTrue(firstTranscript.contains("local"), firstTranscript)
+        XCTAssertTrue(firstTranscript.contains("speech"), firstTranscript)
+        XCTAssertTrue(firstTranscript.contains("workflow"), firstTranscript)
+        XCTAssertTrue(firstTranscript.contains("verification"), firstTranscript)
 
         let completed = app.staticTexts.matching(
             NSPredicate(format: "label CONTAINS %@", "Processing: completed")
