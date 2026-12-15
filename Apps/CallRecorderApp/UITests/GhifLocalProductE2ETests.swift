@@ -94,8 +94,9 @@ final class GhifLocalProductE2ETests: XCTestCase {
         let firstTranscript = transcript.label.lowercased()
         XCTAssertTrue(firstTranscript.contains("local"), firstTranscript)
         XCTAssertTrue(firstTranscript.contains("speech"), firstTranscript)
-        XCTAssertTrue(firstTranscript.contains("workflow"), firstTranscript)
-        XCTAssertTrue(firstTranscript.contains("verification"), firstTranscript)
+        XCTAssertTrue(firstTranscript.contains("hello"), firstTranscript)
+        XCTAssertTrue(firstTranscript.contains("world"), firstTranscript)
+        XCTAssertTrue(firstTranscript.contains("test"), firstTranscript)
 
         let completed = app.staticTexts.matching(
             NSPredicate(format: "label CONTAINS %@", "Processing: completed")
