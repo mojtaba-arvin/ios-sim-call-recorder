@@ -34,7 +34,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: mojtaba-arvin/ghif
-          ref: fix/issue-310-product-stack
+          ref: d8c84e696a98f2408f2be195c970dc1a7b4e100c
           path: ghif
           persist-credentials: false
 
@@ -171,15 +171,31 @@ jobs:
           DERIVED_DATA_PATH: ${{ runner.temp }}/GhifIOSProductE2E
           RESULT_BUNDLE: ${{ runner.temp }}/GhifIOSProductE2E.xcresult
         run: |
-          set -o pipefail
-          bash scripts/ios/run_ghif_product_e2e.sh 2>&1 | tee "$RUNNER_TEMP/ghif-ios-product-e2e.log"
+          RAW_LOG="$RUNNER_TEMP/ghif-ios-product-e2e.raw.log"
+          SANITIZED_LOG="$RUNNER_TEMP/ghif-ios-product-e2e.log"
+          if bash scripts/ios/run_ghif_product_e2e.sh > "$RAW_LOG" 2>&1; then
+            status=0
+          else
+            status=$?
+          fi
+          python3 scripts/ios/sanitize_ghif_product_e2e_log.py \
+            --raw "$RAW_LOG" \
+            --fixture Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json \
+            --output "$SANITIZED_LOG"
+          exit "$status"
 
-      - name: Capture local worker diagnostics on failure
+      - name: Capture sanitized local worker diagnostics on failure
         if: failure()
         working-directory: ghif
         run: |
-          docker compose --env-file .env.product.local -f compose.product.yaml ps -a
-          docker compose --env-file .env.product.local -f compose.product.yaml logs --no-color --tail=120 ghif-worker voxpipe-api voxpipe-worker voxpipe-workflow-worker || true
+          RAW_LOG="$RUNNER_TEMP/ghif-ios-worker-diagnostics.raw.log"
+          docker compose --env-file .env.product.local -f compose.product.yaml ps -a > "$RAW_LOG" 2>&1 || true
+          docker compose --env-file .env.product.local -f compose.product.yaml logs --no-color --tail=120 ghif-worker voxpipe-api voxpipe-worker voxpipe-workflow-worker >> "$RAW_LOG" 2>&1 || true
+          cd "$GITHUB_WORKSPACE"
+          python3 scripts/ios/sanitize_ghif_product_e2e_log.py \
+            --raw "$RAW_LOG" \
+            --fixture Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json \
+            --output "$RUNNER_TEMP/ghif-ios-worker-diagnostics.log" || true
 
       - name: Upload sanitized iOS E2E evidence
         if: always()
@@ -188,6 +204,7 @@ jobs:
           name: ghif-local-product-ios-e2e
           path: |
             ${{ runner.temp }}/ghif-ios-product-e2e.log
+            ${{ runner.temp }}/ghif-ios-worker-diagnostics.log
             ${{ runner.temp }}/ghif-ios-product-e2e-evidence.json
           if-no-files-found: ignore
           retention-days: 14
@@ -200,6 +217,8 @@ jobs:
           fi
           rm -f Apps/CallRecorderApp/Resources/LiveE2E/ghif-local-sample.wav
           rm -f Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json
+          rm -f "$RUNNER_TEMP/ghif-ios-product-e2e.raw.log"
+          rm -f "$RUNNER_TEMP/ghif-ios-worker-diagnostics.raw.log"
           python3 - <<'PY'
           import os
           import shutil
