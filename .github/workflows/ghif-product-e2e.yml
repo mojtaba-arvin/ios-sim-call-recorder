@@ -34,7 +34,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: mojtaba-arvin/ghif
-          ref: main
+          ref: fix/issue-310-product-stack
           path: ghif
           persist-credentials: false
 
