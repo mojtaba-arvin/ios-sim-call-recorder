@@ -67,7 +67,7 @@ jobs:
       - name: Generate real speech WAV from the VoxPipe worker image
         working-directory: ghif
         run: |
-          docker compose --env-file .env.product.local -f compose.product.yaml run --rm --no-deps --entrypoint espeak-ng voxpipe-workflow-worker --stdout "This is a native iOS GHif and VoxPipe integration test. The real transcript must be returned by GHif." > "$RUNNER_TEMP/ghif-ios-local-sample.wav"
+          docker compose --env-file .env.product.local -f compose.product.yaml run --rm --no-deps --entrypoint espeak-ng voxpipe-workflow-worker --stdout "Local speech workflow verification. This recording is processed by the Faster Whisper model." > "$RUNNER_TEMP/ghif-ios-local-sample.wav"
           test -s "$RUNNER_TEMP/ghif-ios-local-sample.wav"
           mkdir -p "$GITHUB_WORKSPACE/Apps/CallRecorderApp/Resources"
           cp "$RUNNER_TEMP/ghif-ios-local-sample.wav" "$GITHUB_WORKSPACE/Apps/CallRecorderApp/Resources/ghif-local-sample.wav"
