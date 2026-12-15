@@ -165,9 +165,6 @@ targets:
     platform: iOS
     sources:
       - path: Apps/CallRecorderApp/UITests
-    resources:
-      - path: Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json
-        optional: true
     dependencies:
       - target: CallRecorderApp
     settings:
