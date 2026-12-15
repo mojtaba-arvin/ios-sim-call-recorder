@@ -87,6 +87,8 @@ assert_plist_value "$EXTENSION_INFO" CFBundleVersion "$CURRENT_PROJECT_VERSION"
 assert_plist_value "$EXTENSION_INFO" APP_PRODUCT_VARIANT ghif
 assert_plist_value "$EXTENSION_INFO" APP_GROUP_IDENTIFIER "$GHIF_APP_GROUP_IDENTIFIER"
 assert_plist_value "$EXTENSION_INFO" GHIF_BRAND_ID "$GHIF_BRAND_ID"
+assert_plist_value "$EXTENSION_INFO" GHIF_API_BASE_URL "$GHIF_API_BASE_URL"
+assert_plist_value "$EXTENSION_INFO" GHIF_CLIENT_ID "$GHIF_CLIENT_ID"
 
 if [[ -n "$GHIF_BRAND_PROFILE_REVISION" ]]; then
   for plist in "$APP_INFO" "$EXTENSION_INFO"; do
