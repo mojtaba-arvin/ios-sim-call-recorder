@@ -42,7 +42,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: mojtaba-arvin/voxpipe
-          ref: main
+          ref: fix/issue-474-local-faster-whisper-invalid-audio
           path: voxpipe
           persist-credentials: false
 
@@ -170,6 +170,13 @@ jobs:
         run: |
           set -o pipefail
           bash scripts/ios/run_ghif_product_e2e.sh 2>&1 | tee "$RUNNER_TEMP/ghif-ios-product-e2e.log"
+
+      - name: Capture local worker diagnostics on failure
+        if: failure()
+        working-directory: ghif
+        run: |
+          docker compose --env-file .env.product.local -f compose.product.yaml ps -a
+          docker compose --env-file .env.product.local -f compose.product.yaml logs --no-color --tail=120 ghif-worker voxpipe-api voxpipe-worker voxpipe-workflow-worker || true
 
       - name: Upload sanitized iOS E2E evidence
         if: always()
