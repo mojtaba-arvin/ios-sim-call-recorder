@@ -34,7 +34,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: mojtaba-arvin/ghif
-          ref: f757aed460a97ef1e428bfce6f529742737d16b7
+          ref: b02b49e3549afe32f8619d73b6ee5a8c9c47af2
           path: ghif
           persist-credentials: false
 
@@ -42,7 +42,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: mojtaba-arvin/voxpipe
-          ref: f52a59a9e25d1c6b3c9fedbcdf287928cfa3efd4
+          ref: 0649f4be25cc483c86407a6cff5c6b95f0c69a2f
           path: voxpipe
           persist-credentials: false
 
