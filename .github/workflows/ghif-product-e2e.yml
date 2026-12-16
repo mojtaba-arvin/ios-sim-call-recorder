@@ -106,15 +106,27 @@ jobs:
           GHIF_API_IMAGE: ghcr.io/mojtaba-arvin/ghif-api@sha256:5ea64400111880922f8ecd65b7af21433c2c04c3137f879ec6726a54b1a3aef3
           GHIF_WORKER_IMAGE: ghcr.io/mojtaba-arvin/ghif-worker@sha256:f20bc7c0e6877d61a07808c30186bb85d2b1af2515a9e3263aa433ea053de2f5
         run: |
-          cat >> compose.product.e2e.yaml <<'YAML'
-          services:
-            ghif-api:
-              image: ${GHIF_API_IMAGE}
-              build: !reset null
-            ghif-worker:
-              image: ${GHIF_WORKER_IMAGE}
-              build: !reset null
-          YAML
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("compose.product.e2e.yaml")
+          content = path.read_text(encoding="utf-8")
+          api_marker = "  voxpipe-api:\\n"
+          worker_marker = "  ghif-worker:\\n    environment:\\n"
+          if content.count(api_marker) != 1 or content.count(worker_marker) != 1:
+              raise SystemExit("Expected GHif E2E Compose service anchors were not unique.")
+          content = content.replace(
+              api_marker,
+              "  ghif-api:\\n    image: ${GHIF_API_IMAGE}\\n    build: !reset null\\n\\n" + api_marker,
+              1,
+          )
+          content = content.replace(
+              worker_marker,
+              "  ghif-worker:\\n    image: ${GHIF_WORKER_IMAGE}\\n    build: !reset null\\n    environment:\\n",
+              1,
+          )
+          path.write_text(content, encoding="utf-8")
+          PY
           python3 scripts/product_dev.py up
 
       - name: Generate real speech WAV from the VoxPipe worker image
