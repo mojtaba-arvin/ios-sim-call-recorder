@@ -485,6 +485,12 @@ final class GhifMobileAPIClientTests: XCTestCase {
 
         try await api.logoutCurrentSession()
         XCTAssertNil(try store.load())
+        let requests = await transport.recordedRequests()
+        XCTAssertEqual(requests.map(\\.url.path), [
+            "/v1/push-tokens/apns",
+            "/v1/push-tokens/fcm",
+            "/v1/auth/logout"
+        ])
     }
 
 
