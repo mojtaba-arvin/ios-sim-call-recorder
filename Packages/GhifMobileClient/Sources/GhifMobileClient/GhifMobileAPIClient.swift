@@ -222,6 +222,7 @@ public actor GhifMobileAPIClient {
     }
 
     /// Registers or rotates an APNs/FCM token for the authenticated iOS installation.
+    /// Requires a device-bound session, established with registerCurrentInstallation().
     /// The token is sent only in the authenticated request body and is never returned.
     public func registerPushToken(
         provider: GhifPushTokenProvider,
@@ -243,6 +244,7 @@ public actor GhifMobileAPIClient {
         return registration
     }
 
+    /// Lists token metadata for the current device-bound session.
     public func listPushTokenRegistrations() async throws -> [GhifPushTokenRegistration] {
         let response = try await authenticatedRequest(
             path: "v1/push-tokens",
@@ -252,7 +254,8 @@ public actor GhifMobileAPIClient {
         return try decode(GhifPushTokenRegistrationList.self, from: response.body).registrations
     }
 
-    /// Revoke is idempotent from the client's perspective; an absent registration is already revoked.
+    /// Requires a device-bound session; an absent registration (404) is already revoked.
+    /// A 409 device-binding conflict is surfaced to the caller.
     public func revokePushToken(provider: GhifPushTokenProvider) async throws {
         let response = try await authenticatedRequest(
             path: "v1/push-tokens/" + provider.rawValue,
