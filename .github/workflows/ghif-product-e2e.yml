@@ -72,7 +72,7 @@ jobs:
           docker compose version
 
       - name: Bound GHif MinIO readiness for consumer E2E
-        run: python3 scripts/ios/patch_ghif_minio_readiness.py
+        run: python3 -m py_compile scripts/ios/patch_ghif_minio_readiness.py && python3 scripts/ios/patch_ghif_minio_readiness.py
 
       - name: Pre-pull pinned MinIO image with bounded timeout
         timeout-minutes: 12
