@@ -22,7 +22,7 @@ trap cleanup EXIT
 docker_app="/Applications/Docker.app"
 if [[ ! -d "$docker_app" && ! -d "$HOME/Applications/Docker.app" ]]; then
   echo "Downloading official Docker Desktop Intel image with bounded retries..."
-  curl --fail --location --retry 3 --retry-delay 5 --connect-timeout 30 --max-time 900 --progress-bar \
+  curl --fail --location --retry 1 --retry-delay 5 --connect-timeout 30 --max-time 600 --progress-bar \
     "https://desktop.docker.com/mac/main/amd64/Docker.dmg" \
     --output "$dmg"
   ls -lh "$dmg"
@@ -53,13 +53,23 @@ echo "Launching Docker Desktop..."
 open "$docker_app"
 
 for attempt in $(seq 1 60); do
-  if docker desktop status >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+  if python3 - <<'PY'
+import subprocess
+import sys
+
+try:
+    for command in (["docker", "desktop", "status"], ["docker", "info"]):
+        subprocess.run(command, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+    raise SystemExit(1)
+PY
+  then
     echo "Docker Desktop is ready."
     docker version
     docker context ls
     exit 0
   fi
-  sleep 5
+  sleep 3
 done
 
 echo "Docker Desktop did not become ready within five minutes." >&2
