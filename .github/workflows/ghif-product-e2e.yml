@@ -111,18 +111,18 @@ jobs:
 
           path = Path("compose.product.e2e.yaml")
           content = path.read_text(encoding="utf-8")
-          api_marker = "  voxpipe-api:\\n"
-          worker_marker = "  ghif-worker:\\n"
+          api_marker = "  voxpipe-api:\n"
+          worker_marker = "  ghif-worker:\n"
           if api_marker not in content or worker_marker not in content:
               raise SystemExit("Required GHif E2E Compose service anchors are missing.")
           content = content.replace(
               api_marker,
-              "  ghif-api:\\n    image: ${GHIF_API_IMAGE}\\n    build: !reset null\\n\\n" + api_marker,
+              "  ghif-api:\n    image: ${GHIF_API_IMAGE}\n    build: !reset null\n\n" + api_marker,
               1,
           )
           content = content.replace(
               worker_marker,
-              "  ghif-worker:\\n    image: ${GHIF_WORKER_IMAGE}\\n    build: !reset null\\n",
+              "  ghif-worker:\n    image: ${GHIF_WORKER_IMAGE}\n    build: !reset null\n",
               1,
           )
           path.write_text(content, encoding="utf-8")
