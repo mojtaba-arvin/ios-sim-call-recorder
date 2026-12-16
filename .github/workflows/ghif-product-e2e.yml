@@ -71,7 +71,23 @@ jobs:
           docker info
           docker compose version
 
+      - name: Pre-pull pinned MinIO image with bounded timeout
+        timeout-minutes: 12
+        run: |
+          python3 - <<'PY'
+          import subprocess
+          import sys
+
+          image = "ghcr.io/coollabsio/minio@sha256:69b55a1c1c5dc285ce04db96689f5b2102317fc77a50680a1874ca6efd1c87f9"
+          try:
+              subprocess.run(["docker", "pull", image], check=True, timeout=600)
+          except subprocess.TimeoutExpired:
+              print("Timed out pulling the pinned MinIO image after 10 minutes.", file=sys.stderr)
+              raise SystemExit(1)
+          PY
+
       - name: Start integrated GHif and VoxPipe backend
+        timeout-minutes: 30
         working-directory: ghif
         run: python3 scripts/product_dev.py up
 
