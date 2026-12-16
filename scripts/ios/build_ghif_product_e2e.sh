@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$ROOT"
+
+GHIF_BUNDLE_IDENTIFIER="${GHIF_BUNDLE_IDENTIFIER:-com.example.ghif.local.test}"
+GHIF_DISPLAY_NAME="${GHIF_DISPLAY_NAME:-Ghif Local}"
+GHIF_APP_GROUP_IDENTIFIER="${GHIF_APP_GROUP_IDENTIFIER:-group.com.example.ghif.local.test}"
+GHIF_ACCENT_COLOR_HEX="${GHIF_ACCENT_COLOR_HEX:-#374151}"
+GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE="${GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE:-com.example.ghif.local.test.remote-vault}"
+GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER="${GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER:-com.example.ghif.local.test.remote-vault.uploads}"
+GHIF_BRAND_ID="${GHIF_BRAND_ID:-ghif}"
+GHIF_BRAND_ASSETS_MODE="${GHIF_BRAND_ASSETS_MODE:-test}"
+GHIF_ALLOW_TEST_BRANDING="${GHIF_ALLOW_TEST_BRANDING:-true}"
+GHIF_API_BASE_URL="${GHIF_API_BASE_URL:-http://127.0.0.1:8080}"
+GHIF_CLIENT_ID="${GHIF_CLIENT_ID:-ghif-ios-local}"
+GHIF_API_ALLOW_LOCAL_HTTP="${GHIF_API_ALLOW_LOCAL_HTTP:-true}"
+SIMULATOR_NAME="${SIMULATOR_NAME:-iPhone 16}"
+DERIVED_DATA_PATH="${DERIVED_DATA_PATH:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/GhifIOSProductE2E}"
+
+export GHIF_BUNDLE_IDENTIFIER GHIF_DISPLAY_NAME GHIF_APP_GROUP_IDENTIFIER
+export GHIF_ACCENT_COLOR_HEX GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE
+export GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER GHIF_BRAND_ID
+export GHIF_BRAND_ASSETS_MODE GHIF_ALLOW_TEST_BRANDING
+export GHIF_API_BASE_URL GHIF_CLIENT_ID GHIF_API_ALLOW_LOCAL_HTTP
+export SIMULATOR_NAME DERIVED_DATA_PATH
+
+python3 scripts/ios/create_test_ghif_assets.py
+python3 scripts/ios/validate_ghif_build_config.py
+GHIF_BUILD_ENABLED=true xcodegen generate
+
+DEVICE_ID="$(xcrun simctl list devices available -j | python3 -c '
+import json, os, sys
+data = json.load(sys.stdin)
+name = os.environ.get("SIMULATOR_NAME", "iPhone 16")
+matches = [
+    device["udid"]
+    for group in data["devices"].values()
+    for device in group
+    if device.get("isAvailable") and device.get("name") == name
+]
+print(matches[0] if matches else "")
+')"
+if [[ -z "$DEVICE_ID" ]]; then
+  echo "No available iOS Simulator named '$SIMULATOR_NAME' was found." >&2
+  xcrun simctl list devices available >&2
+  exit 2
+fi
+
+xcodebuild -quiet \
+  -project CallRecorder.xcodeproj \
+  -scheme Ghif \
+  -configuration "Ghif Debug" \
+  -destination "platform=iOS Simulator,id=$DEVICE_ID" \
+  -derivedDataPath "$DERIVED_DATA_PATH" \
+  -parallel-testing-enabled NO \
+  CODE_SIGNING_ALLOWED=NO \
+  "GHIF_BUNDLE_IDENTIFIER=$GHIF_BUNDLE_IDENTIFIER" \
+  "GHIF_DISPLAY_NAME=$GHIF_DISPLAY_NAME" \
+  "GHIF_APP_GROUP_IDENTIFIER=$GHIF_APP_GROUP_IDENTIFIER" \
+  "GHIF_ACCENT_COLOR_HEX=$GHIF_ACCENT_COLOR_HEX" \
+  "GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE=$GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE" \
+  "GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER=$GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER" \
+  "GHIF_BRAND_ID=$GHIF_BRAND_ID" \
+  "GHIF_API_BASE_URL=$GHIF_API_BASE_URL" \
+  "GHIF_CLIENT_ID=$GHIF_CLIENT_ID" \
+  build-for-testing
+
+if ! xcrun simctl list devices available | grep -F "$DEVICE_ID" | grep -q '(Booted)'; then
+  xcrun simctl boot "$DEVICE_ID"
+fi
+xcrun simctl bootstatus "$DEVICE_ID" -b

@@ -1,0 +1,255 @@
+name: GHif local product E2E
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/ghif-product-e2e.yml"
+      - "Apps/CallRecorderApp/Sources/GhifAccountSettingsView.swift"
+      - "Apps/CallRecorderApp/UITests/**"
+      - "Apps/CallRecorderApp/Resources/LiveE2E/**"
+      - "Packages/GhifMobileClient/Sources/**"
+      - "project.yml"
+      - "scripts/ios/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ghif-local-product-ios-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  live-ios-product-e2e:
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    steps:
+      - name: Check out iOS application
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Check out GHif product backend
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: mojtaba-arvin/ghif
+          ref: 69040337932ed03c3c9a0d14cb58d002dbd10b60
+          path: ghif
+          persist-credentials: false
+
+      - name: Check out VoxPipe processing engine
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: mojtaba-arvin/voxpipe
+          ref: 644d3b4e735f0fc76cc3ec160d298f861147321f
+          path: voxpipe
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.11"
+
+      - name: Set up Docker Desktop on the Intel macOS runner
+        timeout-minutes: 25
+        run: bash scripts/ios/setup_docker_desktop_macos.sh
+
+      - name: Install XcodeGen
+        run: |
+          archive="$RUNNER_TEMP/xcodegen-2.49.1.zip"
+          curl --fail --location --silent --show-error --retry 3 --retry-delay 2 --connect-timeout 20 --max-time 180 \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip" \
+            --output "$archive"
+          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  $archive" | shasum -a 256 -c -
+          unzip -q "$archive" -d "$RUNNER_TEMP"
+          bash "$RUNNER_TEMP/XcodeGen/install.sh" /usr/local
+          xcodegen --version
+
+      - name: Verify Docker runtime
+        run: |
+          docker info
+          docker compose version
+
+      - name: Bound GHif MinIO readiness for consumer E2E
+        run: python3 -m py_compile scripts/ios/patch_ghif_minio_readiness.py && python3 scripts/ios/patch_ghif_minio_readiness.py
+
+      - name: Pre-pull pinned MinIO image with bounded timeout
+        timeout-minutes: 12
+        run: |
+          python3 - <<'PY'
+          import subprocess
+          import sys
+
+          image = "ghcr.io/coollabsio/minio@sha256:69b55a1c1c5dc285ce04db96689f5b2102317fc77a50680a1874ca6efd1c87f9"
+          try:
+              subprocess.run(["docker", "pull", image], check=True, timeout=600)
+          except subprocess.TimeoutExpired:
+              print("Timed out pulling the pinned MinIO image after 10 minutes.", file=sys.stderr)
+              raise SystemExit(1)
+          PY
+
+      - name: Start integrated GHif and VoxPipe backend
+        timeout-minutes: 30
+        working-directory: ghif
+        run: python3 scripts/product_dev.py up
+
+      - name: Generate real speech WAV from the VoxPipe worker image
+        working-directory: ghif
+        run: |
+          docker compose --env-file .env.product.local -f compose.product.yaml run --rm --no-deps --entrypoint espeak-ng voxpipe-workflow-worker --stdout "Hello world. This is a local speech test. Please transcribe this audio. Hello world." > "$RUNNER_TEMP/ghif-ios-local-sample.wav"
+          test -s "$RUNNER_TEMP/ghif-ios-local-sample.wav"
+          mkdir -p "$GITHUB_WORKSPACE/Apps/CallRecorderApp/Resources"
+          cp "$RUNNER_TEMP/ghif-ios-local-sample.wav" "$GITHUB_WORKSPACE/Apps/CallRecorderApp/Resources/LiveE2E/ghif-local-sample.wav"
+
+      - name: Build native iOS Simulator app and UI tests
+        env:
+          GHIF_BUNDLE_IDENTIFIER: com.example.ghif.local.test
+          GHIF_DISPLAY_NAME: Ghif Local
+          GHIF_APP_GROUP_IDENTIFIER: group.com.example.ghif.local.test
+          GHIF_ACCENT_COLOR_HEX: "#374151"
+          GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE: com.example.ghif.local.test.remote-vault
+          GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER: com.example.ghif.local.test.remote-vault.uploads
+          GHIF_BRAND_ID: ghif
+          GHIF_BRAND_ASSETS_MODE: test
+          GHIF_ALLOW_TEST_BRANDING: "true"
+          GHIF_API_BASE_URL: http://127.0.0.1:8080
+          GHIF_CLIENT_ID: ghif-ios-local
+          GHIF_API_ALLOW_LOCAL_HTTP: "true"
+          SIMULATOR_NAME: iPhone 16
+          DERIVED_DATA_PATH: ${{ runner.temp }}/GhifIOSProductE2E
+        run: bash scripts/ios/build_ghif_product_e2e.sh
+
+      - name: Create a disposable real GHif OTP challenge
+        working-directory: ghif
+        env:
+          GHIF_LOCAL_PHONE: "+12025550127"
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/Apps/CallRecorderApp/UITests/Fixtures"
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import subprocess
+          import urllib.request
+          from pathlib import Path
+
+          payload = json.dumps({
+              "phone": os.environ["GHIF_LOCAL_PHONE"],
+              "region": "US",
+          }).encode("utf-8")
+          request = urllib.request.Request(
+              "http://127.0.0.1:8080/v1/auth/otp/challenges",
+              data=payload,
+              headers={"Content-Type": "application/json", "Accept": "application/json"},
+              method="POST",
+          )
+          with urllib.request.urlopen(request, timeout=30) as response:
+              challenge = json.loads(response.read())
+          code = subprocess.run(
+              [
+                  "docker", "compose", "--env-file", ".env.product.local",
+                  "-f", "compose.product.yaml", "exec", "-T",
+                  "ghif-api", "/ghif", "local-otp-read",
+              ],
+              check=True,
+              capture_output=True,
+              text=True,
+          ).stdout.strip()
+          if not re.fullmatch(r"[0-9]{6}", code):
+              raise SystemExit("Local OTP reader did not return a six-digit code.")
+          fixture = {
+              "challenge_id": challenge["challenge_id"],
+              "otp": code,
+              "phone": os.environ["GHIF_LOCAL_PHONE"],
+          }
+          path = Path(os.environ["GITHUB_WORKSPACE"]) / "Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json"
+          path.write_text(json.dumps(fixture), encoding="utf-8")
+          path.chmod(0o600)
+          PY
+
+      - name: Stage fresh OTP fixture in the built UI-test bundle
+        run: |
+          set -euo pipefail
+          TEST_BUNDLE="$(find "$RUNNER_TEMP/GhifIOSProductE2E/Build/Products" -type d -name "CallRecorderAppUITests.xctest" -print -quit)"
+          if [[ -z "$TEST_BUNDLE" ]]; then
+            echo "::error::The built CallRecorderApp UI-test bundle was not found."
+            exit 1
+          fi
+          cp Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json "$TEST_BUNDLE/ghif-local-auth.json"
+          chmod 600 "$TEST_BUNDLE/ghif-local-auth.json"
+
+      - name: Run native iOS Simulator product E2E
+        env:
+          GHIF_BUNDLE_IDENTIFIER: com.example.ghif.local.test
+          GHIF_DISPLAY_NAME: Ghif Local
+          GHIF_APP_GROUP_IDENTIFIER: group.com.example.ghif.local.test
+          GHIF_ACCENT_COLOR_HEX: "#374151"
+          GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE: com.example.ghif.local.test.remote-vault
+          GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER: com.example.ghif.local.test.remote-vault.uploads
+          GHIF_BRAND_ID: ghif
+          GHIF_BRAND_ASSETS_MODE: test
+          GHIF_ALLOW_TEST_BRANDING: "true"
+          GHIF_API_BASE_URL: http://127.0.0.1:8080
+          GHIF_CLIENT_ID: ghif-ios-local
+          GHIF_API_ALLOW_LOCAL_HTTP: "true"
+          SIMULATOR_NAME: iPhone 16
+          DERIVED_DATA_PATH: ${{ runner.temp }}/GhifIOSProductE2E
+          RESULT_BUNDLE: ${{ runner.temp }}/GhifIOSProductE2E.xcresult
+        run: |
+          RAW_LOG="$RUNNER_TEMP/ghif-ios-product-e2e.raw.log"
+          SANITIZED_LOG="$RUNNER_TEMP/ghif-ios-product-e2e.log"
+          if bash scripts/ios/run_ghif_product_e2e.sh > "$RAW_LOG" 2>&1; then
+            status=0
+          else
+            status=$?
+          fi
+          python3 scripts/ios/sanitize_ghif_product_e2e_log.py \
+            --raw "$RAW_LOG" \
+            --fixture Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json \
+            --output "$SANITIZED_LOG"
+          exit "$status"
+
+      - name: Capture sanitized local worker diagnostics on failure
+        if: failure()
+        working-directory: ghif
+        run: |
+          RAW_LOG="$RUNNER_TEMP/ghif-ios-worker-diagnostics.raw.log"
+          docker compose --env-file .env.product.local -f compose.product.yaml ps -a > "$RAW_LOG" 2>&1 || true
+          docker compose --env-file .env.product.local -f compose.product.yaml logs --no-color --tail=120 ghif-worker voxpipe-api voxpipe-worker voxpipe-workflow-worker >> "$RAW_LOG" 2>&1 || true
+          cd "$GITHUB_WORKSPACE"
+          python3 scripts/ios/sanitize_ghif_product_e2e_log.py \
+            --raw "$RAW_LOG" \
+            --fixture Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json \
+            --output "$RUNNER_TEMP/ghif-ios-worker-diagnostics.log" || true
+
+      - name: Upload sanitized iOS E2E evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ghif-local-product-ios-e2e
+          path: |
+            ${{ runner.temp }}/ghif-ios-product-e2e.log
+            ${{ runner.temp }}/ghif-ios-worker-diagnostics.log
+            ${{ runner.temp }}/ghif-ios-product-e2e-evidence.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Destroy local product stack and temporary fixtures
+        if: always()
+        run: |
+          if [ -f ghif/.env.product.local ]; then
+            (cd ghif && python3 scripts/product_dev.py reset) || true
+          fi
+          rm -f Apps/CallRecorderApp/Resources/LiveE2E/ghif-local-sample.wav
+          rm -f Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json
+          rm -f "$RUNNER_TEMP/ghif-ios-product-e2e.raw.log"
+          rm -f "$RUNNER_TEMP/ghif-ios-worker-diagnostics.raw.log"
+          python3 - <<'PY'
+          import os
+          import shutil
+          from pathlib import Path
+
+          for name in ("GhifIOSProductE2E", "GhifIOSProductE2E.xcresult"):
+              shutil.rmtree(Path(os.environ["RUNNER_TEMP"]) / name, ignore_errors=True)
+          PY

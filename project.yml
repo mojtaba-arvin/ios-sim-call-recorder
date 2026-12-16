@@ -37,6 +37,9 @@ targets:
       - path: Apps/Shared
     resources:
       - path: Apps/CallRecorderApp/Resources/PrivacyInfo.xcprivacy
+      - path: Apps/CallRecorderApp/Resources/LiveE2E
+      - path: Apps/CallRecorderApp/Resources/ghif-local-sample.wav
+        optional: true
     dependencies:
       - package: CallRecorderCore
         product: CallRecorderCore
@@ -163,6 +166,8 @@ targets:
     platform: iOS
     sources:
       - path: Apps/CallRecorderApp/UITests
+    resources:
+      - path: Apps/CallRecorderApp/UITests/Fixtures
     dependencies:
       - target: CallRecorderApp
     settings:
