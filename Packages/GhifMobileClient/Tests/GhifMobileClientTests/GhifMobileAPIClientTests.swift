@@ -659,6 +659,42 @@ final class GhifMobileAPIClientTests: XCTestCase {
         XCTAssertNil(try store.load())
     }
 
+    func testLogoutDoesNotRevokeANewSessionWhenTheSessionChangesDuringPushRevocation() async throws {
+        let oldStore = MemoryGhifCredentialStore(try credentials())
+        let newRefreshToken = String(repeating: "n", count: 40)
+        let newTokenSet = TokenFixture(
+            accessToken: "access-token-new",
+            refreshToken: newRefreshToken,
+            expiresAt: fixedNow.addingTimeInterval(3_600)
+        )
+        let transport = StubGhifTransport(
+            responses: [
+                GhifHTTPResponse(statusCode: 204),
+                try response(200, newTokenSet)
+            ],
+            firstRequestDelay: 100_000_000
+        )
+        let api = try client(transport: transport, store: oldStore)
+
+        let logoutTask = Task { try await api.logoutCurrentSession() }
+        await transport.waitForRequestCount(1)
+        try await api.verifyOTP(challengeID: UUID(), code: "123456")
+
+        do {
+            try await logoutTask.value
+            XCTFail("Logout must stop when the authenticated session changes.")
+        } catch {
+            XCTAssertEqual(error as? GhifMobileAPIError, .sessionChanged)
+        }
+
+        let requests = await transport.recordedRequests()
+        XCTAssertEqual(requests.map(\\.url.path), [
+            "/v1/push-tokens/apns",
+            "/v1/auth/otp/verify"
+        ])
+        XCTAssertEqual(try oldStore.load()?.refreshToken, newRefreshToken)
+    }
+
     func testInvalidPhoneCharactersAreRejectedBeforeNetwork() async throws {
         let transport = StubGhifTransport(responses: [])
         let api = try client(transport: transport)
