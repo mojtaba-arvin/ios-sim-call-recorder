@@ -150,6 +150,14 @@ public actor GhifMobileAPIClient {
     /// thrown error distinguishes an unconfirmed server-side revoke from success.
     public func logoutCurrentSession() async throws {
         let logoutGeneration = credentialGeneration
+        var remoteFailure: Error?
+        for provider in [GhifPushTokenProvider.apns, .fcm] {
+            do {
+                try await revokePushToken(provider: provider)
+            } catch {
+                if remoteFailure == nil { remoteFailure = error }
+            }
+        }
         do {
             let response = try await authenticatedRequest(
                 path: "v1/auth/logout",
@@ -159,19 +167,20 @@ public actor GhifMobileAPIClient {
                 throw GhifMobileAPIError.sessionChanged
             }
             try requireStatus(response, expected: 204)
-            try credentialStore.clear()
+        } catch {
+            if remoteFailure == nil { remoteFailure = error }
+        }
+        if credentialGeneration == logoutGeneration {
+            do {
+                try credentialStore.clear()
+            } catch {
+                if remoteFailure == nil { remoteFailure = error }
+            }
             credentialGeneration &+= 1
             refreshTask = nil
             refreshTaskGeneration = nil
-        } catch {
-            if credentialGeneration == logoutGeneration {
-                try credentialStore.clear()
-                credentialGeneration &+= 1
-                refreshTask = nil
-                refreshTaskGeneration = nil
-            }
-            throw error
         }
+        if let remoteFailure { throw remoteFailure }
     }
 
     public func listDevices() async throws -> [GhifDevice] {
