@@ -52,9 +52,8 @@ jobs:
           python-version: "3.11"
 
       - name: Set up Docker Desktop on the Intel macOS runner
-        uses: gh-workflow/setup-docker-desktop-macos@3bb829989c3168faf1beb86eff89bb047fa9889c # v0.0.16
-        with:
-          print_diagnostics: false
+        timeout-minutes: 25
+        run: bash scripts/ios/setup_docker_desktop_macos.sh
 
       - name: Install XcodeGen
         run: |
