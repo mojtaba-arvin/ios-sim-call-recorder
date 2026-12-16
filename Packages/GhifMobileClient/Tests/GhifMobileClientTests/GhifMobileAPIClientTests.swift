@@ -586,6 +586,23 @@ final class GhifMobileAPIClientTests: XCTestCase {
         })
     }
 
+    func testPushTokenRevocationSurfacesDeviceBindingConflict() async throws {
+        let transport = StubGhifTransport(responses: [GhifHTTPResponse(statusCode: 409)])
+        let api = try client(transport: transport, store: MemoryGhifCredentialStore(try credentials()))
+
+        do {
+            try await api.revokePushToken(provider: .apns)
+            XCTFail("A device-binding conflict must not be treated as an already-revoked token.")
+        } catch let error as GhifMobileAPIError {
+            guard case .httpFailure(status: 409, serverCode: nil) = error else {
+                return XCTFail("Unexpected error: \\(error)")
+            }
+        }
+
+        let requests = await transport.recordedRequests()
+        XCTAssertEqual(requests.map(\\.url.path), ["/v1/push-tokens/apns"])
+    }
+
     func testPushTokenRegistrationRejectsInvalidTokenBeforeNetwork() async throws {
         let transport = StubGhifTransport(responses: [])
         let api = try client(transport: transport)
