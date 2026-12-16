@@ -64,7 +64,8 @@ final class GhifTelemetryStableContractTests: XCTestCase {
                 definition["properties"] as? [String: Any]
             )
             let propertySchema = try XCTUnwrap(eventProperties["properties"] as? [String: Any])
-            XCTAssertEqual(Set(properties.keys), Set(propertySchema.keys))
+            let propertyDefinitions = try XCTUnwrap(propertySchema["properties"] as? [String: Any])
+            XCTAssertEqual(Set(properties.keys), Set(propertyDefinitions.keys))
             XCTAssertFalse(event.keys.contains("user_id"))
             XCTAssertFalse(event.keys.contains("device_id"))
             XCTAssertFalse(event.keys.contains("phone_number"))
