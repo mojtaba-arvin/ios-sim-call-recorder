@@ -595,12 +595,12 @@ final class GhifMobileAPIClientTests: XCTestCase {
             XCTFail("A device-binding conflict must not be treated as an already-revoked token.")
         } catch let error as GhifMobileAPIError {
             guard case .httpFailure(status: 409, serverCode: nil) = error else {
-                return XCTFail("Unexpected error: \\(error)")
+                return XCTFail("Unexpected error: \(error)")
             }
         }
 
         let requests = await transport.recordedRequests()
-        XCTAssertEqual(requests.map(\\.url.path), ["/v1/push-tokens/apns"])
+        XCTAssertEqual(requests.map(\.url.path), ["/v1/push-tokens/apns"])
     }
 
     func testPushTokenRegistrationRejectsInvalidTokenBeforeNetwork() async throws {
