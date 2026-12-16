@@ -71,9 +71,9 @@ The wrapper validates the configuration, regenerates the Xcode project with `GHI
 
 ## CI test fixture
 
-Release Preflight may generate a neutral 1024×1024 icon fixture in the ephemeral CI workspace with `scripts/ios/create_test_ghif_assets.py`. The fixture is marked, uses `com.example.ghif.test` identities, and is accepted only with `GHIF_BRAND_ASSETS_MODE=test` and `GHIF_ALLOW_TEST_BRANDING=true`. The generator refuses to overwrite an existing asset catalog. The fixture is never committed, packaged for distribution or represented as Ghif branding.
+The unit tests may generate a neutral 1024×1024 icon fixture in a temporary workspace with `scripts/ios/create_test_ghif_assets.py`. The fixture is marked, uses `com.example.ghif.test` identities, and is accepted only with `GHIF_BRAND_ASSETS_MODE=test` and `GHIF_ALLOW_TEST_BRANDING=true`. The generator refuses to overwrite an existing asset catalog. The fixture is never committed, packaged for distribution or represented as Ghif branding. Release Preflight now validates and builds the real pinned Ghif profile separately.
 
-The actual Ghif icon, palette, profile revision, bundle ID and registered App Group remain owner-supplied inputs. Until supplied, the configuration infrastructure can be tested but the branded product acceptance remains open.
+Ghif #208 published profile revision `2026.12.1` and immutable Android/iOS archives in commit `4eb74d58a70a7996153b8bffe8316c5f9430c0a7`. The Release Preflight workflow now invokes `scripts/ios/build_ghif_from_profile.py` against that exact commit on the iPhone 16 runner, verifying the canonical profile, archive digest and real app icon catalog before building the Ghif simulator configuration. The selected bundle ID and App Group are candidate build values; registration in the Apple Developer team and signing remain separate release-owner checks.
 
 ## Local simulator development (no production identity)
 
