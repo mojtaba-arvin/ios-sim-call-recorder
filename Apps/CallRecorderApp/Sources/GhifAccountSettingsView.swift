@@ -385,7 +385,7 @@ struct GhifAccountSettingsView: View {
             try await apiClient.logoutCurrentSession()
             showStatus("Signed out. Local recordings are unchanged.")
         } catch {
-            showError("Local credentials were cleared, but server-side logout could not be confirmed.")
+            showError("Local credentials were cleared, but server-side logout or push-token revocation could not be confirmed.")
         }
         sessionID = nil
         challenge = nil
