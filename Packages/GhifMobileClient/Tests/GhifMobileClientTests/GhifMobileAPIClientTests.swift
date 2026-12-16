@@ -520,6 +520,25 @@ final class GhifMobileAPIClientTests: XCTestCase {
         XCTAssertTrue(requests.isEmpty)
     }
 
+    func testPushTokenClientPinsMergedGhifContractRevision() throws {
+        let url = try XCTUnwrap(
+            Bundle.module.url(forResource: "mobile-client-api-v1-contract-pin", withExtension: "json")
+        )
+        let pin = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
+        )
+        let routes = try XCTUnwrap(pin["push_token_routes"] as? [String: String])
+
+        XCTAssertEqual(pin["contract_version"] as? String, "1.0.0")
+        XCTAssertEqual(pin["source_repository"] as? String, "mojtaba-arvin/ghif")
+        XCTAssertEqual(pin["source_commit"] as? String, "921f02006ec1e5730683227733542734528f793c")
+        XCTAssertEqual(routes["register_or_rotate"], "POST /v1/push-tokens")
+        XCTAssertEqual(routes["list"], "GET /v1/push-tokens")
+        XCTAssertEqual(routes["revoke"], "DELETE /v1/push-tokens/{provider}")
+        XCTAssertEqual(pin["raw_token_returned"] as? Bool, false)
+        XCTAssertEqual(pin["enabled_by_default"] as? Bool, false)
+    }
+
     func testPushTokenLifecycleUsesAuthenticatedDeviceScopedRoutesAndDoesNotReturnToken() async throws {
         let token = "fixture-only-not-a-real-provider-token"
         let store = MemoryGhifCredentialStore(try credentials())
