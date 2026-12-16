@@ -3,7 +3,7 @@ name: Release preflight
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, edited]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
   push:
     # Run the canonical gate after merges to main as well as on release branches.
     branches: [main, "release/**"]
@@ -19,6 +19,7 @@ concurrency:
 
 jobs:
   classify:
+    if: github.event_name != 'pull_request' || github.event.action != 'edited'
     name: classify-change-scope
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -69,7 +70,7 @@ jobs:
         run: python3 scripts/check_commit_message.py --check-pr
 
   commit-identity:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && github.event.action != 'edited'
     name: commit-identity
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -373,7 +374,7 @@ jobs:
 
   repository-policy:
     needs: [classify, commit-message, commit-identity]
-    if: always()
+    if: always() && (github.event_name != 'pull_request' || github.event.action != 'edited')
     name: repository-policy
     runs-on: ubuntu-latest
     timeout-minutes: 8
