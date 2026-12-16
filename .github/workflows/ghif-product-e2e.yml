@@ -34,7 +34,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: mojtaba-arvin/ghif
-          ref: b02b49e3549afe32f8619d73b6ee5a8c9c47af2
+          ref: feat/issue-346-erasure-acceptance
           path: ghif
           persist-credentials: false
 
