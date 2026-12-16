@@ -58,9 +58,13 @@ jobs:
 
       - name: Install XcodeGen
         run: |
-          if ! command -v xcodegen >/dev/null 2>&1; then
-            HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
-          fi
+          archive="$RUNNER_TEMP/xcodegen-2.49.1.zip"
+          curl --fail --location --silent --show-error --retry 3 --retry-delay 2 --connect-timeout 20 --max-time 180 \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip" \
+            --output "$archive"
+          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  $archive" | shasum -a 256 -c -
+          unzip -q "$archive" -d "$RUNNER_TEMP"
+          bash "$RUNNER_TEMP/XcodeGen/install.sh" /usr/local
           xcodegen --version
 
       - name: Verify Docker runtime
