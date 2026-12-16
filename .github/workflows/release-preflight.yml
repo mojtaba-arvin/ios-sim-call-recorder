@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   classify:
-    if: github.event_name != 'pull_request' || github.event.action != 'edited'
+    if: github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.base != null
     name: classify-change-scope
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -374,7 +374,7 @@ jobs:
 
   repository-policy:
     needs: [classify, commit-message, commit-identity]
-    if: always() && (github.event_name != 'pull_request' || github.event.action != 'edited')
+    if: always() && (github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.base != null)
     name: repository-policy
     runs-on: ubuntu-latest
     timeout-minutes: 8
