@@ -1,5 +1,11 @@
 import Foundation
 
+/// Contract pin: GHif Mobile Telemetry v1.0.0 from GHif source commit
+/// 80f78050beb83106b81dbf93b3643e326742db3c (contract blob
+/// 6dd91e023518b7799c9d2bc12e7f94a73290188e; event schema blob
+/// 5477be0fd50f87e1498964d9ffa493d2994fbd2a). A stable schema does not
+/// enable delivery; the app still requires explicit user opt-in. The source pin is
+/// mirrored in the package README; deployment qualification remains a separate gate.
 public enum GhifTelemetryPlatform: String, Codable, Sendable {
     case ios
     case android
