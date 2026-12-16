@@ -551,6 +551,7 @@ public enum GhifMobileAPIModelError: Error, Equatable {
     case invalidUploadMetadata
     case uploadSessionExpired
     case invalidTranscriptResponse
+    case invalidPushToken
 }
 
 
@@ -679,7 +680,7 @@ public struct GhifPushTokenRegistration: Decodable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let dynamic = try decoder.container(keyedBy: GhifAPIDynamicCodingKey.self)
-        let allowed = Set(CodingKeys.allCases.map(\\.rawValue))
+        let allowed = Set(CodingKeys.allCases.map(\.rawValue))
         guard dynamic.allKeys.allSatisfy({ allowed.contains($0.stringValue) }) else {
             throw GhifMobileAPIModelError.unknownResponseFields
         }
@@ -690,7 +691,7 @@ public struct GhifPushTokenRegistration: Decodable, Sendable {
         state = try container.decode(String.self, forKey: .state)
         createdAt = try container.decode(Date.self, forKey: .createdAt)
         updatedAt = try container.decode(Date.self, forKey: .updatedAt)
-        guard platform == "ios", state == "registered" || state == "revoked" else {
+        guard platform == "ios", (state == "registered" || state == "revoked"), updatedAt >= createdAt else {
             throw GhifMobileAPIModelError.invalidPushToken
         }
     }
