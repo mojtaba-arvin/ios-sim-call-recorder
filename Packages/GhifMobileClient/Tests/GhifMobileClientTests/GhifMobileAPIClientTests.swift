@@ -476,7 +476,11 @@ final class GhifMobileAPIClientTests: XCTestCase {
 
     func testLogoutClearsLocalCredentials() async throws {
         let store = MemoryGhifCredentialStore(try credentials())
-        let transport = StubGhifTransport(responses: [GhifHTTPResponse(statusCode: 204)])
+        let transport = StubGhifTransport(responses: [
+            GhifHTTPResponse(statusCode: 404),
+            GhifHTTPResponse(statusCode: 404),
+            GhifHTTPResponse(statusCode: 204)
+        ])
         let api = try client(transport: transport, store: store)
 
         try await api.logoutCurrentSession()
@@ -511,6 +515,60 @@ final class GhifMobileAPIClientTests: XCTestCase {
             XCTFail("Expected unauthenticated request rejection.")
         } catch {
             XCTAssertEqual(error as? GhifMobileAPIError, .notAuthenticated)
+        }
+        let requests = await transport.recordedRequests()
+        XCTAssertTrue(requests.isEmpty)
+    }
+
+    func testPushTokenLifecycleUsesAuthenticatedDeviceScopedRoutesAndDoesNotReturnToken() async throws {
+        let token = "fixture-only-not-a-real-provider-token"
+        let store = MemoryGhifCredentialStore(try credentials())
+        let transport = StubGhifTransport(responses: [
+            try fixtureResponse("push-token-register-response"),
+            try fixtureResponse("push-token-list-response"),
+            GhifHTTPResponse(statusCode: 204)
+        ])
+        let api = try client(transport: transport, store: store)
+
+        let created = try await api.registerPushToken(provider: .fcm, token: token)
+        let registrations = try await api.listPushTokenRegistrations()
+        try await api.revokePushToken(provider: .fcm)
+
+        XCTAssertEqual(created.provider, .fcm)
+        XCTAssertEqual(created.platform, "ios")
+        XCTAssertEqual(created.state, "registered")
+        XCTAssertEqual(registrations.count, 1)
+        XCTAssertEqual(registrations[0].registrationID, created.registrationID)
+        XCTAssertFalse(String(describing: created).contains(token))
+
+        let requests = await transport.recordedRequests()
+        XCTAssertEqual(requests.map(\.url.path), [
+            "/v1/push-tokens",
+            "/v1/push-tokens",
+            "/v1/push-tokens/fcm"
+        ])
+        XCTAssertEqual(requests.map(\.method), [.post, .get, .delete])
+        XCTAssertEqual(requests[0].headers["Authorization"], "Bearer access-token-old")
+        let requestBody = try XCTUnwrap(requests[0].body)
+        let requestObject = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: requestBody) as? [String: String]
+        )
+        XCTAssertEqual(requestObject["provider"], "fcm")
+        XCTAssertEqual(requestObject["platform"], "ios")
+        XCTAssertEqual(requestObject["token"], token)
+        XCTAssertTrue(requests.dropFirst().allSatisfy {
+            $0.headers["Authorization"] == "Bearer access-token-old"
+        })
+    }
+
+    func testPushTokenRegistrationRejectsInvalidTokenBeforeNetwork() async throws {
+        let transport = StubGhifTransport(responses: [])
+        let api = try client(transport: transport)
+        do {
+            _ = try await api.registerPushToken(provider: .apns, token: "contains spaces")
+            XCTFail("Expected invalid push token rejection.")
+        } catch {
+            XCTAssertEqual(error as? GhifMobileAPIModelError, .invalidPushToken)
         }
         let requests = await transport.recordedRequests()
         XCTAssertTrue(requests.isEmpty)
@@ -561,7 +619,9 @@ final class GhifMobileAPIClientTests: XCTestCase {
     func testLogoutClearsLocalCredentialsWhenServerCannotConfirmRevocation() async throws {
         let store = MemoryGhifCredentialStore(try credentials())
         let transport = StubGhifTransport(responses: [
-            GhifHTTPResponse(statusCode: 503, body: Data(#"{"error":"delivery_unavailable"}"#.utf8))
+            GhifHTTPResponse(statusCode: 503, body: Data(#"{"error":"delivery_unavailable"}"#.utf8)),
+            GhifHTTPResponse(statusCode: 404),
+            GhifHTTPResponse(statusCode: 204)
         ])
         let api = try client(transport: transport, store: store)
 
