@@ -644,7 +644,7 @@ public enum GhifPushTokenProvider: String, Codable, Sendable {
     case fcm
 }
 
-private struct GhifPushTokenRegistrationRequest: Encodable, Sendable {
+struct GhifPushTokenRegistrationRequest: Encodable, Sendable {
     let provider: GhifPushTokenProvider
     let platform: GhifClientPlatform
     let token: String
@@ -697,6 +697,6 @@ public struct GhifPushTokenRegistration: Decodable, Sendable {
     }
 }
 
-private struct GhifPushTokenRegistrationList: Decodable {
+struct GhifPushTokenRegistrationList: Decodable {
     let registrations: [GhifPushTokenRegistration]
 }
