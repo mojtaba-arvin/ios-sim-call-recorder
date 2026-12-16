@@ -34,7 +34,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: mojtaba-arvin/ghif
-          ref: f757aed460a97ef1e428bfce6f529742737d16b7
+          ref: 69040337932ed03c3c9a0d14cb58d002dbd10b60
           path: ghif
           persist-credentials: false
 
