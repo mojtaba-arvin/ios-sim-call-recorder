@@ -258,7 +258,7 @@ public actor GhifMobileAPIClient {
             path: "v1/push-tokens/" + provider.rawValue,
             method: .delete
         )
-        if response.statusCode == 404 || response.statusCode == 409 { return }
+        if response.statusCode == 404 { return }
         try requireStatus(response, expected: 204)
     }
 
