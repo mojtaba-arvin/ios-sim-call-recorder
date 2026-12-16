@@ -42,7 +42,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: mojtaba-arvin/voxpipe
-          ref: 644d3b4e735f0fc76cc3ec160d298f861147321f
+          ref: 9cee3743ed62bf08ee665ba2f49f8def38ec18ec
           path: voxpipe
           persist-credentials: false
 
@@ -57,14 +57,18 @@ jobs:
 
       - name: Install XcodeGen
         run: |
-          archive="$RUNNER_TEMP/xcodegen-2.49.1.zip"
-          curl --fail --location --silent --show-error --retry 3 --retry-delay 2 --connect-timeout 20 --max-time 180 \
-            "https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip" \
-            --output "$archive"
-          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  $archive" | shasum -a 256 -c -
-          unzip -q "$archive" -d "$RUNNER_TEMP"
-          bash "$RUNNER_TEMP/XcodeGen/install.sh" /usr/local
-          xcodegen --version
+          if command -v xcodegen >/dev/null 2>&1; then
+            xcodegen --version
+          else
+            archive="$RUNNER_TEMP/xcodegen-2.49.1.zip"
+            curl --fail --location --silent --show-error --retry 5 --retry-all-errors --retry-delay 5 --connect-timeout 30 --max-time 300 \
+              "https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip" \
+              --output "$archive"
+            echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  $archive" | shasum -a 256 -c -
+            unzip -q "$archive" -d "$RUNNER_TEMP"
+            bash "$RUNNER_TEMP/XcodeGen/install.sh" /usr/local
+            xcodegen --version
+          fi
 
       - name: Verify Docker runtime
         run: |
