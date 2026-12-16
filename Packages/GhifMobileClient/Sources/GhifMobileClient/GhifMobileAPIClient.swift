@@ -152,11 +152,20 @@ public actor GhifMobileAPIClient {
         let logoutGeneration = credentialGeneration
         var remoteFailure: Error?
         for provider in [GhifPushTokenProvider.apns, .fcm] {
+            guard credentialGeneration == logoutGeneration else {
+                throw GhifMobileAPIError.sessionChanged
+            }
             do {
                 try await revokePushToken(provider: provider)
             } catch {
+                guard credentialGeneration == logoutGeneration else {
+                    throw GhifMobileAPIError.sessionChanged
+                }
                 if remoteFailure == nil { remoteFailure = error }
             }
+        }
+        guard credentialGeneration == logoutGeneration else {
+            throw GhifMobileAPIError.sessionChanged
         }
         do {
             let response = try await authenticatedRequest(
@@ -168,6 +177,9 @@ public actor GhifMobileAPIClient {
             }
             try requireStatus(response, expected: 204)
         } catch {
+            if credentialGeneration != logoutGeneration {
+                throw GhifMobileAPIError.sessionChanged
+            }
             if remoteFailure == nil { remoteFailure = error }
         }
         if credentialGeneration == logoutGeneration {
