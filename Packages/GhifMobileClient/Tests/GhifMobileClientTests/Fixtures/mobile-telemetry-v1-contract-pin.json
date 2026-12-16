@@ -1,0 +1,15 @@
+{
+  "contract_version": "1.0.0",
+  "source_repository": "mojtaba-arvin/ghif",
+  "source_commit": "80f78050beb83106b81dbf93b3643e326742db3c",
+  "openapi_path": "docs/contracts/MOBILE_TELEMETRY_V1.yaml",
+  "openapi_blob_sha": "6dd91e023518b7799c9d2bc12e7f94a73290188e",
+  "event_schema_path": "docs/contracts/MOBILE_TELEMETRY_EVENT_V1.schema.json",
+  "event_schema_blob_sha": "5477be0fd50f87e1498964d9ffa493d2994fbd2a",
+  "valid_batch_fixture_path": "tests/fixtures/mobile-telemetry-v1/valid-batch.json",
+  "valid_batch_fixture_blob_sha": "c28fce5b3cb474f5422d3036f2114df41a52bd94",
+  "endpoint_path": "/v1/telemetry/events",
+  "max_events_per_batch": 50,
+  "max_body_bytes": 65536,
+  "enabled_by_default": false
+}
