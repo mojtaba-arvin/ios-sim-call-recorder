@@ -200,6 +200,47 @@ public actor GhifMobileAPIClient {
         return try decode(GhifDevice.self, from: response.body)
     }
 
+    /// Registers or rotates an APNs/FCM token for the authenticated iOS installation.
+    /// The token is sent only in the authenticated request body and is never returned.
+    public func registerPushToken(
+        provider: GhifPushTokenProvider,
+        token: String
+    ) async throws -> GhifPushTokenRegistration {
+        let body = try GhifPushTokenRegistrationRequest(provider: provider, token: token)
+        let response = try await authenticatedRequest(
+            path: "v1/push-tokens",
+            method: .post,
+            body: try encode(body)
+        )
+        try requireStatus(response, expected: 200)
+        let registration = try decode(GhifPushTokenRegistration.self, from: response.body)
+        guard registration.provider == provider,
+              registration.platform == "ios",
+              registration.state == "registered" else {
+            throw GhifMobileAPIError.invalidResponse
+        }
+        return registration
+    }
+
+    public func listPushTokenRegistrations() async throws -> [GhifPushTokenRegistration] {
+        let response = try await authenticatedRequest(
+            path: "v1/push-tokens",
+            method: .get
+        )
+        try requireStatus(response, expected: 200)
+        return try decode(GhifPushTokenRegistrationList.self, from: response.body).registrations
+    }
+
+    /// Revoke is idempotent from the client's perspective; an absent registration is already revoked.
+    public func revokePushToken(provider: GhifPushTokenProvider) async throws {
+        let response = try await authenticatedRequest(
+            path: "v1/push-tokens/" + provider.rawValue,
+            method: .delete
+        )
+        if response.statusCode == 404 { return }
+        try requireStatus(response, expected: 204)
+    }
+
     public func revokeDevice(_ deviceID: UUID) async throws {
         let path = "v1/devices/\(deviceID.uuidString.lowercased())"
         let response = try await authenticatedRequest(path: path, method: .delete)
