@@ -688,7 +688,7 @@ final class GhifMobileAPIClientTests: XCTestCase {
         }
 
         let requests = await transport.recordedRequests()
-        XCTAssertEqual(requests.map(\\.url.path), [
+        XCTAssertEqual(requests.map(\.url.path), [
             "/v1/push-tokens/apns",
             "/v1/auth/otp/verify"
         ])
