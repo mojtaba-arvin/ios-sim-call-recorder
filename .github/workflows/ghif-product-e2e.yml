@@ -83,7 +83,7 @@ jobs:
           driver: docker-container
           use: true
 
-      - name: Bound GHif MinIO readiness for consumer E2E
+      - name: Bound MinIO readiness and configure PR-scoped BuildKit caches
         run: python3 -m py_compile scripts/ios/patch_ghif_minio_readiness.py && python3 scripts/ios/patch_ghif_minio_readiness.py
 
       - name: Build integrated GHif and VoxPipe images
@@ -220,6 +220,9 @@ jobs:
 
       - name: Capture sanitized integrated backend diagnostics on failure
         if: failure()
+        env:
+          GHIF_PRODUCT_E2E: "1"
+          GHIF_PRODUCT_E2E_CACHE_SCOPE: pr-${{ github.event.pull_request.number || github.run_id }}
         run: |
           python3 scripts/ios/capture_ghif_product_e2e_diagnostics.py \
             --compose-directory ghif \
