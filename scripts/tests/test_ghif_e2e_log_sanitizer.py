@@ -38,6 +38,13 @@ class GhifProductE2ELogSanitizerTests(unittest.TestCase):
         self.assertNotIn("secret-access-token", sanitized)
         self.assertIn("[REDACTED]", sanitized)
 
+    def test_redacts_database_dsn_and_environment_passwords(self):
+        raw = "DATABASE_URL=postgres://ghif:private-db-pass@localhost:5432/ghif password=another-secret"
+        sanitized = sanitize_text(raw)
+        self.assertNotIn("private-db-pass", sanitized)
+        self.assertNotIn("another-secret", sanitized)
+        self.assertIn("postgres://ghif:[REDACTED]@localhost", sanitized)
+
 
 if __name__ == "__main__":
     unittest.main()
