@@ -34,6 +34,10 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertIn("crazy-max/ghaction-github-runtime@", workflow)
         self.assertIn("docker/setup-buildx-action@", workflow)
         self.assertIn('COMPOSE_BAKE: "true"', workflow)
+        self.assertIn('COMPOSE_PARALLEL_LIMIT: "2"', workflow)
+        prepare = (ROOT / "scripts/ios/prepare_ghif_product_backend.py").read_text(encoding="utf-8")
+        self.assertIn('product_dev.compose("build", "--parallel")', prepare)
+        self.assertNotIn('product_dev.compose("build", "--parallel", "2")', prepare)
         self.assertIn("run_ghif_product_backend.py prepare", workflow)
         self.assertIn("run_ghif_product_backend.py start", workflow)
         self.assertIn("capture_ghif_product_e2e_diagnostics.py", workflow)
@@ -103,7 +107,10 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
                 os.chdir(old)
 
             self.assertEqual(first, second)
-            self.assertIn("180 seconds", (ghif / "compose.yaml").read_text(encoding="utf-8"))
+            patched_compose = (ghif / "compose.yaml").read_text(encoding="utf-8")
+            self.assertIn("180 seconds", patched_compose)
+            self.assertIn("$attempt", patched_compose)
+            self.assertIn("$(($attempt + 1))", patched_compose)
             for service in (
                 "ghif-api", "ghif-worker", "voxpipe-postgres", "voxpipe-bootstrap",
                 "voxpipe-api", "voxpipe-worker", "voxpipe-model-init", "voxpipe-workflow-worker",
