@@ -27,9 +27,9 @@ def add_build_cache(source: str) -> str:
             f"  {service}:\n"
             "    build:\n"
             "      cache_from:\n"
-            f"        - type=gha,scope=ghif-product-e2e-{scope}-${{GHIF_PRODUCT_E2E_CACHE_SCOPE:?set a PR-scoped cache scope}}\n"
+            f"        - type=gha,scope=ghif-product-e2e-{scope}-${{GHIF_PRODUCT_E2E_CACHE_SCOPE:?set a PR-scoped cache scope}},timeout=3m\n"
             "      cache_to:\n"
-            f"        - type=gha,scope=ghif-product-e2e-{scope}-${{GHIF_PRODUCT_E2E_CACHE_SCOPE:?set a PR-scoped cache scope}},mode=max\n"
+            f"        - type=gha,scope=ghif-product-e2e-{scope}-${{GHIF_PRODUCT_E2E_CACHE_SCOPE:?set a PR-scoped cache scope}},mode=max,timeout=5m,ignore-error=true\n"
         )
 
     existing = {"ghif-worker", "voxpipe-api", "voxpipe-workflow-worker"}
