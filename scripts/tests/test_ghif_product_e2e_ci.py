@@ -109,6 +109,8 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
             ):
                 self.assertIn(f"  {service}:\n    build:\n", second)
             self.assertEqual(second.count("type=gha,scope="), 16)
+            self.assertIn("timeout=3m", second)
+            self.assertIn("timeout=5m,ignore-error=true", second)
 
     def test_failure_diagnostics_capture_and_sanitize_database_logs(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
