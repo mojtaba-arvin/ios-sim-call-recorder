@@ -3,7 +3,7 @@ name: Release preflight
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, edited]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
   push:
     # Run the canonical gate after merges to main as well as on release branches.
     branches: [main, "release/**"]
@@ -19,6 +19,7 @@ concurrency:
 
 jobs:
   classify:
+    if: github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.base != null
     name: classify-change-scope
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -69,7 +70,7 @@ jobs:
         run: python3 scripts/check_commit_message.py --check-pr
 
   commit-identity:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && (github.event.action != 'edited' || github.event.changes.base != null)
     name: commit-identity
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -201,9 +202,6 @@ jobs:
       - name: Test Ghif build configuration
         if: needs.classify.outputs.ios_ci == 'true'
         run: python3 -m unittest discover -s scripts/tests -p 'test_ghif*.py' -v
-      - name: Prepare CI-only Ghif app icon fixture
-        if: needs.classify.outputs.ios_ci == 'true' && matrix.device == 'iPhone 16'
-        run: python3 scripts/ios/create_test_ghif_assets.py
       - name: Generate Xcode project
         if: needs.classify.outputs.ios_ci == 'true'
         run: GHIF_BUILD_ENABLED=false xcodegen generate
@@ -281,21 +279,13 @@ jobs:
           RESULT="xctest.xcresult"
           set -o pipefail
           xcodebuild -project CallRecorder.xcodeproj -scheme CallRecorderApp -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.device_id }}" -derivedDataPath "$RUNNER_TEMP/DerivedData" -parallel-testing-enabled NO -resultBundlePath "$RESULT" CODE_SIGNING_ALLOWED=NO test 2>&1 | tee xctest.log
-      - name: Build Ghif simulator configuration
+      - name: Build Ghif simulator configuration from canonical immutable profile
         if: always() && needs.classify.outputs.ios_ci == 'true' && matrix.device == 'iPhone 16'
-        env:
-          GHIF_BUNDLE_IDENTIFIER: com.example.ghif.test
-          GHIF_DISPLAY_NAME: Ghif Test
-          GHIF_APP_GROUP_IDENTIFIER: group.com.example.ghif.test
-          GHIF_ACCENT_COLOR_HEX: "#777777"
-          GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE: com.example.ghif.test.remote-vault
-          GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER: com.example.ghif.test.remote-vault.uploads
-          GHIF_BRAND_ASSETS_MODE: test
-          GHIF_ALLOW_TEST_BRANDING: "true"
-          GHIF_API_BASE_URL: http://127.0.0.1:8080
-          GHIF_CLIENT_ID: ghif-ios-local
-          GHIF_API_ALLOW_LOCAL_HTTP: "true"
-        run: bash scripts/ios/build_ghif_simulator.sh
+        run: |
+          python3 scripts/ios/build_ghif_from_profile.py \
+            --repository mojtaba-arvin/ghif \
+            --commit 4eb74d58a70a7996153b8bffe8316c5f9430c0a7 \
+            --profile-path docs/white-label/brand-profile.json
       - name: Upload XCTest log
         if: always() && needs.classify.outputs.ios_ci == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -373,7 +363,7 @@ jobs:
 
   repository-policy:
     needs: [classify, commit-message, commit-identity]
-    if: always()
+    if: always() && (github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.base != null)
     name: repository-policy
     runs-on: ubuntu-latest
     timeout-minutes: 8

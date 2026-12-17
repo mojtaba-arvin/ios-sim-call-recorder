@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$ROOT"
+
+GHIF_BUNDLE_IDENTIFIER="${GHIF_BUNDLE_IDENTIFIER:-com.example.ghif.local.test}"
+GHIF_DISPLAY_NAME="${GHIF_DISPLAY_NAME:-Ghif Local}"
+GHIF_APP_GROUP_IDENTIFIER="${GHIF_APP_GROUP_IDENTIFIER:-group.com.example.ghif.local.test}"
+GHIF_ACCENT_COLOR_HEX="${GHIF_ACCENT_COLOR_HEX:-#374151}"
+GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE="${GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE:-com.example.ghif.local.test.remote-vault}"
+GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER="${GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER:-com.example.ghif.local.test.remote-vault.uploads}"
+GHIF_BRAND_ID="${GHIF_BRAND_ID:-ghif}"
+GHIF_API_BASE_URL="${GHIF_API_BASE_URL:-http://127.0.0.1:8080}"
+GHIF_CLIENT_ID="${GHIF_CLIENT_ID:-ghif-ios-local}"
+SIMULATOR_NAME="${SIMULATOR_NAME:-iPhone 16}"
+DERIVED_DATA_PATH="${DERIVED_DATA_PATH:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/GhifIOSProductE2E}"
+RESULT_BUNDLE="${RESULT_BUNDLE:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/GhifIOSProductE2E.xcresult}"
+
+export SIMULATOR_NAME DERIVED_DATA_PATH RESULT_BUNDLE
+
+if ! curl --fail --silent --show-error "$GHIF_API_BASE_URL/readyz" >/dev/null; then
+  echo "GHif API is not ready." >&2
+  exit 2
+fi
+if [[ ! -s Apps/CallRecorderApp/Resources/LiveE2E/ghif-local-sample.wav ]]; then
+  echo "The VoxPipe-generated WAV fixture is missing." >&2
+  exit 2
+fi
+if [[ ! -s Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json ]]; then
+  echo "The fresh local OTP fixture is missing." >&2
+  exit 2
+fi
+
+TEST_BUNDLE="$(find "$DERIVED_DATA_PATH/Build/Products" -type d -name "CallRecorderAppUITests.xctest" -print -quit)"
+if [[ -z "$TEST_BUNDLE" || ! -s "$TEST_BUNDLE/ghif-local-auth.json" ]]; then
+  echo "The fresh OTP fixture was not staged in the built UI-test bundle." >&2
+  exit 2
+fi
+
+DEVICE_ID="$(xcrun simctl list devices available -j | python3 -c '
+import json, os, sys
+data = json.load(sys.stdin)
+name = os.environ.get("SIMULATOR_NAME", "iPhone 16")
+matches = [
+    device["udid"]
+    for group in data["devices"].values()
+    for device in group
+    if device.get("isAvailable") and device.get("name") == name
+]
+print(matches[0] if matches else "")
+')"
+if [[ -z "$DEVICE_ID" ]]; then
+  echo "No available iOS Simulator named '$SIMULATOR_NAME' was found." >&2
+  exit 2
+fi
+
+rm -rf "$RESULT_BUNDLE"
+mkdir -p "$(dirname "$RESULT_BUNDLE")"
+xcodebuild -quiet \
+  -project CallRecorder.xcodeproj \
+  -scheme Ghif \
+  -configuration "Ghif Debug" \
+  -destination "platform=iOS Simulator,id=$DEVICE_ID" \
+  -derivedDataPath "$DERIVED_DATA_PATH" \
+  -resultBundlePath "$RESULT_BUNDLE" \
+  -parallel-testing-enabled NO \
+  CODE_SIGNING_ALLOWED=NO \
+  "GHIF_BUNDLE_IDENTIFIER=$GHIF_BUNDLE_IDENTIFIER" \
+  "GHIF_DISPLAY_NAME=$GHIF_DISPLAY_NAME" \
+  "GHIF_APP_GROUP_IDENTIFIER=$GHIF_APP_GROUP_IDENTIFIER" \
+  "GHIF_ACCENT_COLOR_HEX=$GHIF_ACCENT_COLOR_HEX" \
+  "GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE=$GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE" \
+  "GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER=$GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER" \
+  "GHIF_BRAND_ID=$GHIF_BRAND_ID" \
+  "GHIF_API_BASE_URL=$GHIF_API_BASE_URL" \
+  "GHIF_CLIENT_ID=$GHIF_CLIENT_ID" \
+  -only-testing:CallRecorderAppUITests/GhifLocalProductE2ETests/testNativeSimulatorUploadsRealVoxPipeAudioAndRestoresTranscriptAfterRestart \
+  test-without-building
+
+python3 - <<'PY'
+import json
+import os
+import subprocess
+from pathlib import Path
+
+def sha(path):
+    return subprocess.check_output(["git", "-C", path, "rev-parse", "HEAD"], text=True).strip()
+
+evidence = {
+    "status": "passed",
+    "test": "GhifLocalProductE2ETests.testNativeSimulatorUploadsRealVoxPipeAudioAndRestoresTranscriptAfterRestart",
+    "simulator": os.environ.get("SIMULATOR_NAME", "iPhone 16"),
+    "ios_commit": sha("."),
+    "ghif_commit": sha("ghif"),
+    "voxpipe_commit": sha("voxpipe"),
+}
+Path(os.environ.get("RUNNER_TEMP", "/tmp"), "ghif-ios-product-e2e-evidence.json").write_text(
+    json.dumps(evidence, indent=2) + "\n",
+    encoding="utf-8",
+)
+PY

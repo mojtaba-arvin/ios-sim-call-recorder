@@ -1,0 +1,43 @@
+import unittest
+
+from scripts.ios.sanitize_ghif_product_e2e_log import sanitize_text
+
+
+class GhifProductE2ELogSanitizerTests(unittest.TestCase):
+    def test_redacts_exact_fixture_values_and_bearer_tokens(self):
+        fixture = {
+            "phone": "+12025550127",
+            "otp": "381624",
+            "challenge_id": "c0a80123-4567-489a-9abc-1234567890ab",
+        }
+        raw = (
+            "phone=+12025550127 otp=381624 "
+            "challenge_id=c0a80123-4567-489a-9abc-1234567890ab "
+            "Authorization: Bearer eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjM0NTYifQ.signaturevalue"
+        )
+
+        sanitized = sanitize_text(raw, fixture)
+
+        for value in fixture.values():
+            self.assertNotIn(value, sanitized)
+        self.assertIn("[REDACTED]", sanitized)
+        self.assertIn("Authorization:", sanitized)
+
+    def test_redacts_structured_secret_fields_without_fixture(self):
+        raw = (
+            '{"phone":"+12025550127","otp":"381624",'
+            '"challenge_id":"c0a80123-4567-489a-9abc-1234567890ab",'
+            '"access_token":"secret-access-token"}'
+        )
+
+        sanitized = sanitize_text(raw)
+
+        self.assertNotIn("+12025550127", sanitized)
+        self.assertNotIn("381624", sanitized)
+        self.assertNotIn("c0a80123-4567-489a-9abc-1234567890ab", sanitized)
+        self.assertNotIn("secret-access-token", sanitized)
+        self.assertIn("[REDACTED]", sanitized)
+
+
+if __name__ == "__main__":
+    unittest.main()

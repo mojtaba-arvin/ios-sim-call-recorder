@@ -44,6 +44,11 @@ public struct GhifOtpChallenge: Decodable, Sendable {
     public let challengeID: UUID
     public let expiresAt: Date
 
+    public init(challengeID: UUID, expiresAt: Date) {
+        self.challengeID = challengeID
+        self.expiresAt = expiresAt
+    }
+
     private enum CodingKeys: String, CodingKey, CaseIterable {
         case challengeID = "challenge_id"
         case expiresAt = "expires_at"

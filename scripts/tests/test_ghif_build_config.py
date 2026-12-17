@@ -266,18 +266,17 @@ class GhifBuildConfigurationTests(unittest.TestCase):
         self.assertIn("APP_GROUP_IDENTIFIER: group.com.mojtabaarvin.callrecorder", project)
 
 
-    def test_release_preflight_builds_ghif_with_test_only_inputs(self) -> None:
+    def test_release_preflight_builds_ghif_from_pinned_production_profile(self) -> None:
         workflow = (ROOT / ".github" / "workflows" / "release-preflight.yml").read_text(encoding="utf-8")
-        self.assertIn("Prepare CI-only Ghif app icon fixture", workflow)
-        self.assertIn("Build Ghif simulator configuration", workflow)
-        self.assertIn("GHIF_BRAND_ASSETS_MODE: test", workflow)
+        self.assertNotIn("Prepare CI-only Ghif app icon fixture", workflow)
+        self.assertIn("Build Ghif simulator configuration from canonical immutable profile", workflow)
+        self.assertIn("scripts/ios/build_ghif_from_profile.py", workflow)
+        self.assertIn("--repository mojtaba-arvin/ghif", workflow)
+        self.assertIn("--commit 4eb74d58a70a7996153b8bffe8316c5f9430c0a7", workflow)
+        self.assertIn("--profile-path docs/white-label/brand-profile.json", workflow)
         wrapper = (ROOT / "scripts" / "ios" / "build_ghif_simulator.sh").read_text(encoding="utf-8")
         self.assertIn("GHIF_BUILD_ENABLED=true xcodegen generate", wrapper)
-        self.assertIn('GHIF_ALLOW_TEST_BRANDING: "true"', workflow)
         self.assertIn("matrix.device == 'iPhone 16'", workflow)
-        self.assertIn("GHIF_API_BASE_URL: http://127.0.0.1:8080", workflow)
-        self.assertIn("GHIF_CLIENT_ID: ghif-ios-local", workflow)
-        self.assertIn('GHIF_API_ALLOW_LOCAL_HTTP: "true"', workflow)
         local_runner = (ROOT / "scripts" / "ios" / "run_ghif_local_simulator.sh").read_text(encoding="utf-8")
         self.assertIn("com.example.ghif.local.test", local_runner)
         self.assertIn("http://127.0.0.1:8080", local_runner)
