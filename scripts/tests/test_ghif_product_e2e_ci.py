@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -25,22 +26,28 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
             workflow,
         )
         self.assertIn("cancel-in-progress: true", workflow)
-        self.assertIn("timeout-minutes: 27", workflow)
-        self.assertIn('GHIF_PRODUCT_STARTUP_TIMEOUT_SECONDS: "1500"', workflow)
-        self.assertIn("run_ghif_product_backend.py", workflow)
+        self.assertIn("timeout-minutes: 30", workflow)
+        self.assertIn("timeout-minutes: 8", workflow)
+        self.assertIn('GHIF_PRODUCT_BUILD_TIMEOUT_SECONDS: "1680"', workflow)
+        self.assertIn('GHIF_PRODUCT_START_TIMEOUT_SECONDS: "420"', workflow)
+        self.assertIn("crazy-max/ghaction-github-runtime@", workflow)
+        self.assertIn("docker/setup-buildx-action@", workflow)
+        self.assertIn("run_ghif_product_backend.py prepare", workflow)
+        self.assertIn("run_ghif_product_backend.py start", workflow)
         self.assertIn("capture_ghif_product_e2e_diagnostics.py", workflow)
 
     def test_startup_runner_terminates_process_group_at_inner_deadline(self) -> None:
         process = Mock()
         process.pid = 1234
         process.wait.side_effect = [
-            subprocess.TimeoutExpired(["python3", "scripts/product_dev.py", "up"], 60),
+            subprocess.TimeoutExpired(["python3", "prepare_ghif_product_backend.py"], 60),
             0,
         ]
-        with patch.dict(os.environ, {"GHIF_PRODUCT_STARTUP_TIMEOUT_SECONDS": "60"}):
-            with patch.object(backend.subprocess, "Popen", return_value=process) as popen:
-                with patch.object(backend.os, "killpg") as killpg:
-                    self.assertEqual(backend.main(), 124)
+        with patch.dict(os.environ, {"GHIF_PRODUCT_BUILD_TIMEOUT_SECONDS": "60"}):
+            with patch.object(sys, "argv", ["run_ghif_product_backend.py", "prepare"]):
+                with patch.object(backend.subprocess, "Popen", return_value=process) as popen:
+                    with patch.object(backend.os, "killpg") as killpg:
+                        self.assertEqual(backend.main(), 124)
         popen.assert_called_once()
         self.assertTrue(popen.call_args.kwargs["start_new_session"])
         killpg.assert_called_once_with(1234, backend.signal.SIGTERM)
@@ -48,9 +55,51 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
     def test_startup_runner_returns_real_exit_status(self) -> None:
         process = Mock()
         process.wait.return_value = 7
-        with patch.dict(os.environ, {"GHIF_PRODUCT_STARTUP_TIMEOUT_SECONDS": "60"}):
-            with patch.object(backend.subprocess, "Popen", return_value=process):
-                self.assertEqual(backend.main(), 7)
+        with patch.dict(os.environ, {"GHIF_PRODUCT_START_TIMEOUT_SECONDS": "60"}):
+            with patch.object(sys, "argv", ["run_ghif_product_backend.py", "start"]):
+                with patch.object(backend.subprocess, "Popen", return_value=process):
+                    self.assertEqual(backend.main(), 7)
+
+    def test_pinned_compose_overlay_gets_idempotent_per_service_gha_caches(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            ghif = root / "ghif"
+            ghif.mkdir()
+            (ghif / "compose.yaml").write_text(
+                '    command: ["until wget -q -O /dev/null http://minio:9000/minio/health/live; do sleep 2; done"]\n',
+                encoding="utf-8",
+            )
+            e2e = ghif / "compose.product.e2e.yaml"
+            e2e.write_text(
+                "services:\n"
+                "  voxpipe-api:\n"
+                "  voxpipe-workflow-worker:\n"
+                "    environment:\n"
+                "      VOXPIPE_WORKFLOW_LEASE_SECONDS: \"60\"\n"
+                "  ghif-worker:\n"
+                "    environment:\n"
+                "      GHIF_PRODUCT_E2E: \"1\"\n",
+                encoding="utf-8",
+            )
+            with patch("os.getcwd", return_value=temporary):
+                old = Path.cwd()
+                os.chdir(root)
+                try:
+                    runpy.run_path(str(ROOT / "scripts/ios/patch_ghif_minio_readiness.py"))
+                    first = e2e.read_text(encoding="utf-8")
+                    runpy.run_path(str(ROOT / "scripts/ios/patch_ghif_minio_readiness.py"))
+                    second = e2e.read_text(encoding="utf-8")
+                finally:
+                    os.chdir(old)
+
+            self.assertEqual(first, second)
+            self.assertIn("180 seconds", (ghif / "compose.yaml").read_text(encoding="utf-8"))
+            for service in (
+                "ghif-api", "ghif-worker", "voxpipe-postgres", "voxpipe-bootstrap",
+                "voxpipe-api", "voxpipe-worker", "voxpipe-model-init", "voxpipe-workflow-worker",
+            ):
+                self.assertIn(f"  {service}:\n    build:\n", second)
+            self.assertEqual(second.count("type=gha,scope="), 16)
 
     def test_failure_diagnostics_capture_and_sanitize_database_logs(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
