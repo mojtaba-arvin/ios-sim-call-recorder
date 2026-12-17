@@ -126,7 +126,7 @@ jobs:
           )
           content = content.replace(
               worker_marker,
-              "  ghif-worker:\n    image: ghcr.io/mojtaba-arvin/ghif-worker@sha256:f20bc7c0e6877d61a07808c30186bb85d2b1af2515a9e3263aa433ea053de2f5\n    build: !reset null\n",
+              worker_marker + "    image: ghcr.io/mojtaba-arvin/ghif-worker@sha256:f20bc7c0e6877d61a07808c30186bb85d2b1af2515a9e3263aa433ea053de2f5\n    build: !reset null\n",
               1,
           )
           path.write_text(content, encoding="utf-8")
