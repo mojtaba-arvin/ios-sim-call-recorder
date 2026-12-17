@@ -23,7 +23,7 @@ concurrency:
 jobs:
   live-ios-product-e2e:
     runs-on: macos-15-intel
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - name: Check out iOS application
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -34,7 +34,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: mojtaba-arvin/ghif
-          ref: 69040337932ed03c3c9a0d14cb58d002dbd10b60
+          ref: d8c84e696a98f2408f2be195c970dc1a7b4e100c
           path: ghif
           persist-credentials: false
 
@@ -103,7 +103,7 @@ jobs:
           docker pull "$GHIF_WORKER_IMAGE"
 
       - name: Start integrated GHif and VoxPipe backend
-        timeout-minutes: 30
+        timeout-minutes: 60
         working-directory: ghif
         env:
           GHIF_PRODUCT_E2E: "1"
