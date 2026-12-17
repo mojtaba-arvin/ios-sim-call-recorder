@@ -20,7 +20,7 @@ def main() -> int:
     product_dev.ensure_minio_image()
     product_dev.compose("config", "--quiet", capture_output=True)
     print("Compose configuration validated; building the exact checked-out GHif/VoxPipe services with PR-scoped BuildKit cache.", flush=True)
-    product_dev.compose("build", "--parallel", "2")
+    product_dev.compose("build", "--parallel")
     print("Integrated GHif/VoxPipe image build completed.", flush=True)
     return 0
 
