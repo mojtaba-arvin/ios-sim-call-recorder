@@ -109,8 +109,9 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
             self.assertEqual(first, second)
             patched_compose = (ghif / "compose.yaml").read_text(encoding="utf-8")
             self.assertIn("180 seconds", patched_compose)
-            self.assertIn("$attempt", patched_compose)
-            self.assertIn("$(($attempt + 1))", patched_compose)
+            dollar_escape = chr(36) * 2
+            self.assertIn(dollar_escape + "attempt", patched_compose)
+            self.assertIn(dollar_escape + "((" + dollar_escape + "attempt + 1))", patched_compose)
             for service in (
                 "ghif-api", "ghif-worker", "voxpipe-postgres", "voxpipe-bootstrap",
                 "voxpipe-api", "voxpipe-worker", "voxpipe-model-init", "voxpipe-workflow-worker",
