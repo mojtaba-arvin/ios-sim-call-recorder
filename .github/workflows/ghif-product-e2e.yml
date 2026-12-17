@@ -74,31 +74,33 @@ jobs:
           docker info
           docker compose version
 
+      - name: Expose GitHub runtime credentials for BuildKit
+        uses: crazy-max/ghaction-github-runtime@3cb05d89e1f492524af3d41a1c98c83bc3025124 # v3.1.0
+
+      - name: Set up Docker Buildx with container driver
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+        with:
+          driver: docker-container
+          use: true
+
       - name: Bound GHif MinIO readiness for consumer E2E
         run: python3 -m py_compile scripts/ios/patch_ghif_minio_readiness.py && python3 scripts/ios/patch_ghif_minio_readiness.py
 
-      - name: Pre-pull pinned MinIO image with bounded timeout
-        timeout-minutes: 12
-        run: |
-          python3 - <<'PY'
-          import subprocess
-          import sys
-
-          image = "ghcr.io/coollabsio/minio@sha256:69b55a1c1c5dc285ce04db96689f5b2102317fc77a50680a1874ca6efd1c87f9"
-          try:
-              subprocess.run(["docker", "pull", image], check=True, timeout=600)
-          except subprocess.TimeoutExpired:
-              print("Timed out pulling the pinned MinIO image after 10 minutes.", file=sys.stderr)
-              raise SystemExit(1)
-          PY
-
-      - name: Start integrated GHif and VoxPipe backend
-        timeout-minutes: 27
-        working-directory: ghif
+      - name: Build integrated GHif and VoxPipe images
+        timeout-minutes: 30
         env:
-          GHIF_PRODUCT_STARTUP_TIMEOUT_SECONDS: "1500"
           GHIF_PRODUCT_E2E: "1"
-        run: python3 "$GITHUB_WORKSPACE/scripts/ios/run_ghif_product_backend.py"
+          GHIF_PRODUCT_E2E_CACHE_SCOPE: pr-${{ github.event.pull_request.number || github.run_id }}
+          GHIF_PRODUCT_BUILD_TIMEOUT_SECONDS: "1680"
+        run: python3 scripts/ios/run_ghif_product_backend.py prepare
+
+      - name: Start integrated backend and verify readiness
+        timeout-minutes: 8
+        env:
+          GHIF_PRODUCT_E2E: "1"
+          GHIF_PRODUCT_E2E_CACHE_SCOPE: pr-${{ github.event.pull_request.number || github.run_id }}
+          GHIF_PRODUCT_START_TIMEOUT_SECONDS: "420"
+        run: python3 scripts/ios/run_ghif_product_backend.py start
 
       - name: Generate real speech WAV from the VoxPipe worker image
         working-directory: ghif
