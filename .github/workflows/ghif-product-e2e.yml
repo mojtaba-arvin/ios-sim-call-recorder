@@ -91,6 +91,7 @@ jobs:
         env:
           GHIF_PRODUCT_E2E: "1"
           COMPOSE_BAKE: "true"
+          COMPOSE_PARALLEL_LIMIT: "2"
           GHIF_PRODUCT_E2E_CACHE_SCOPE: pr-${{ github.event.pull_request.number || github.run_id }}
           GHIF_PRODUCT_BUILD_TIMEOUT_SECONDS: "1680"
         run: python3 scripts/ios/run_ghif_product_backend.py prepare
