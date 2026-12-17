@@ -25,9 +25,9 @@ jobs:
     runs-on: macos-15-intel
     timeout-minutes: 120
     env:
-      GHIF_SOURCE_SHA: 4b4b9b13d1a4ace97550189857f0197619bf17de
-      GHIF_API_IMAGE: ghcr.io/mojtaba-arvin/ghif-api@sha256:e69e1b0f4514cf95038fa116fc9ad702df879fca79dcf512b30a3b6b2626f9a0
-      GHIF_WORKER_IMAGE: ghcr.io/mojtaba-arvin/ghif-worker@sha256:dd6a8bdece2eac4966d61aa2ec53fd62571757f34feb86acbde73e121d24dbdf
+      GHIF_SOURCE_SHA: 966d61853aa6d08c02ec803f9fb04b12614e0fef
+      GHIF_API_IMAGE: ghcr.io/mojtaba-arvin/ghif-api@sha256:084dc2f083833133536dfc46694f3bba17d98aa72f435a434ddd75e1efb707f9
+      GHIF_WORKER_IMAGE: ghcr.io/mojtaba-arvin/ghif-worker@sha256:b2f481c11078889026682f0c28febb874406f5286b74565c77c4de0e01c1487c
     steps:
       - name: Check out iOS application
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -46,7 +46,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: mojtaba-arvin/voxpipe
-          ref: ff485988955025011ca3d72c9efca37fdc195af0
+          ref: a628cc403e6ddd468d925789df91ecf8082df145
           path: voxpipe
           persist-credentials: false
 
