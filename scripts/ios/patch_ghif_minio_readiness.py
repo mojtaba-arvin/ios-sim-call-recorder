@@ -50,7 +50,12 @@ if not compose_file.is_file():
 
 source = compose_file.read_text(encoding="utf-8")
 old = '    command: ["until wget -q -O /dev/null http://minio:9000/minio/health/live; do sleep 2; done"]'
-new = """    command: ["attempt=0; until wget -q -O /dev/null http://minio:9000/minio/health/live; do attempt=$(($attempt + 1)); if [ $attempt -ge 90 ]; then echo 'MinIO did not become ready within 180 seconds' >&2; exit 1; fi; sleep 2; done"]"""
+dollar_escape = chr(36) * 2
+new = (
+    '    command: ["attempt=0; until wget -q -O /dev/null http://minio:9000/minio/health/live; '
+    'do attempt=' + dollar_escape + '((' + dollar_escape + 'attempt + 1)); if [ ' + dollar_escape
+    + "attempt -ge 90 ]; then echo 'MinIO did not become ready within 180 seconds' >&2; exit 1; fi; sleep 2; done\"]"
+)
 if old in source:
     source = source.replace(old, new, 1)
 elif new not in source:
