@@ -297,6 +297,8 @@ class GhifBuildConfigurationTests(unittest.TestCase):
         self.assertIn("docker image inspect", workflow)
         self.assertIn('org.opencontainers.image.revision', workflow)
         self.assertIn("scripts/product_dev.py up", workflow)
+        self.assertIn('GHIF_PRODUCT_E2E: "1"', workflow)
+        self.assertNotIn("content = content.replace(", workflow)
 
     def test_standalone_workflows_disable_optional_ghif_spec_include(self) -> None:
         for path in (
