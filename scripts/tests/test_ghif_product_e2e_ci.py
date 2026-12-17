@@ -81,16 +81,15 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
                 "      GHIF_PRODUCT_E2E: \"1\"\n",
                 encoding="utf-8",
             )
-            with patch("os.getcwd", return_value=temporary):
-                old = Path.cwd()
-                os.chdir(root)
-                try:
-                    runpy.run_path(str(ROOT / "scripts/ios/patch_ghif_minio_readiness.py"))
-                    first = e2e.read_text(encoding="utf-8")
-                    runpy.run_path(str(ROOT / "scripts/ios/patch_ghif_minio_readiness.py"))
-                    second = e2e.read_text(encoding="utf-8")
-                finally:
-                    os.chdir(old)
+            old = Path.cwd()
+            os.chdir(root)
+            try:
+                runpy.run_path(str(ROOT / "scripts/ios/patch_ghif_minio_readiness.py"))
+                first = e2e.read_text(encoding="utf-8")
+                runpy.run_path(str(ROOT / "scripts/ios/patch_ghif_minio_readiness.py"))
+                second = e2e.read_text(encoding="utf-8")
+            finally:
+                os.chdir(old)
 
             self.assertEqual(first, second)
             self.assertIn("180 seconds", (ghif / "compose.yaml").read_text(encoding="utf-8"))
