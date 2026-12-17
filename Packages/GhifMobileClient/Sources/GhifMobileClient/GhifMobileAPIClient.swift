@@ -10,6 +10,7 @@ public enum GhifMobileAPIError: Error, Equatable {
     case rateLimited(retryAfter: TimeInterval)
     case httpFailure(status: Int, serverCode: String?)
     case invalidResponse
+    case credentialStoreFailure
 }
 
 private struct GhifRefreshRequest: Encodable {
@@ -186,7 +187,7 @@ public actor GhifMobileAPIClient {
             do {
                 try credentialStore.clear()
             } catch {
-                if remoteFailure == nil { remoteFailure = error }
+                throw GhifMobileAPIError.credentialStoreFailure
             }
             credentialGeneration &+= 1
             refreshTask = nil
