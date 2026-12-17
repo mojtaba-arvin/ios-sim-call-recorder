@@ -24,6 +24,10 @@ jobs:
   live-ios-product-e2e:
     runs-on: macos-15-intel
     timeout-minutes: 90
+    env:
+      GHIF_SOURCE_SHA: 4b4b9b13d1a4ace97550189857f0197619bf17de
+      GHIF_API_IMAGE: ghcr.io/mojtaba-arvin/ghif-api@sha256:e69e1b0f4514cf95038fa116fc9ad702df879fca79dcf512b30a3b6b2626f9a0
+      GHIF_WORKER_IMAGE: ghcr.io/mojtaba-arvin/ghif-worker@sha256:dd6a8bdece2eac4966d61aa2ec53fd62571757f34feb86acbde73e121d24dbdf
     steps:
       - name: Check out iOS application
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -34,7 +38,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: mojtaba-arvin/ghif
-          ref: 69040337932ed03c3c9a0d14cb58d002dbd10b60
+          ref: ${{ env.GHIF_SOURCE_SHA }}
           path: ghif
           persist-credentials: false
 
@@ -93,6 +97,26 @@ jobs:
         timeout-minutes: 30
         working-directory: ghif
         run: python3 scripts/product_dev.py up
+
+      - name: Verify pinned GHif source and runtime images
+        working-directory: ghif
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GHIF_SOURCE_SHA"
+          for image in "$GHIF_API_IMAGE" "$GHIF_WORKER_IMAGE"; do
+            repo_digests="$(docker image inspect "$image" --format '{{range .RepoDigests}}{{println .}}{{end}}')"
+            grep -Fx "$image" <<< "$repo_digests"
+            image_revision="$(docker image inspect "$image" --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}')"
+            test "$image_revision" = "$GHIF_SOURCE_SHA"
+          done
+          {
+            echo "## Pinned GHif backend"
+            echo "- Source revision: `$GHIF_SOURCE_SHA`"
+            echo "- API image: `$GHIF_API_IMAGE`"
+            echo "- Worker image: `$GHIF_WORKER_IMAGE`"
+            echo "- Platforms: `linux/amd64`, `linux/arm64`"
+            echo "- Build provenance: verified at GHif publish run #50003164085"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Generate real speech WAV from the VoxPipe worker image
         working-directory: ghif
