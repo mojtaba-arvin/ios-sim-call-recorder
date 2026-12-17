@@ -1,4 +1,5 @@
 name: Release preflight
+run-name: Release preflight / ${{ inputs.gateway_request_id || github.event.pull_request.number || github.ref_name }}
 
 on:
   pull_request:
@@ -8,6 +9,11 @@ on:
     # Run the canonical gate after merges to main as well as on release branches.
     branches: [main, "release/**"]
   workflow_dispatch:
+    inputs:
+      gateway_request_id:
+        description: Gateway request identifier for exact run correlation
+        required: false
+        type: string
 
 permissions:
   contents: read
