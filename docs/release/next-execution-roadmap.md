@@ -297,3 +297,47 @@ No release tag was created, no paid infrastructure or provider calls were initia
 4. **Accessory research / Issues #3 and #20:** keep both deferred until authorized physical iPhone/accessory test tuples are available. Run repeatable local/remote speech checks and preserve device, firmware, route and diagnostic evidence; do not claim hardware acceptance from simulator CI.
 5. **Remote Vault / Issue #190:** keep production sync disabled until stable immutable v1 is published, then re-pin and rerun exact-version conformance.
 6. **Distribution:** no signing, TestFlight, SibApp/Sibche publication or release tag is authorized by these engineering changes. Those remain separate owner-operated decisions.
+
+## Live execution reconciliation — 2026-12-17
+
+This snapshot supersedes the 2026-12-14 execution reconciliation above. Historical sections remain audit history, not current execution instructions.
+
+**Protected default branch:** main at 72cddf36f7d44754220636d1da95014f28f0901e. **Release decision:** no public product release is scheduled; no semantic-version product release tag, signed IPA, TestFlight upload or marketplace submission is authorized or evidenced.
+
+### Current implementation and exact upstream pins
+
+- **Primary product boundary:** the iOS app remains a standalone Local Companion for user-mediated audio import, private library, playback, export/share, delete and recovery. It must remain usable without Ghif, Remote Vault, AWS, Twilio or network access.
+- **Native SIM/Phone.app audio capture:** not implemented or claimed. CallKit/Phone handoff and accessory research remain separate evidence tracks. App-owned VoIP/Conference is a distinct optional service path and must never be described as native SIM-call recording.
+- **GHif product E2E:** [PR #293](https://github.com/mojtaba-arvin/ios-sim-call-recorder/pull/293) consolidates the local product E2E, the native GHif published-image Compose overlay, immutable source/image verification and bounded backend startup. It checks out current protected GHif main 966d61853aa6d08c02ec803f9fb04b12614e0fef, uses API image ghcr.io/mojtaba-arvin/ghif-api@sha256:084dc2f083833133536dfc46694f3bba17d98aa72f435a434ddd75e1efb707f9 and worker image ghcr.io/mojtaba-arvin/ghif-worker@sha256:b2f481c11078889026682f0c28febb874406f5286b74565c77c4de0e01c1487c, both published from that exact GHif source by [run #49994241876](https://github.com/mojtaba-arvin/ghif/actions/runs/49994241876). VoxPipe is pinned to current protected main a628cc403e6ddd468d925789df91ecf8082df145.
+- The E2E builds VoxPipe's source-controlled PostgreSQL/pgBackRest and processing services, then starts the complete stack using GHif's native published-image Compose overlay and product_dev.py up. The backend startup step is bounded at 60 minutes and the whole Intel macOS job at 120 minutes; no build, health, authentication, upload, transcript, restart or evidence assertion is skipped to obtain a green check.
+- PR #293's earlier exact-head Release Preflight [#50005245548](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/50005245548) passed. Live E2E [#50005232832](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/50005232832) had reached integrated backend startup on the pre-roadmap commit. This documentation commit advances the PR head, so that run is not final-head acceptance evidence; require fresh Release Preflight (including commit identity) and live E2E on the new exact head.
+- Acceptance requires the native Simulator app to authenticate with a disposable OTP, upload a real synthetic WAV through GHif, show the actual VoxPipe transcript, restore session/transcript state after app restart, upload sanitized evidence, and tear down disposable services. No simulator-only build, backend health check, skipped/cancelled stage or earlier-head run is sufficient.
+
+### Optional Ghif client and review gate
+
+- [PR #292](https://github.com/mojtaba-arvin/ios-sim-call-recorder/pull/292) contains the optional authenticated push-token registration/revocation client and session-safe logout handling. It does not acquire OS APNs/FCM tokens, request notification permission, deliver pushes or establish provider delivery.
+- This is a high-risk session/logout lifecycle change and requires an actual independent human review. .github/CODEOWNERS currently assigns the repository only to @mojtaba-arvin; no independent review has been submitted. Keep PR #292 open and do not merge it until an authorized reviewer outside the author reviews the exact current diff. Its passing Release Preflight does not replace that review.
+
+### Complete branch and PR inventory
+
+The paginated live inventory contains exactly five refs:
+
+| Ref | PR / state | Disposition |
+|---|---|---|
+| main | Default branch | Keep |
+| feat/issue-248-push-token-client | PR #292 open | Preserve pending independent human review |
+| fix/pin-ghif-product-e2e-images | PR #293 open | Active implementation; merge only after exact-head E2E and all required checks pass |
+| test/issue-295-retest-ghif-product-e2e-current-voxpipe | PR #296 closed as superseded | Its upstream pin change is retained in PR #293; preserve until #293 merges and Issue #295 closes, then retire through Gateway GH-005 |
+| fix/issue-376-pin-published-ghif-images | PR #297 closed as superseded | Its immutable-image verification and regression coverage are retained in PR #293; retire through Gateway GH-005 only after all workflows on its exact head are terminal |
+
+PR #296 and PR #297 were closed as superseded, not merged. Their useful changes were consolidated into PR #293 with newer protected upstream pins. No force-push, direct-main push or ruleset bypass was used. The #376 branch is not yet deleted: its old Release Preflight run [#50003975215](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/50003975215) was still active at this snapshot. Gateway GH-005 must independently recheck the exact branch SHA, default-branch SHA, open PR/Issue references, active workflows and changed-path disposition before deleting it. The Gateway GH-002 cancellation executor defect is tracked separately in [Gateway issue #7793](https://github.com/mojtaba-arvin/github-agent-gateway/issues/7793); no direct ref/API fallback is permitted.
+
+### Remaining execution order
+
+1. Finish PR #293 on its final exact head. Merge only after fresh Release Preflight, commit-identity validation, the complete native Simulator E2E and sanitized evidence all pass. Issue #295 closes through the merged PR.
+2. After #293 merges and #295 is closed, retire the superseded #296 branch through Gateway GH-005 with exact-SHA and no-linked-work read-back.
+3. After the old #297 workflow is terminal, retire fix/issue-376-pin-published-ghif-images through Gateway GH-005; verify the ref is absent afterward.
+4. Keep PR #292 open for independent human review. Do not bypass the high-risk review gate or claim APNs/FCM delivery.
+5. Keep parent Issue #248 open until the native product E2E and any remaining stable Ghif contract integration are accepted. Keep upstream GHif issues #376 and #310 open until the consumer E2E and sanitized evidence are complete.
+
+No live PSTN call, AWS deployment, paid provider operation, signing operation, physical SIM-call capture, legal approval or public product release is inferred from this roadmap or CI.
