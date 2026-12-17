@@ -1,8 +1,11 @@
 name: GHif local product E2E
 
+run-name: GHif product E2E / ${{ github.event.pull_request.number && format('PR #{0}', github.event.pull_request.number) || github.ref_name }} / ${{ github.sha }}
+
 on:
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches: [main]
     paths:
       - ".github/workflows/ghif-product-e2e.yml"
@@ -17,7 +20,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ghif-local-product-ios-e2e-${{ github.ref }}
+  group: ghif-local-product-ios-e2e-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -90,9 +93,11 @@ jobs:
           PY
 
       - name: Start integrated GHif and VoxPipe backend
-        timeout-minutes: 30
+        timeout-minutes: 27
         working-directory: ghif
-        run: python3 scripts/product_dev.py up
+        env:
+          GHIF_PRODUCT_STARTUP_TIMEOUT_SECONDS: "1500"
+        run: python3 "$GITHUB_WORKSPACE/scripts/ios/run_ghif_product_backend.py"
 
       - name: Generate real speech WAV from the VoxPipe worker image
         working-directory: ghif
@@ -210,18 +215,13 @@ jobs:
             --output "$SANITIZED_LOG"
           exit "$status"
 
-      - name: Capture sanitized local worker diagnostics on failure
+      - name: Capture sanitized integrated backend diagnostics on failure
         if: failure()
-        working-directory: ghif
         run: |
-          RAW_LOG="$RUNNER_TEMP/ghif-ios-worker-diagnostics.raw.log"
-          docker compose --env-file .env.product.local -f compose.product.yaml ps -a > "$RAW_LOG" 2>&1 || true
-          docker compose --env-file .env.product.local -f compose.product.yaml logs --no-color --tail=120 ghif-worker voxpipe-api voxpipe-worker voxpipe-workflow-worker >> "$RAW_LOG" 2>&1 || true
-          cd "$GITHUB_WORKSPACE"
-          python3 scripts/ios/sanitize_ghif_product_e2e_log.py \
-            --raw "$RAW_LOG" \
-            --fixture Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json \
-            --output "$RUNNER_TEMP/ghif-ios-worker-diagnostics.log" || true
+          python3 scripts/ios/capture_ghif_product_e2e_diagnostics.py \
+            --compose-directory ghif \
+            --output "$RUNNER_TEMP/ghif-ios-worker-diagnostics.log" \
+            --fixture Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json || true
 
       - name: Upload sanitized iOS E2E evidence
         if: always()
