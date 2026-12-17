@@ -8,7 +8,10 @@ import json
 import subprocess
 from pathlib import Path
 
-from sanitize_ghif_product_e2e_log import sanitize_text
+try:
+    from .sanitize_ghif_product_e2e_log import sanitize_text
+except ImportError:
+    from sanitize_ghif_product_e2e_log import sanitize_text
 
 
 def run(label: str, command: list[str], cwd: Path, timeout: int = 25) -> str:
