@@ -251,8 +251,25 @@ jobs:
         working-directory: ghif
         run: |
           RAW_LOG="$RUNNER_TEMP/ghif-ios-worker-diagnostics.raw.log"
-          docker compose --env-file .env.product.local -f compose.product.yaml ps -a > "$RAW_LOG" 2>&1 || true
-          docker compose --env-file .env.product.local -f compose.product.yaml logs --no-color --tail=120 ghif-worker voxpipe-api voxpipe-worker voxpipe-workflow-worker >> "$RAW_LOG" 2>&1 || true
+          COMPOSE=(docker compose --env-file .env.product.local -f compose.product.yaml)
+          "${COMPOSE[@]}" ps -a > "$RAW_LOG" 2>&1 || true
+          {
+            echo "=== PostgreSQL and application service logs ==="
+            "${COMPOSE[@]}" logs --no-color --timestamps --tail=240 ghif-postgres voxpipe-postgres ghif-api ghif-worker voxpipe-api voxpipe-worker voxpipe-workflow-worker 2>&1 || true
+            echo "=== Container lifecycle state (no environment variables) ==="
+            for service in ghif-postgres voxpipe-postgres ghif-api ghif-worker voxpipe-api voxpipe-worker voxpipe-workflow-worker; do
+              container_id="$("${COMPOSE[@]}" ps -aq "$service" | head -n 1)"
+              if [[ -n "$container_id" ]]; then
+                docker inspect --format='service={{.Name}} status={{.State.Status}} exit_code={{.State.ExitCode}} oom_killed={{.State.OOMKilled}} restart_count={{.RestartCount}} started_at={{.State.StartedAt}} finished_at={{.State.FinishedAt}} health={{if .State.Health}}{{.State.Health.Status}}{{else}}not-configured{{end}}' "$container_id" 2>&1 || true
+              else
+                echo "service=$service container=missing"
+              fi
+            done
+            echo "=== Docker storage summary ==="
+            docker system df 2>&1 || true
+            echo "=== Runner filesystem summary ==="
+            df -h 2>&1 || true
+          } >> "$RAW_LOG"
           cd "$GITHUB_WORKSPACE"
           python3 scripts/ios/sanitize_ghif_product_e2e_log.py \
             --raw "$RAW_LOG" \
