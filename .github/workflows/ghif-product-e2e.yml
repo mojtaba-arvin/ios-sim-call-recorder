@@ -1,6 +1,6 @@
 name: GHif local product E2E
 
-run-name: GHif product E2E / ${{ github.event.pull_request.number && format('PR #{0}', github.event.pull_request.number) || github.ref_name }} / ${{ github.sha }}
+run-name: GHif product E2E / ${{ github.event.pull_request.number || github.ref_name }} / ${{ github.sha }}
 
 on:
   workflow_dispatch:
