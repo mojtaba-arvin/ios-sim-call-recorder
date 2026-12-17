@@ -287,11 +287,11 @@ class GhifBuildConfigurationTests(unittest.TestCase):
         self.assertRegex(workflow, r"GHIF_SOURCE_SHA: [0-9a-f]{40}")
         self.assertRegex(
             workflow,
-            r"GHIF_API_IMAGE: ghcr\\.io/mojtaba-arvin/ghif-api@sha256:[0-9a-f]{64}",
+            r"GHIF_API_IMAGE: ghcr\.io/mojtaba-arvin/ghif-api@sha256:[0-9a-f]{64}",
         )
         self.assertRegex(
             workflow,
-            r"GHIF_WORKER_IMAGE: ghcr\\.io/mojtaba-arvin/ghif-worker@sha256:[0-9a-f]{64}",
+            r"GHIF_WORKER_IMAGE: ghcr\.io/mojtaba-arvin/ghif-worker@sha256:[0-9a-f]{64}",
         )
         self.assertIn("ref: ${{ env.GHIF_SOURCE_SHA }}", workflow)
         self.assertIn("docker image inspect", workflow)
