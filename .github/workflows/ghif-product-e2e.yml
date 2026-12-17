@@ -97,6 +97,7 @@ jobs:
         working-directory: ghif
         env:
           GHIF_PRODUCT_STARTUP_TIMEOUT_SECONDS: "1500"
+          GHIF_PRODUCT_E2E: "1"
         run: python3 "$GITHUB_WORKSPACE/scripts/ios/run_ghif_product_backend.py"
 
       - name: Generate real speech WAV from the VoxPipe worker image
