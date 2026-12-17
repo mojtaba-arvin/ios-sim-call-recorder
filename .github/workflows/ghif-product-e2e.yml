@@ -25,9 +25,9 @@ jobs:
     runs-on: macos-15-intel
     timeout-minutes: 120
     env:
-      GHIF_SOURCE_SHA: 966d61853aa6d08c02ec803f9fb04b12614e0fef
-      GHIF_API_IMAGE: ghcr.io/mojtaba-arvin/ghif-api@sha256:084dc2f083833133536dfc46694f3bba17d98aa72f435a434ddd75e1efb707f9
-      GHIF_WORKER_IMAGE: ghcr.io/mojtaba-arvin/ghif-worker@sha256:b2f481c11078889026682f0c28febb874406f5286b74565c77c4de0e01c1487c
+      GHIF_SOURCE_SHA: 4b4b9b13d1a4ace97550189857f0197619bf17de
+      GHIF_API_IMAGE: ghcr.io/mojtaba-arvin/ghif-api@sha256:e69e1b0f4514cf95038fa116fc9ad702df879fca79dcf512b30a3b6b2626f9a0
+      GHIF_WORKER_IMAGE: ghcr.io/mojtaba-arvin/ghif-worker@sha256:dd6a8bdece2eac4966d61aa2ec53fd62571757f34feb86acbde73e121d24dbdf
     steps:
       - name: Check out iOS application
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -46,7 +46,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: mojtaba-arvin/voxpipe
-          ref: a628cc403e6ddd468d925789df91ecf8082df145
+          ref: ff485988955025011ca3d72c9efca37fdc195af0
           path: voxpipe
           persist-credentials: false
 
@@ -99,9 +99,6 @@ jobs:
 
       - name: Pull exact GHif API and worker images
         timeout-minutes: 12
-        env:
-          GHIF_API_IMAGE: ghcr.io/mojtaba-arvin/ghif-api@sha256:084dc2f083833133536dfc46694f3bba17d98aa72f435a434ddd75e1efb707f9
-          GHIF_WORKER_IMAGE: ghcr.io/mojtaba-arvin/ghif-worker@sha256:b2f481c11078889026682f0c28febb874406f5286b74565c77c4de0e01c1487c
         run: |
           docker pull "$GHIF_API_IMAGE"
           docker pull "$GHIF_WORKER_IMAGE"
@@ -111,31 +108,7 @@ jobs:
         working-directory: ghif
         env:
           GHIF_PRODUCT_E2E: "1"
-          GHIF_API_IMAGE: ghcr.io/mojtaba-arvin/ghif-api@sha256:084dc2f083833133536dfc46694f3bba17d98aa72f435a434ddd75e1efb707f9
-          GHIF_WORKER_IMAGE: ghcr.io/mojtaba-arvin/ghif-worker@sha256:b2f481c11078889026682f0c28febb874406f5286b74565c77c4de0e01c1487c
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-
-          path = Path("compose.product.e2e.yaml")
-          content = path.read_text(encoding="utf-8")
-          api_marker = "  voxpipe-api:\n"
-          worker_marker = "  ghif-worker:\n"
-          if api_marker not in content or worker_marker not in content:
-              raise SystemExit("Required GHif E2E Compose service anchors are missing.")
-          content = content.replace(
-              api_marker,
-              "  ghif-api:\n    image: ghcr.io/mojtaba-arvin/ghif-api@sha256:084dc2f083833133536dfc46694f3bba17d98aa72f435a434ddd75e1efb707f9\n    build: !reset null\n\n" + api_marker,
-              1,
-          )
-          content = content.replace(
-              worker_marker,
-              worker_marker + "    image: ghcr.io/mojtaba-arvin/ghif-worker@sha256:b2f481c11078889026682f0c28febb874406f5286b74565c77c4de0e01c1487c\n    build: !reset null\n",
-              1,
-          )
-          path.write_text(content, encoding="utf-8")
-          PY
-          python3 scripts/product_dev.py up
+        run: python3 scripts/product_dev.py up
 
       - name: Verify pinned GHif source and runtime images
         working-directory: ghif
@@ -153,7 +126,7 @@ jobs:
             echo "- Source revision: `$GHIF_SOURCE_SHA`"
             echo "- API image: `$GHIF_API_IMAGE`"
             echo "- Worker image: `$GHIF_WORKER_IMAGE`"
-            echo "- Build provenance: GHif publish run #49994241876"
+            echo "- Build provenance: GHif publish run #50003164085"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Generate real speech WAV from the VoxPipe worker image
