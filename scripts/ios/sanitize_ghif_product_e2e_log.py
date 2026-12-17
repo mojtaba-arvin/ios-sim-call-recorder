@@ -30,8 +30,13 @@ def sanitize_text(content: str, fixture: dict[str, Any] | None = None) -> str:
         content,
     )
     content = re.sub(
-        r"(?i)([\"']?(?:access_token|refresh_token|id_token|authorization|otp|challenge_id|phone)[\"']?\s*[:=]\s*[\"']?)[^\"'\s,}]+",
+        r"(?i)([\"']?(?:access_token|refresh_token|id_token|authorization|otp|challenge_id|phone|password|secret|pepper|private_key|service_token|api_token)[\"']?\s*[:=]\s*[\"']?)[^\"'\s,}]+",
         r"\1[REDACTED]",
+        content,
+    )
+    content = re.sub(
+        r"(?i)(postgres(?:ql)?://[^:/\s]+:)[^@\s/]+(@)",
+        r"\1[REDACTED]\2",
         content,
     )
     content = re.sub(
