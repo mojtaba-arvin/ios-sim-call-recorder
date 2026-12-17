@@ -1,0 +1,100 @@
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+from scripts.ios import capture_ghif_product_e2e_diagnostics as diagnostics
+from scripts.ios import run_ghif_product_backend as backend
+
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class GhifProductE2ECIGuardrailTests(unittest.TestCase):
+    def test_workflow_limits_pr_events_and_uses_stable_pr_concurrency(self) -> None:
+        workflow = (ROOT / ".github/workflows/ghif-product-e2e.yml").read_text(encoding="utf-8")
+        self.assertIn("types: [opened, synchronize, reopened, ready_for_review]", workflow)
+        self.assertIn(
+            "group: ghif-local-product-ios-e2e-${{ github.event.pull_request.number || github.ref }}",
+            workflow,
+        )
+        self.assertIn("cancel-in-progress: true", workflow)
+        self.assertIn("timeout-minutes: 27", workflow)
+        self.assertIn('GHIF_PRODUCT_STARTUP_TIMEOUT_SECONDS: "1500"', workflow)
+        self.assertIn("run_ghif_product_backend.py", workflow)
+        self.assertIn("capture_ghif_product_e2e_diagnostics.py", workflow)
+
+    def test_startup_runner_terminates_process_group_at_inner_deadline(self) -> None:
+        process = Mock()
+        process.pid = 1234
+        process.wait.side_effect = [
+            subprocess.TimeoutExpired(["python3", "scripts/product_dev.py", "up"], 60),
+            0,
+        ]
+        with patch.dict(os.environ, {"GHIF_PRODUCT_STARTUP_TIMEOUT_SECONDS": "60"}):
+            with patch.object(backend.subprocess, "Popen", return_value=process) as popen:
+                with patch.object(backend.os, "killpg") as killpg:
+                    self.assertEqual(backend.main(), 124)
+        popen.assert_called_once()
+        self.assertTrue(popen.call_args.kwargs["start_new_session"])
+        killpg.assert_called_once_with(1234, backend.signal.SIGTERM)
+
+    def test_startup_runner_returns_real_exit_status(self) -> None:
+        process = Mock()
+        process.wait.return_value = 7
+        with patch.dict(os.environ, {"GHIF_PRODUCT_STARTUP_TIMEOUT_SECONDS": "60"}):
+            with patch.object(backend.subprocess, "Popen", return_value=process):
+                self.assertEqual(backend.main(), 7)
+
+    def test_failure_diagnostics_capture_and_sanitize_database_logs(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            compose_dir = root / "ghif"
+            compose_dir.mkdir()
+            fixture = root / "fixture.json"
+            fixture.write_text(
+                json.dumps({"phone": "+12025550127", "otp": "381624", "challenge_id": "challenge-secret"}),
+                encoding="utf-8",
+            )
+            output = root / "diagnostics.log"
+            outputs = [
+                "ghif-postgres healthy\\nvoxpipe-postgres restarting\\n",
+                "ghif-postgres FATAL password=private-db-pass otp=381624\\n",
+                "/ghif-postgres status=running exit=0 oom=false restarts=1\\n",
+                "server=28.0 cpus=4 memory=8589934592\\n",
+                "Images space usage: 2GB\\n",
+                "Filesystem Size Used Avail\\n",
+            ]
+
+            def fake_run(command, **kwargs):
+                value = outputs.pop(0)
+                return subprocess.CompletedProcess(command, 0, stdout=value, stderr="")
+
+            with patch.object(sys, "argv", [
+                "capture_ghif_product_e2e_diagnostics.py",
+                "--compose-directory", str(compose_dir),
+                "--output", str(output),
+                "--fixture", str(fixture),
+            ]):
+                with patch.object(diagnostics.subprocess, "run", side_effect=fake_run) as run:
+                    self.assertEqual(diagnostics.main(), 0)
+
+            content = output.read_text(encoding="utf-8")
+            self.assertIn("both PostgreSQL services", content)
+            self.assertIn("Container lifecycle / restart / OOM state", content)
+            self.assertIn("Docker disk usage", content)
+            self.assertNotIn("381624", content)
+            self.assertNotIn("+12025550127", content)
+            self.assertNotIn("private-db-pass", content)
+            self.assertEqual(run.call_count, 6)
+            self.assertEqual(output.stat().st_mode & 0o777, 0o600)
+
+
+if __name__ == "__main__":
+    unittest.main()
