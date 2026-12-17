@@ -33,6 +33,7 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertIn('GHIF_PRODUCT_START_TIMEOUT_SECONDS: "420"', workflow)
         self.assertIn("crazy-max/ghaction-github-runtime@", workflow)
         self.assertIn("docker/setup-buildx-action@", workflow)
+        self.assertIn('COMPOSE_BAKE: "true"', workflow)
         self.assertIn("run_ghif_product_backend.py prepare", workflow)
         self.assertIn("run_ghif_product_backend.py start", workflow)
         self.assertIn("capture_ghif_product_e2e_diagnostics.py", workflow)
