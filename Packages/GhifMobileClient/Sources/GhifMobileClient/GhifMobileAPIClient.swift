@@ -223,6 +223,9 @@ public actor GhifMobileAPIClient {
     }
 
     /// Registers or rotates an APNs/FCM token for the authenticated iOS installation.
+    /// Call only after the user enables notifications and the operating system grants permission;
+    /// invoke again when the provider issues a replacement token. Registration is independent of
+    /// offline recording, account login is required, and the raw token is never exposed in the response.
     /// Requires a device-bound session, established with registerCurrentInstallation().
     /// The token is sent only in the authenticated request body and is never returned.
     public func registerPushToken(
