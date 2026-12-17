@@ -25,6 +25,7 @@ jobs:
     runs-on: macos-15-intel
     timeout-minutes: 120
     env:
+# This is the last GHif code revision that produced the pinned OCI images; main HEAD 7bbf65 adds only docs/ROADMAP.md.
       GHIF_SOURCE_SHA: 4b4b9b13d1a4ace97550189857f0197619bf17de
       GHIF_API_IMAGE: ghcr.io/mojtaba-arvin/ghif-api@sha256:e69e1b0f4514cf95038fa116fc9ad702df879fca79dcf512b30a3b6b2626f9a0
       GHIF_WORKER_IMAGE: ghcr.io/mojtaba-arvin/ghif-worker@sha256:dd6a8bdece2eac4966d61aa2ec53fd62571757f34feb86acbde73e121d24dbdf
