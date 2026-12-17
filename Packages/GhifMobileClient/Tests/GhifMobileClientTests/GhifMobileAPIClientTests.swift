@@ -39,9 +39,11 @@ private actor StubGhifTransport: GhifHTTPTransport {
 private final class MemoryGhifCredentialStore: GhifCredentialStore, @unchecked Sendable {
     private let lock = NSLock()
     private var value: GhifStoredCredentials?
+    private let failClear: Bool
 
-    init(_ value: GhifStoredCredentials? = nil) {
+    init(_ value: GhifStoredCredentials? = nil, failClear: Bool = false) {
         self.value = value
+        self.failClear = failClear
     }
 
     func load() throws -> GhifStoredCredentials? {
@@ -59,6 +61,9 @@ private final class MemoryGhifCredentialStore: GhifCredentialStore, @unchecked S
     func clear() throws {
         lock.lock()
         defer { lock.unlock() }
+        if failClear {
+            throw GhifCredentialStoreError.keychainFailure(-1)
+        }
         value = nil
     }
 }
@@ -674,6 +679,32 @@ final class GhifMobileAPIClientTests: XCTestCase {
             XCTAssertEqual(error as? GhifMobileAPIError, .httpFailure(status: 503, serverCode: "delivery_unavailable"))
         }
         XCTAssertNil(try store.load())
+    }
+
+    func testLogoutReportsCredentialClearFailureAndPreservesStoredCredentials() async throws {
+        let stored = try credentials()
+        let store = MemoryGhifCredentialStore(stored, failClear: true)
+        let transport = StubGhifTransport(responses: [
+            GhifHTTPResponse(statusCode: 404),
+            GhifHTTPResponse(statusCode: 404),
+            GhifHTTPResponse(statusCode: 204)
+        ])
+        let api = try client(transport: transport, store: store)
+
+        do {
+            try await api.logoutCurrentSession()
+            XCTFail("A local credential-store failure must leave sign-out incomplete.")
+        } catch {
+            XCTAssertEqual(error as? GhifMobileAPIError, .credentialStoreFailure)
+        }
+
+        XCTAssertNotNil(try store.load())
+        let requests = await transport.recordedRequests()
+        XCTAssertEqual(requests.map(\\.url.path), [
+            "/v1/push-tokens/apns",
+            "/v1/push-tokens/fcm",
+            "/v1/auth/logout"
+        ])
     }
 
     func testLogoutDoesNotRevokeANewSessionWhenTheSessionChangesDuringPushRevocation() async throws {
