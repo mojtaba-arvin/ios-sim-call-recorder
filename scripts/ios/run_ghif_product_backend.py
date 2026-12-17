@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the integrated GHif/VoxPipe startup with an inner deadline and process cleanup."""
+"""Run a backend build/start stage with an inner deadline and process-group cleanup."""
 
 from __future__ import annotations
 
@@ -12,21 +12,30 @@ from pathlib import Path
 
 
 def main() -> int:
-    timeout_seconds = int(os.environ.get("GHIF_PRODUCT_STARTUP_TIMEOUT_SECONDS", "1500"))
-    if timeout_seconds < 60 or timeout_seconds > 1800:
-        raise SystemExit("GHIF_PRODUCT_STARTUP_TIMEOUT_SECONDS must be between 60 and 1800.")
+    if len(sys.argv) != 2 or sys.argv[1] not in {"prepare", "start"}:
+        raise SystemExit("Usage: run_ghif_product_backend.py prepare|start")
+    stage = sys.argv[1]
+    variable = "GHIF_PRODUCT_BUILD_TIMEOUT_SECONDS" if stage == "prepare" else "GHIF_PRODUCT_START_TIMEOUT_SECONDS"
+    default = "1680" if stage == "prepare" else "420"
+    timeout_seconds = int(os.environ.get(variable, default))
+    upper_bound = 1800 if stage == "prepare" else 600
+    if timeout_seconds < 30 or timeout_seconds > upper_bound:
+        raise SystemExit(f"{variable} must be between 30 and {upper_bound}.")
 
-    command = [sys.executable, "scripts/product_dev.py", "up"]
+    script = Path(__file__).with_name(
+        "prepare_ghif_product_backend.py" if stage == "prepare" else "start_ghif_product_backend.py"
+    )
+    command = [sys.executable, str(script)]
     started = time.monotonic()
-    print(f"Starting integrated backend; hard deadline={timeout_seconds}s.", flush=True)
+    print(f"Integrated backend {stage} stage started; hard deadline={timeout_seconds}s.", flush=True)
     process = subprocess.Popen(command, cwd=Path.cwd(), start_new_session=True)
     try:
         return_code = process.wait(timeout=timeout_seconds)
     except subprocess.TimeoutExpired:
         elapsed = int(time.monotonic() - started)
         print(
-            f"Integrated backend startup exceeded {timeout_seconds}s after {elapsed}s; "
-            "terminating its process group so failure diagnostics can run.",
+            f"Integrated backend {stage} stage exceeded {timeout_seconds}s after {elapsed}s; "
+            "terminating its process group so diagnostics can run.",
             file=sys.stderr,
             flush=True,
         )
@@ -45,7 +54,7 @@ def main() -> int:
         return_code = 124
 
     elapsed = time.monotonic() - started
-    print(f"Integrated backend startup process finished in {elapsed:.1f}s (exit={return_code}).", flush=True)
+    print(f"Integrated backend {stage} stage finished in {elapsed:.1f}s (exit={return_code}).", flush=True)
     return return_code
 
 
