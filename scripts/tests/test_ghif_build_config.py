@@ -282,6 +282,22 @@ class GhifBuildConfigurationTests(unittest.TestCase):
         self.assertIn("http://127.0.0.1:8080", local_runner)
 
 
+    def test_ghif_product_e2e_pins_immutable_images_to_the_checked_out_source(self) -> None:
+        workflow = (ROOT / ".github" / "workflows" / "ghif-product-e2e.yml").read_text(encoding="utf-8")
+        self.assertRegex(workflow, r"GHIF_SOURCE_SHA: [0-9a-f]{40}")
+        self.assertRegex(
+            workflow,
+            r"GHIF_API_IMAGE: ghcr\.io/mojtaba-arvin/ghif-api@sha256:[0-9a-f]{64}",
+        )
+        self.assertRegex(
+            workflow,
+            r"GHIF_WORKER_IMAGE: ghcr\.io/mojtaba-arvin/ghif-worker@sha256:[0-9a-f]{64}",
+        )
+        self.assertIn("ref: ${{ env.GHIF_SOURCE_SHA }}", workflow)
+        self.assertIn("docker image inspect", workflow)
+        self.assertIn('org.opencontainers.image.revision', workflow)
+        self.assertIn("scripts/product_dev.py up", workflow)
+
     def test_standalone_workflows_disable_optional_ghif_spec_include(self) -> None:
         for path in (
             ".github/workflows/ios-app.yml",
