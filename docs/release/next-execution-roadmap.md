@@ -341,3 +341,46 @@ PR #296 and PR #297 were closed as superseded, not merged. Their useful changes 
 5. Keep parent Issue #248 open until the native product E2E and any remaining stable Ghif contract integration are accepted. Keep upstream GHif issues #376 and #310 open until the consumer E2E and sanitized evidence are complete.
 
 No live PSTN call, AWS deployment, paid provider operation, signing operation, physical SIM-call capture, legal approval or public product release is inferred from this roadmap or CI.
+
+
+## Live correction — 2026-12-17 upstream pin and branch audit
+
+This section supersedes the earlier same-day execution snapshots above. A fresh live audit found that the earlier GHif 966d / image 084 + b2 and VoxPipe a628 pins were stale; they must not be used as current acceptance evidence.
+
+### Exact upstream code and image provenance
+
+- GHif protected main HEAD is 7bbf65a0b274ca8801d8508e71b9e750238a53a2. Its only difference from code revision 4b4b9b13d1a4ace97550189857f0197619bf17de is docs/ROADMAP.md; the product code and published-image build inputs are unchanged. The iOS workflow pins the exact code revision used by the published images so their revision labels and provenance match.
+- Successful GHif multi-architecture API/worker publication, SBOM, BuildKit provenance and GitHub attestations: [run #50003164085](https://github.com/mojtaba-arvin/ghif/actions/runs/50003164085).
+- API image: ghcr.io/mojtaba-arvin/ghif-api@sha256:e69e1b0f4514cf95038fa116fc9ad702df879fca79dcf512b30a3b6b2626f9a0.
+- Worker image: ghcr.io/mojtaba-arvin/ghif-worker@sha256:dd6a8bdece2eac4966d61aa2ec53fd62571757f34feb86acbde73e121d24dbdf.
+- VoxPipe protected main: ff485988955025011ca3d72c9efca37fdc195af0.
+- The iOS E2E workflow is now pinned to GHif code revision 4b4b9b13d1a4ace97550189857f0197619bf17de, those exact API/worker digests, and VoxPipe ff485988955025011ca3d72c9efca37fdc195af0. It uses GHif's native published-image Compose overlay and product_dev.py up; it builds VoxPipe from the pinned source checkout and verifies runtime image RepoDigests and revision labels.
+- Earlier E2E run #50006185759 used the stale GHif/VoxPipe pins and was cancelled. It is not acceptance evidence. The subsequent corrected-pin run on the previous PR head is also superseded by this final documentation/workflow reconciliation; require a fresh exact-head E2E after this section's commit.
+
+### Completed integration work and contract state
+
+- Merged iOS PRs #278, #281, #284, #286, #287, #290, #291 and #294 deliver the stable Ghif Mobile Client API consumer, authenticated bounded telemetry sender, explicit opt-in/session-bound lifecycle, recording upload/transcript UI, local product E2E workflow, stable telemetry consumer pin and profile-driven branded simulator build.
+- Ghif #174 and #175 are closed; stable Mobile Client API 1.0.0 and telemetry 1.0.0 contracts and exact-version iOS consumer implementations are complete. Telemetry remains explicit opt-in and off by default. The current Ghif brand profile still sets identityDevice, telemetry, push and Remote Vault disabled; the iOS profile helper still fails closed until profile-to-runtime feature wiring receives a separate reviewed implementation and owner approval.
+- Ghif #310 and #376 remain open only for final native iOS E2E and published-image/product-stack acceptance; they are not reasons to retain the deleted iOS implementation branch.
+
+### Live PR and branch inventory
+
+The complete live iOS branch inventory now contains exactly four refs:
+
+| Ref | PR / state | Disposition |
+|---|---|---|
+| main | Protected default | Keep |
+| feat/issue-248-push-token-client | PR #292 open | Preserve; independent human review required |
+| fix/pin-ghif-product-e2e-images | PR #293 open | Active corrected exact-head E2E implementation |
+| test/issue-295-retest-ghif-product-e2e-current-voxpipe | PR #296 closed as superseded | Retain only until PR #293 merges and Issue #295 closes, then delete through Gateway GH-005 |
+
+The superseded fix/issue-376-pin-published-ghif-images ref at SHA a549434f93f887987c8c4583c959cf0f16927933 was deleted through Gateway GH-005 request [#7798](https://github.com/mojtaba-arvin/github-agent-gateway/issues/7798). Gateway verified the expected branch/default SHAs, no open PR or linked target-issue work, no active workflows and complete inventories; a fresh paginated branch inventory confirmed the ref is absent. Its upstream GHif issue #376 remains open for acceptance, not because the iOS branch is needed.
+
+### Remaining execution order
+
+1. Complete a fresh exact-head Release Preflight (including commit identity) and the corrected native Intel macOS E2E. Require OTP authentication, GHif-only synthetic WAV upload, real VoxPipe transcript projection through Ghif, app-restart restoration, sanitized evidence upload and cleanup. Merge PR #293 only after all required checks and assertions pass; Issue #295 closes through the merge.
+2. After #293 merges and #295 closes, delete the superseded #296 test branch through Gateway GH-005 with exact-SHA and post-delete read-back.
+3. Keep PR #292 open until an independent authorized human reviews the exact current diff. Do not bypass the P1 session/logout review gate; this optional client does not block the offline companion.
+4. Keep Remote Vault #190 separate and deferred until its independent contract publishes stable immutable v1. Physical SIM/accessory research and carrier/legal/distribution work remain separate owner/evidence gates.
+
+No native Phone.app/SIM call-audio capture, live PSTN call, production push delivery, production telemetry activation, signed IPA, TestFlight, marketplace approval or public product release is inferred from this CI.
