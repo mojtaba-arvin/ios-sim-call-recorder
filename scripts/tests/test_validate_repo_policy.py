@@ -117,5 +117,18 @@ jobs:
         self.assertIn("missing timeout-minutes", result.stderr)
 
 
+    def test_release_preflight_exposes_gateway_run_correlation(self) -> None:
+        workflow = (
+            REPOSITORY_ROOT / ".github" / "workflows" / "release-preflight.yml"
+        ).read_text(encoding="utf-8")
+        self.assertIn(
+            "run-name: Release preflight / ${{ inputs.gateway_request_id || github.event.pull_request.number || github.ref_name }}",
+            workflow,
+        )
+        self.assertIn("      gateway_request_id:", workflow)
+        self.assertIn("        required: false", workflow)
+        self.assertIn("        type: string", workflow)
+
+
 if __name__ == "__main__":
     unittest.main()
