@@ -12,6 +12,7 @@ from unittest.mock import Mock, patch
 
 from scripts.ios import capture_ghif_product_e2e_diagnostics as diagnostics
 from scripts.ios import run_ghif_product_backend as backend
+from scripts.ios import start_ghif_product_backend as starter
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -59,6 +60,15 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
             with patch.object(sys, "argv", ["run_ghif_product_backend.py", "start"]):
                 with patch.object(backend.subprocess, "Popen", return_value=process):
                     self.assertEqual(backend.main(), 7)
+
+    def test_startup_waits_for_each_critical_service_healthcheck(self) -> None:
+        product_dev = Mock()
+        product_dev.compose.return_value.stdout = "container-id"
+        result = subprocess.CompletedProcess(["docker", "inspect"], 0, stdout="running healthy", stderr="")
+        with patch.object(starter.subprocess, "run", return_value=result) as inspect_mock:
+            starter.wait_for_compose_health(product_dev, timeout_seconds=30)
+        self.assertEqual(product_dev.compose.call_count, len(starter._REQUIRED_HEALTHY_SERVICES))
+        self.assertEqual(inspect_mock.call_count, len(starter._REQUIRED_HEALTHY_SERVICES))
 
     def test_pinned_compose_overlay_gets_idempotent_per_service_gha_caches(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
