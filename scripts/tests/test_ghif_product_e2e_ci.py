@@ -29,17 +29,48 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertIn("timeout-minutes: 45", workflow)
         self.assertIn("timeout-minutes: 8", workflow)
         self.assertIn('GHIF_PRODUCT_BUILD_TIMEOUT_SECONDS: "2400"', workflow)
+        self.assertIn("GHIF_SOURCE_SHA: b4edef1926510140d1d6d5641a4515c8093386f0", workflow)
+        self.assertIn("GHIF_MAIN_SHA: ff0e8c7dde98237f128829cb3bccd538a1deffba", workflow)
+        self.assertIn("ghcr.io/mojtaba-arvin/ghif-api@sha256:574a663eb01fcb33a4c166ca599a4f9df899c07391af0dce14470236eb8946d5", workflow)
+        self.assertIn("ghcr.io/mojtaba-arvin/ghif-worker@sha256:fb2227408f8aff5789a05e504752391731dcbbbe91f3b1fdc937087be5e1bec2", workflow)
+        self.assertIn('docker pull "$GHIF_API_IMAGE"', workflow)
+        self.assertIn('docker pull "$GHIF_WORKER_IMAGE"', workflow)
+        self.assertIn('test "$image_revision" = "$GHIF_SOURCE_SHA"', workflow)
+        self.assertIn("ref: ${{ env.GHIF_SOURCE_SHA }}", workflow)
         self.assertIn('GHIF_PRODUCT_START_TIMEOUT_SECONDS: "420"', workflow)
         self.assertIn("crazy-max/ghaction-github-runtime@", workflow)
         self.assertIn("docker/setup-buildx-action@", workflow)
         self.assertIn('COMPOSE_BAKE: "true"', workflow)
         self.assertIn('COMPOSE_PARALLEL_LIMIT: "2"', workflow)
         prepare = (ROOT / "scripts/ios/prepare_ghif_product_backend.py").read_text(encoding="utf-8")
+        self.assertIn('product_dev.compose("build", *services)', prepare)
         self.assertIn('product_dev.compose("build", "--parallel")', prepare)
+        self.assertIn("product_dev.pinned_ghif_images_enabled()", prepare)
+        self.assertIn("product_dev.VOXPIPE_BUILD_SERVICES", prepare)
         self.assertNotIn('product_dev.compose("build", "--parallel", "2")', prepare)
         self.assertIn("run_ghif_product_backend.py prepare", workflow)
         self.assertIn("run_ghif_product_backend.py start", workflow)
         self.assertIn("capture_ghif_product_e2e_diagnostics.py", workflow)
+
+    def test_published_ghif_images_build_only_the_exact_voxpipe_services(self) -> None:
+        product_dev = Mock()
+        product_dev.pinned_ghif_images_enabled.return_value = True
+        product_dev.VOXPIPE_BUILD_SERVICES = (
+            "voxpipe-postgres",
+            "voxpipe-bootstrap",
+            "voxpipe-api",
+            "voxpipe-worker",
+            "voxpipe-model-init",
+            "voxpipe-workflow-worker",
+        )
+        prepare.build_services(product_dev)
+        product_dev.compose.assert_called_once_with("build", *product_dev.VOXPIPE_BUILD_SERVICES)
+
+    def test_source_mode_keeps_the_full_product_build(self) -> None:
+        product_dev = Mock()
+        product_dev.pinned_ghif_images_enabled.return_value = False
+        prepare.build_services(product_dev)
+        product_dev.compose.assert_called_once_with("build", "--parallel")
 
     def test_pinned_ghif_dockerfile_keeps_upstream_compiler_settings_unchanged(self) -> None:
         dockerfile_source = (
