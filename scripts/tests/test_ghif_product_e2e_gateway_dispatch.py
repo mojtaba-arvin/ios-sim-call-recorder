@@ -21,8 +21,8 @@ class GhifProductE2EGatewayDispatchTests(unittest.TestCase):
 
     def test_run_name_prefers_gateway_request_id_and_keeps_pr_ref_fallback(self):
         self.assertIn(
-            "run-name: GHif product E2E / \${{ inputs.gateway_request_id || "
-            "github.event.pull_request.number || github.ref_name }} / \${{ github.sha }}",
+            "run-name: GHif product E2E / ${{ inputs.gateway_request_id || "
+            "github.event.pull_request.number || github.ref_name }} / ${{ github.sha }}",
             self.workflow,
         )
 
