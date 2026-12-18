@@ -711,7 +711,7 @@ struct GhifPushTokenRegistrationList: Decodable {
 
     init(from decoder: Decoder) throws {
         let dynamic = try decoder.container(keyedBy: GhifAPIDynamicCodingKey.self)
-        let allowed = Set(CodingKeys.allCases.map(\\.rawValue))
+        let allowed = Set(CodingKeys.allCases.map(\.rawValue))
         guard dynamic.allKeys.allSatisfy({ allowed.contains($0.stringValue) }) else {
             throw GhifMobileAPIModelError.unknownResponseFields
         }
