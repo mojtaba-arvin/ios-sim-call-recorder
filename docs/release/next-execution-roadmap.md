@@ -9,8 +9,8 @@ This is the current execution snapshot and supersedes the older dated snapshots 
 ### Verified mainline and active integration
 
 - Protected `main` is `1eb538954cf1a15a830e286c40ac45c6503a6966` after PR #311 merged. PR #311 adds the optional `gateway_request_id` input and request-first run naming; it does not grant workflow write permissions.
-- The sole product integration PR is #292, `feat/issue-248-push-token-client`, current head `a9f153e5a236d9245783fe7924408a746fa30ee0`. It is synchronized with main and mergeable; no merge is claimed.
-- At this snapshot, Intel product E2E [#50358913268](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/50358913268) is building the six pinned VoxPipe service images after successful guardrail tests, Docker runtime, GHif image attestation, Buildx and MinIO/cache setup. Release Preflight [#50358913265](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/50358913265) is queued; Bootstrap adoption [#50358913400](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/50358913400) passed. These are snapshot states, not release acceptance.
+- The sole product integration PR is #292, `feat/issue-248-push-token-client`, current head `2959f9b0de4a177e017dde5fadb0468a0b571538`. It is synchronized with main and mergeable; no merge is claimed.
+- At this snapshot, final-head Intel product E2E [#50362588084](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/50362588084) is queued on `2959f9b0de4a177e017dde5fadb0468a0b571538`; the preceding run [#50358913268](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/50358913268) is still building on the immediately preceding app-code head. Final-head Release Preflight [#50362588074](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/50362588074) is pending; Bootstrap adoption [#50362588141](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/50362588141) passed. These are snapshot states, not release acceptance.
 - Gateway GH-022 qualification succeeded through request #9033. Actual GH-001 exact-PR-head dispatch correlation remains open under #303.
 
 ### Product and Ghif boundary
@@ -37,14 +37,14 @@ The complete live inventory has 16 open issues:
 
 ### Branch lifecycle snapshot
 
-The complete inventory before this documentation PR contained six refs and one open PR. This documentation PR adds a seventh active ref; the two open PR heads are #292 and this roadmap refresh:
+The complete inventory before this documentation PR contained six refs and one open PR. This documentation PR adds a seventh active ref; the two open PR heads are #292 and #312 (this roadmap refresh):
 - `main` — retain.
 - `feat/issue-248-push-token-client` — active PR #292; verify automatic deletion after merge.
 - `fix/issue-301-release-preflight-concurrency` — its useful workflow/test content is byte-identical to PR #292; retire through Gateway GH-005 after #292 merges.
 - `fix/pin-ghif-product-e2e-images` — its 2026-12-17 roadmap snapshot is superseded by this current reconciliation; retire only after this documentation PR merges.
 - `perf/issue-304-ghif-product-e2e-ci` — useful backend/diagnostic changes and the SDK-sensitive Xcode cache purge are integrated or superseded by #292; the unsafe GHif compiler override remains excluded. Retire after #292 merges.
 - `test/issue-295-retest-ghif-product-e2e-current-voxpipe` — its old VoxPipe pin is superseded by the current protected-main pin in #292; retire after #292 merges.
-- `docs/issue-200-roadmap-2026-12-18` — this active roadmap PR; retain until merged.
+- `docs/issue-200-roadmap-2026-12-18` — active PR #312; retain until merged.
 
 No old ref is deleted before its useful content is integrated or explicitly superseded. After #292 and this roadmap PR merge, re-read exact refs/default SHA and workflow inventories, submit owner-authorized Gateway GH-005 requests for obsolete refs, verify read-after-delete absence, and leave only `main`.
 
