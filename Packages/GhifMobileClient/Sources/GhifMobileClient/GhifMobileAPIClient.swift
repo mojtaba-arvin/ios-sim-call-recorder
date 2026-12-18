@@ -164,7 +164,9 @@ public actor GhifMobileAPIClient {
             } catch {
                 guard try isLogoutGenerationCurrent(logoutGeneration) else {
                     credentialsInvalidated = true
-                    remoteFailure = GhifMobileAPIError.notAuthenticated
+                    remoteFailure = (error as? GhifMobileAPIError) == .sessionChanged
+                        ? GhifMobileAPIError.notAuthenticated
+                        : error
                     break
                 }
                 if remoteFailure == nil { remoteFailure = error }
@@ -193,7 +195,11 @@ public actor GhifMobileAPIClient {
                     if remoteFailure == nil { remoteFailure = error }
                 } else {
                     credentialsInvalidated = true
-                    remoteFailure = GhifMobileAPIError.notAuthenticated
+                    if remoteFailure == nil {
+                        remoteFailure = (error as? GhifMobileAPIError) == .sessionChanged
+                            ? GhifMobileAPIError.notAuthenticated
+                            : error
+                    }
                 }
             }
         }
