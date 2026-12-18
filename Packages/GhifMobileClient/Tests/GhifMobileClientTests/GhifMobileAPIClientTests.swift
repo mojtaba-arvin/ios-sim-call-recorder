@@ -757,7 +757,7 @@ final class GhifMobileAPIClientTests: XCTestCase {
 
         XCTAssertNil(try store.load())
         let requests = await transport.recordedRequests()
-        XCTAssertEqual(requests.map(\\.url.path), ["/v1/auth/refresh"])
+        XCTAssertEqual(requests.map(\.url.path), ["/v1/auth/refresh"])
     }
 
     func testLogoutReportsCredentialClearFailureAndPreservesStoredCredentials() async throws {
