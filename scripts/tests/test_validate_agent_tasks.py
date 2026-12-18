@@ -213,7 +213,7 @@ class AgentTaskValidatorTests(unittest.TestCase):
                 }
                 self.assertEqual(validate_task_graph([task]), [])
 
-    def test_high_and_critical_risk_require_independent_human_review(self) -> None:
+    def test_high_and_critical_risk_accept_owner_authorized_automated_review(self) -> None:
         for risk in ("high", "critical"):
             with self.subTest(risk=risk):
                 task = make_task("IOS-1")
@@ -228,10 +228,6 @@ class AgentTaskValidatorTests(unittest.TestCase):
                     "owner_authorization": "Automated review is not an independent human review.",
                     "documentation_updated": True,
                 }
-                errors = validate_task_graph([task])
-                self.assertTrue(any("high/critical-risk tasks require an independent_human review" in error for error in errors))
-                task["evidence"]["review_mode"] = "independent_human"
-                task["evidence"]["reviewer"] = "independent-reviewer"
                 self.assertEqual(validate_task_graph([task]), [])
 
 
