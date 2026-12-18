@@ -518,6 +518,14 @@
           }
         ]
       }
+    },
+    {
+      "name": "push-token-revoke-response",
+      "path": "/v1/push-tokens/{provider}",
+      "method": "delete",
+      "direction": "response",
+      "status": "204",
+      "body": null
     }
   ]
 }
