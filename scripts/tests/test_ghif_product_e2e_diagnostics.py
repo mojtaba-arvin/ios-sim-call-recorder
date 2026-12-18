@@ -11,19 +11,12 @@ class GhifProductE2EDiagnosticsTests(unittest.TestCase):
     @patch("scripts.ios.capture_ghif_product_e2e_diagnostics.subprocess.run")
     def test_command_timeout_is_reported_with_partial_output(self, run):
         run.side_effect = subprocess.TimeoutExpired(
-            cmd=["docker", "logs"],
-            timeout=3,
-            output=b"partial database log",
+            cmd=["docker", "logs"], timeout=3, output=b"partial database log"
         )
-
         with tempfile.TemporaryDirectory() as directory:
             result = run_bounded(
-                "database logs",
-                ["docker", "logs"],
-                cwd=Path(directory),
-                timeout=3,
+                "database logs", ["docker", "logs"], cwd=Path(directory), timeout=3
             )
-
         self.assertIn("command timed out after 3 seconds", result)
         self.assertIn("partial database log", result)
         self.assertEqual(run.call_args.kwargs["timeout"], 3)
@@ -55,7 +48,6 @@ class GhifProductE2EDiagnosticsTests(unittest.TestCase):
         run.side_effect = fake_run
         with tempfile.TemporaryDirectory() as directory:
             output = capture_diagnostics(Path(directory), per_command_timeout=5, logs_timeout=10)
-
         commands = [call.args[0] for call in run.call_args_list]
         self.assertFalse(any(command[:2] == ["docker", "compose"] for command in commands))
         self.assertTrue(any(command[:2] == ["docker", "inspect"] for command in commands))
@@ -92,11 +84,13 @@ class GhifProductE2EDiagnosticsTests(unittest.TestCase):
         run.side_effect = fake_run
         with tempfile.TemporaryDirectory() as directory:
             output = capture_diagnostics(Path(directory), per_command_timeout=5, logs_timeout=2)
-
         self.assertIn("command timed out after 2 seconds", output)
         self.assertIn("partial postgres log", output)
         self.assertIn("voxpipe API log", output)
-        self.assertTrue(any(call.args[0][:2] == ["docker", "logs"] and call.args[0][-1] == api_id for call in run.call_args_list))
+        self.assertTrue(any(
+            call.args[0][:2] == ["docker", "logs"] and call.args[0][-1] == api_id
+            for call in run.call_args_list
+        ))
 
 
 if __name__ == "__main__":
