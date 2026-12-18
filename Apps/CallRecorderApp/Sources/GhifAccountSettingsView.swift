@@ -416,6 +416,9 @@ struct GhifAccountSettingsView: View {
         } catch GhifMobileAPIError.credentialStoreFailure {
             showError("Local credentials could not be cleared. Sign-out is incomplete; retry.")
             return
+        } catch GhifMobileAPIError.sessionChanged {
+            showError("The account session changed during sign-out. The current session remains active.")
+            return
         } catch {
             showError("Local credentials were cleared, but server-side logout or push-token revocation could not be confirmed.")
         }
