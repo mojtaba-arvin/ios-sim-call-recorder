@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import XCTest
 @testable import GhifMobileClient
@@ -162,12 +163,28 @@ final class GhifMobileAPIClientTests: XCTestCase {
             ?? (fixture["status"] as? String).flatMap(Int.init)
             ?? 200
         let headers = fixture["headers"] as? [String: String] ?? [:]
-        let body = try XCTUnwrap(bodyOverride ?? (fixture["body"] as? [String: Any]))
-        return GhifHTTPResponse(
-            statusCode: status,
-            headers: headers,
-            body: try JSONSerialization.data(withJSONObject: body)
+        let bodyData: Data
+        if let body = bodyOverride ?? (fixture["body"] as? [String: Any]) {
+            bodyData = try JSONSerialization.data(withJSONObject: body)
+        } else if fixture["body"] is NSNull {
+            bodyData = Data()
+        } else {
+            throw GhifMobileAPIModelError.invalidResponse
+        }
+        return GhifHTTPResponse(statusCode: status, headers: headers, body: bodyData)
+    }
+
+    private func resourceData(_ name: String, fileExtension: String) throws -> Data {
+        let url = try XCTUnwrap(
+            Bundle.module.url(forResource: name, withExtension: fileExtension)
         )
+        return try Data(contentsOf: url)
+    }
+
+    private func gitBlobSHA(_ data: Data) -> String {
+        var payload = Data("blob \(data.count)\\0".utf8)
+        payload.append(data)
+        return Insecure.SHA1.hash(data: payload).map { String(format: "%02x", $0) }.joined()
     }
 
     private func sessionResponse() throws -> GhifHTTPResponse {
@@ -532,22 +549,58 @@ final class GhifMobileAPIClientTests: XCTestCase {
     }
 
     func testPushTokenClientPinsMergedGhifContractRevision() throws {
-        let url = try XCTUnwrap(
-            Bundle.module.url(forResource: "mobile-client-api-v1-contract-pin", withExtension: "json")
-        )
         let pin = try XCTUnwrap(
-            JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
+            JSONSerialization.jsonObject(
+                with: resourceData("mobile-client-api-v1-contract-pin", fileExtension: "json")
+            ) as? [String: Any]
         )
         let routes = try XCTUnwrap(pin["push_token_routes"] as? [String: String])
+        let openAPI = try resourceData("MOBILE_CLIENT_API_V1", fileExtension: "yaml")
+        let upstreamFixtures = try resourceData("mobile-client-api-v1-upstream", fileExtension: "json")
+        let localFixtures = try resourceData("mobile-client-api-v1", fileExtension: "json")
 
         XCTAssertEqual(pin["contract_version"] as? String, "1.0.0")
         XCTAssertEqual(pin["source_repository"] as? String, "mojtaba-arvin/ghif")
         XCTAssertEqual(pin["source_commit"] as? String, "921f02006ec1e5730683227733542734528f793c")
+        XCTAssertEqual(pin["openapi_path"] as? String, "docs/contracts/MOBILE_CLIENT_API_V1.yaml")
+        XCTAssertEqual(pin["fixtures_path"] as? String, "tests/fixtures/mobile-client-api-v1.json")
+        XCTAssertEqual(pin["openapi_blob_sha"] as? String, "8e79673a41c0aeb4f1907cca4ea6064500c99634")
+        XCTAssertEqual(pin["fixtures_blob_sha"] as? String, "4befbb07db55862aafdb5c90c9d0b7dbc1b8b2a2")
+        XCTAssertEqual(pin["local_fixture_path"] as? String, "mobile-client-api-v1.json")
+        XCTAssertEqual(pin["local_fixture_blob_sha"] as? String, "054f9505ff11ba3eb6171751567b4e18d1472db0")
+        XCTAssertEqual(gitBlobSHA(openAPI), pin["openapi_blob_sha"] as? String)
+        XCTAssertEqual(gitBlobSHA(upstreamFixtures), pin["fixtures_blob_sha"] as? String)
+        XCTAssertEqual(gitBlobSHA(localFixtures), pin["local_fixture_blob_sha"] as? String)
         XCTAssertEqual(routes["register_or_rotate"], "POST /v1/push-tokens")
         XCTAssertEqual(routes["list"], "GET /v1/push-tokens")
         XCTAssertEqual(routes["revoke"], "DELETE /v1/push-tokens/{provider}")
         XCTAssertEqual(pin["raw_token_returned"] as? Bool, false)
         XCTAssertEqual(pin["enabled_by_default"] as? Bool, false)
+
+        let openAPIText = try XCTUnwrap(String(data: openAPI, encoding: .utf8))
+        XCTAssertTrue(openAPIText.contains("/v1/push-tokens:"))
+        XCTAssertTrue(openAPIText.contains("/v1/push-tokens/{provider}:"))
+
+        let upstreamRoot = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: upstreamFixtures) as? [String: Any]
+        )
+        let localRoot = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: localFixtures) as? [String: Any]
+        )
+        let upstreamEntries = try XCTUnwrap(upstreamRoot["fixtures"] as? [[String: Any]])
+        let localEntries = try XCTUnwrap(localRoot["fixtures"] as? [[String: Any]])
+        XCTAssertEqual(localEntries.count, upstreamEntries.count)
+        for (local, upstream) in zip(localEntries, upstreamEntries) {
+            XCTAssertEqual(local["name"] as? String, upstream["name"] as? String)
+            XCTAssertEqual(local["path"] as? String, upstream["path"] as? String)
+            XCTAssertEqual(local["method"] as? String, upstream["method"] as? String)
+            XCTAssertEqual(local["direction"] as? String, upstream["direction"] as? String)
+            XCTAssertEqual(local["status"] as? String, upstream["status"] as? String)
+        }
+        let localPushRequest = try XCTUnwrap(localEntries.first { $0["name"] as? String == "push-token-register-request" })
+        let upstreamPushRequest = try XCTUnwrap(upstreamEntries.first { $0["name"] as? String == "push-token-register-request" })
+        XCTAssertEqual((localPushRequest["body"] as? [String: Any])?["platform"] as? String, "ios")
+        XCTAssertEqual((upstreamPushRequest["body"] as? [String: Any])?["platform"] as? String, "android")
     }
 
     func testPushTokenLifecycleUsesAuthenticatedDeviceScopedRoutesAndDoesNotReturnToken() async throws {
@@ -556,7 +609,7 @@ final class GhifMobileAPIClientTests: XCTestCase {
         let transport = StubGhifTransport(responses: [
             try fixtureResponse("push-token-register-response"),
             try fixtureResponse("push-token-list-response"),
-            GhifHTTPResponse(statusCode: 204)
+            try fixtureResponse("push-token-revoke-response")
         ])
         let api = try client(transport: transport, store: store)
 
