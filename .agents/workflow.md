@@ -12,7 +12,11 @@ Product owner / task requester
           |
           +----> Implementation (one scoped branch)
           |
-          +----> Independent review (required for high/critical risk)
+          +----> Owner-authorized automated review (all risk classes)
+          |        |
+          |        +----> Structured security/lifecycle checklist (high/critical)
+          |        |
+          |        +----> Optional independent human review
           |
           v
    CI / physical-device validation
@@ -26,7 +30,8 @@ Product owner / task requester
 - Use `.agents/roles/product-architect.md` to define outcome, scope and dependency order.
 - Use `.agents/roles/researcher.md` for platform/provider facts and compatibility evidence.
 - Use `.agents/roles/implementer.md` for one owned code scope.
-- Use `.agents/roles/reviewer.md` for independent diff review.
+- Use `.agents/roles/reviewer.md` for optional independent diff review when requested or available.
+- Every risk class may use explicitly owner-authorized automated self-review. High/critical work also requires a structured security/lifecycle checklist, targeted regression evidence and explicit owner authorization. Independent human review is optional; never describe automated review as independent human approval.
 - Use `.agents/roles/validator.md` for reproducible tests and exact-SHA evidence.
 - Use `.agents/roles/security-reviewer.md` for trust boundaries, privacy and abuse cases.
 - Use `.agents/roles/documentation-agent.md` to synchronize claims with implementation.

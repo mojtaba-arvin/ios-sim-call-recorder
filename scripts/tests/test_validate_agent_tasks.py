@@ -124,6 +124,13 @@ class AgentTaskValidatorTests(unittest.TestCase):
         }
         self.assertEqual(validate_task_graph([task]), [])
 
+    def test_workflow_diagram_matches_owner_authorized_review_policy(self) -> None:
+        repository_root = Path(__file__).resolve().parents[2]
+        workflow = (repository_root / ".agents" / "workflow.md").read_text(encoding="utf-8")
+        self.assertIn("Owner-authorized automated review (all risk classes)", workflow)
+        self.assertIn("independent human review is optional", workflow)
+        self.assertNotIn("Independent review (required for high/critical risk)", workflow)
+
     def test_owner_authorized_automated_review_requires_explicit_authorization(self) -> None:
         task = make_task("IOS-1")
         task["status"] = "done"
