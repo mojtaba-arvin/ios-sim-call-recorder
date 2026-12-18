@@ -37,7 +37,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: mojtaba-arvin/ghif
-          ref: 1aed45100f3456c390b5fecf1990aee5f6a16c3b
+          ref: ff0e8c7dde98237f128829cb3bccd538a1deffba
           path: ghif
           persist-credentials: false
 
@@ -45,7 +45,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: mojtaba-arvin/voxpipe
-          ref: 9f3b88d04813ab3d4279564125d9e85ef2ab4f3a
+          ref: 140be68e2150ebef95d5a90f882c691bd0b8619b
           path: voxpipe
           persist-credentials: false
 
@@ -90,13 +90,13 @@ jobs:
         run: python3 -m py_compile scripts/ios/patch_ghif_minio_readiness.py && python3 scripts/ios/patch_ghif_minio_readiness.py
 
       - name: Build integrated GHif and VoxPipe images
-        timeout-minutes: 30
+        timeout-minutes: 45
         env:
           GHIF_PRODUCT_E2E: "1"
           COMPOSE_BAKE: "true"
           COMPOSE_PARALLEL_LIMIT: "2"
           GHIF_PRODUCT_E2E_CACHE_SCOPE: pr-${{ github.event.pull_request.number || github.run_id }}
-          GHIF_PRODUCT_BUILD_TIMEOUT_SECONDS: "1680"
+          GHIF_PRODUCT_BUILD_TIMEOUT_SECONDS: "2400"
         run: python3 scripts/ios/run_ghif_product_backend.py prepare
 
       - name: Start integrated backend and verify readiness
