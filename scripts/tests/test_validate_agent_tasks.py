@@ -128,7 +128,7 @@ class AgentTaskValidatorTests(unittest.TestCase):
         repository_root = Path(__file__).resolve().parents[2]
         workflow = (repository_root / ".agents" / "workflow.md").read_text(encoding="utf-8")
         self.assertIn("Owner-authorized automated review (all risk classes)", workflow)
-        self.assertIn("independent human review is optional", workflow)
+        self.assertIn("Independent human review is optional", workflow)
         self.assertNotIn("Independent review (required for high/critical risk)", workflow)
 
     def test_owner_authorized_automated_review_requires_explicit_authorization(self) -> None:
