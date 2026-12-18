@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare secrets, pull immutable utility images and build the pinned product stack."""
+"""Prepare secrets and build pinned services without weakening upstream compiler limits."""
 
 from __future__ import annotations
 
@@ -8,36 +8,24 @@ import sys
 from pathlib import Path
 
 
-def patch_ghif_dockerfile(path: Path) -> None:
+def verify_ghif_dockerfile(path: Path) -> None:
     source = path.read_text(encoding="utf-8")
-    old = (
-        "RUN mkdir -p /out/tmp /out/independent && chown 65532:65532 /out/tmp && \\\n"
-        "    GOGC=off GOMAXPROCS=1 GOARCH=${TARGETARCH} go build"
-    )
-    if source.count(old) != 1:
-        raise SystemExit("Pinned GHif Dockerfile build command changed; review its resource limits before patching.")
-    source = source.replace(
-        old,
-        "RUN export GOGC=100 GOMAXPROCS=2 && mkdir -p /out/tmp /out/independent && chown 65532:65532 /out/tmp && \\\n"
-        "    GOARCH=${TARGETARCH} go build",
-        1,
-    )
-    source = source.replace(
-        "GOARCH=${TARGETARCH} go build ",
-        "GOARCH=${TARGETARCH} go build -p 2 ",
-    )
-    source = source.replace("go build -p 2 -p 2", "go build -p 2")
-    if "GOGC=off" in source or source.count("go build -p 2") != 4:
-        raise SystemExit("GHif Dockerfile resource patch did not cover all four Go binaries.")
-    path.write_text(source, encoding="utf-8")
+    if "GOGC=off GOMAXPROCS=1" not in source:
+        raise SystemExit("Pinned GHif Dockerfile no longer declares its serial compiler guard; inspect upstream before building.")
+    if "GOMAXPROCS=2" in source or "go build -p 2" in source:
+        raise SystemExit("Pinned GHif Dockerfile contains the previously failing parallel compiler override; refusing to mutate or build it.")
+    if source.count("go build") != 4:
+        raise SystemExit("Pinned GHif Dockerfile build graph changed; review its compiler resource limits before building.")
+
 
 def main() -> int:
     ghif_root = Path(os.environ.get("GHIF_PRODUCT_CHECKOUT", "ghif")).resolve()
     dockerfile = ghif_root / "Dockerfile"
     if not dockerfile.is_file():
         raise SystemExit("Pinned GHif Dockerfile is missing.")
-    patch_ghif_dockerfile(dockerfile)
-    print("Applied bounded two-way Go compilation to the pinned GHif image build.", flush=True)
+    verify_ghif_dockerfile(dockerfile)
+    print("Verified upstream GHif compiler settings; Dockerfile is left unchanged.", flush=True)
+
     scripts = ghif_root / "scripts"
     if not (scripts / "product_dev.py").is_file():
         raise SystemExit("Pinned GHif product_dev.py checkout is missing.")
