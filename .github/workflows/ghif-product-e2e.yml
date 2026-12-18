@@ -212,35 +212,25 @@ jobs:
             --output "$SANITIZED_LOG"
           exit "$status"
 
+      - name: Validate bounded Docker diagnostics and secret redaction
+        run: python3 -m unittest discover -s scripts/tests -p 'test_ghif_product_e2e_*.py' -v
+
       - name: Capture sanitized local worker diagnostics on failure
         if: failure()
-        working-directory: ghif
         run: |
           RAW_LOG="$RUNNER_TEMP/ghif-ios-worker-diagnostics.raw.log"
-          COMPOSE=(docker compose --env-file .env.product.local -f compose.product.yaml)
-          "${COMPOSE[@]}" ps -a > "$RAW_LOG" 2>&1 || true
-          {
-            echo "=== PostgreSQL and application service logs ==="
-            "${COMPOSE[@]}" logs --no-color --timestamps --tail=240 ghif-postgres voxpipe-postgres ghif-api ghif-worker voxpipe-api voxpipe-worker voxpipe-workflow-worker 2>&1 || true
-            echo "=== Container lifecycle state (no environment variables) ==="
-            for service in ghif-postgres voxpipe-postgres ghif-api ghif-worker voxpipe-api voxpipe-worker voxpipe-workflow-worker; do
-              container_id="$("${COMPOSE[@]}" ps -aq "$service" | head -n 1)"
-              if [[ -n "$container_id" ]]; then
-                docker inspect --format='service={{.Name}} status={{.State.Status}} exit_code={{.State.ExitCode}} oom_killed={{.State.OOMKilled}} restart_count={{.RestartCount}} started_at={{.State.StartedAt}} finished_at={{.State.FinishedAt}} health={{if .State.Health}}{{.State.Health.Status}}{{else}}not-configured{{end}}' "$container_id" 2>&1 || true
-              else
-                echo "service=$service container=missing"
-              fi
-            done
-            echo "=== Docker storage summary ==="
-            docker system df 2>&1 || true
-            echo "=== Runner filesystem summary ==="
-            df -h 2>&1 || true
-          } >> "$RAW_LOG"
-          cd "$GITHUB_WORKSPACE"
+          if ! python3 scripts/ios/capture_ghif_product_e2e_diagnostics.py \
+            --compose-dir "$GITHUB_WORKSPACE/ghif" \
+            --output "$RAW_LOG"; then
+            printf '%s\\n' "Docker diagnostic capture failed; no raw output will be uploaded." > "$RAW_LOG"
+          fi
           python3 scripts/ios/sanitize_ghif_product_e2e_log.py \
             --raw "$RAW_LOG" \
             --fixture Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json \
-            --output "$RUNNER_TEMP/ghif-ios-worker-diagnostics.log" || true
+            --output "$RUNNER_TEMP/ghif-ios-worker-diagnostics.log" || {
+              rm -f "$RUNNER_TEMP/ghif-ios-worker-diagnostics.log"
+              echo "Sanitization failed; diagnostic artifact withheld."
+            }
 
       - name: Upload sanitized iOS E2E evidence
         if: always()
