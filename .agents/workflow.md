@@ -65,8 +65,6 @@ Before implementing a non-trivial change:
 - P1: lifecycle correctness, race conditions, concurrency, incorrect compatibility claims, missing critical tests — block until owner-authorized automated lifecycle review, race/failure-path regression tests and exact-head CI pass. No separate human approval is required.
 - P2: maintainability, observability, documentation and performance concerns — fix or explicitly justify; no blanket human approval is required.
 - P3: style-only improvements — do not block a release unless they obscure correctness.
-- P2: maintainability, observability, documentation and performance concerns — fix or explicitly justify.
-- P3: style-only improvements — do not block a release unless they obscure correctness.
 
 ## Evidence vocabulary
 
