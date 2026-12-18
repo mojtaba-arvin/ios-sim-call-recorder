@@ -182,7 +182,7 @@ final class GhifMobileAPIClientTests: XCTestCase {
     }
 
     private func gitBlobSHA(_ data: Data) -> String {
-        var payload = Data("blob \(data.count)\\0".utf8)
+        var payload = Data("blob \(data.count)\0".utf8)
         payload.append(data)
         return Insecure.SHA1.hash(data: payload).map { String(format: "%02x", $0) }.joined()
     }
