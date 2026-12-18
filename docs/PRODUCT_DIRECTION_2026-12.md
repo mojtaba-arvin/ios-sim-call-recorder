@@ -117,7 +117,7 @@ Tracked in #190. Not a blocker for I0.
 - Remote Vault sync before contract v1 and conformance tests.
 
 
-## Live reconciliation — 2026-12-05
+## Historical live reconciliation — 2026-12-05
 
 This addendum supersedes the older PR counts, branch inventory and #232 pending/queued status above.
 
@@ -136,7 +136,7 @@ This addendum supersedes the older PR counts, branch inventory and #232 pending/
 No branch was deleted, no protected rule was bypassed, and no physical/signing/marketplace/provider acceptance was inferred from CI.
 
 
-## Live reconciliation — 2026-12-11
+## Historical live reconciliation — 2026-12-11
 
 This addendum supersedes the older branch/PR counts and records the newly approved optional Ghif-client lane without changing the local-companion product boundary.
 
@@ -152,7 +152,7 @@ This addendum supersedes the older branch/PR counts and records the newly approv
 
 The repository consumer manifest does not yet include the Bootstrap `branch-lifecycle` skill; this gap is tracked in [#254](https://github.com/mojtaba-arvin/ios-sim-call-recorder/issues/254). This reconciliation follows the current Bootstrap-published skill at commit `b4b801c73d60da822adf207815f9d1627efd7de8` (skill blob `95fbe162a2060200c402b5ed64e8550aeaffa7d1`); no bootstrap-managed files were modified in this PR.
 
-## Live reconciliation — 2026-12-12
+## Historical live reconciliation — 2026-12-12
 
 This addendum supersedes the 2026-12-11 live reconciliation above. The release roadmap and [umbrella execution issue #200](https://github.com/mojtaba-arvin/ios-sim-call-recorder/issues/200) remain the execution indexes.
 
@@ -166,7 +166,7 @@ This addendum supersedes the 2026-12-11 live reconciliation above. The release r
 - **Release decision:** no public release is scheduled. Do not create a semantic-version tag or imply external acceptance without explicit owner approval and exact evidence.
 
 
-## Live reconciliation — 2026-12-12 after PR #266
+## Historical live reconciliation — 2026-12-12 after PR #266
 
 - Current protected `main`: `2de39330c91aa7ba225b93e104a60670d18db30c`.
 - PR #260's isolated Ghif build scheme is merged at `ac74c519c01db68a57eed1e53652ef5022778310`. Exact PR head `bbf21ca26c01ac57f6e7d77f9360f5853f4539a9` passed the full Release Preflight, including the two simulator suites, Swift core, backend PostgreSQL 16/17, Terraform, audio analyzer, repository policy, commit identity and commit message. Its post-merge mainline run #48943794092 also passed.
@@ -177,7 +177,7 @@ This addendum supersedes the 2026-12-11 live reconciliation above. The release r
 - The offline companion remains usable without Ghif, Remote Vault, AWS, Twilio or network access. No native Phone.app/SIM capture, physical-device validation, signed distribution or marketplace acceptance is claimed.
 
 
-## Live reconciliation — 2026-12-13 after PRs #268–#271
+## Historical live reconciliation — 2026-12-13 after PRs #268–#271
 
 **Source snapshot:** protected `main` at `bbd875b9b774aad4b87ca7a499cb01b2fb6cf3e0`. This section supersedes earlier branch/PR counts and records only repository evidence available at this reconciliation.
 
@@ -209,7 +209,7 @@ This addendum supersedes the 2026-12-11 live reconciliation above. The release r
 No AWS resource was provisioned, no Twilio/PSTN call was made, no signing secret was used, no physical-device acceptance was inferred, and no protected branch or required check was bypassed.
 
 
-## Execution reconciliation — 2026-12-13
+## Historical execution reconciliation — 2026-12-13
 
 - PR #272 merged at `101a35ee40534fd231cca237cdf28e4b57f1c80a`; PR #274 merged at `91c978d8c786eee2de4476bdcd42bccd7b250966`. The latter aligns the repository's Gateway lock/capability documentation to `0.1.0-rc.2`; the target instance was requalified with the permissions required for branch update and guarded deletion.
 - The superseded non-HFP research ref was deleted through Gateway GH-005 request [#5065](https://github.com/mojtaba-arvin/github-agent-gateway/issues/5065). Its only changed tree path was already present on main; the result confirms `changed_paths_preserved=true`, `unique_content_discarded=false`, and the post-operation ref lookup returned 404. The closed PR #270 and issue #200 audit comment preserve the history. GitHub's delete-ref endpoint is not atomic with the preceding SHA check (`atomic_sha_guard=false`); the exact branch/default SHA guards were recorded.
@@ -218,7 +218,7 @@ No AWS resource was provisioned, no Twilio/PSTN call was made, no signing secret
 - #3 and #20 remain deferred for physical-device/accessory evidence. #248 remains gated on stable Ghif #174/#175 contracts. #190 remains optional until Remote Vault stable immutable v1. No signing, TestFlight, marketplace submission, physical-device acceptance or product release is implied by these repository changes.
 
 
-## Live execution reconciliation — 2026-12-14 (issue #279)
+## Historical execution reconciliation — 2026-12-14 (issue #279)
 
 **Verified source baseline:** protected `main` at `cad9629828ddd1348f34b365bff741360d96a86d`. Immediately before this documentation task, the complete live branch inventory contained only `main`; the open-PR inventory was empty. There were no non-default branches or open PRs to merge, repair, or delete. The repository has `delete_branch_on_merge=true`, so completed PR branches are removed automatically.
 
@@ -251,7 +251,7 @@ The Ghif telemetry backend publishes `docs/contracts/MOBILE_TELEMETRY_V1.yaml` a
 The iOS `GhifMobileClient` package includes an opt-in, disk-backed, bounded telemetry queue and the authenticated one-batch sender merged in PR #281 at `9cb6af22b34002cda1fe245a0fb352130be727cc`. The sender validates exact event-ID receipts before queue acknowledgement and applies bounded retry for 429/transient failures. PR #284 adds Ghif-only account settings and app-foreground delivery with explicit opt-in, session-scoped queue binding and offline-safe opt-out; its exact-head CI is pending. The auth/device client is pinned to stable API `1.0.0`; telemetry remains pinned to draft `1.0.0-draft.1`. Neither contract pin implies production activation or stable telemetry conformance.
 
 
-## Live execution reconciliation — 2026-12-14 after PR #281
+## Historical execution reconciliation — 2026-12-14 after PR #281
 
 **Verified main baseline:** `9cb6af22b34002cda1fe245a0fb352130be727cc`. PR [#281](https://github.com/mojtaba-arvin/ios-sim-call-recorder/pull/281), `feat(telemetry): add authenticated iOS batch sender`, merged into protected `main` at this SHA. Its exact-head Release Preflight [#49256102581](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/49256102581) completed successfully with all 11 jobs, including both iPhone 16 and iPhone 16 Pro XCTest matrix jobs. The post-merge push workflow [#49266178248](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/49266178248) was queued at the time of this reconciliation; its result must be checked independently.
 
