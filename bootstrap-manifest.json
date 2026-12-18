@@ -949,5 +949,49 @@
   },
   "migration_state": {
     "history": []
+  },
+  "repository_administration": {
+    "contract_version": 1,
+    "desired": null,
+    "observed": {
+      "status": "NOT_CONFIGURED",
+      "observed_at": "2026-12-18T08:06:03.996947Z",
+      "settings": {
+        "allow_auto_merge": true,
+        "delete_branch_on_merge": true,
+        "allow_merge_commit": true,
+        "allow_rebase_merge": true,
+        "allow_squash_merge": true
+      },
+      "rulesets": "PRESERVED",
+      "evidence": {
+        "source_merged_pr_number": 309,
+        "source_merge_sha": "dcea45d56d7217772ae2a0010e8ba4e165b34ad4",
+        "audit_request_id": "gateway-20261218-audit-retry2-ios-sim-call-recorder",
+        "audit_idempotency_key": "25c8bb68e434c500d2d710d0161a28366e9c710580b94a9975e9ff6aaaeae752",
+        "manifest_blob_sha": "2c3dab1ac0dd55e5b15dc107ebb7f7fdf747a180",
+        "target_repository_id": 1462722944,
+        "gateway_sha": "e9b2b6a3c0cca83d2a3c1aac96b8f1399598c251",
+        "rulesets_sha256": "804cd8251911827fda31ae0591a12cb7c6e39ba9b6c6408b282020506c8ca8e2",
+        "branch_protection_state": "NOT_CONFIGURED"
+      }
+    },
+    "reconciliation": {
+      "status": "NOT_REQUESTED",
+      "gateway_operation": "NOT_APPLICABLE",
+      "request_id": null,
+      "readback": "UNAVAILABLE",
+      "terminal_evidence": {
+        "request_id": null,
+        "issue_number": null,
+        "terminal_status": "NOT_REQUESTED",
+        "run_url": null,
+        "result_url": null,
+        "result_sha256": null,
+        "readback_value": null,
+        "readback_at": null,
+        "authorization_issue_number": null
+      }
+    }
   }
 }
