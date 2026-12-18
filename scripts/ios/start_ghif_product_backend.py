@@ -27,7 +27,7 @@ def wait_for_compose_health(product_dev, timeout_seconds: int = 240) -> None:
     while time.monotonic() < deadline:
         pending = []
         for service in _REQUIRED_HEALTHY_SERVICES:
-            container = product_dev.compose("ps", "-q", service, check=False, capture_output=True).stdout.strip()
+            container = product_dev.compose("ps", "-q", service, check=False, capture_output=True, timeout_seconds=15).stdout.strip()
             if not container:
                 last_states[service] = "container-missing"
                 pending.append(service)
