@@ -16,9 +16,9 @@ def main() -> int:
         raise SystemExit("Usage: run_ghif_product_backend.py prepare|start")
     stage = sys.argv[1]
     variable = "GHIF_PRODUCT_BUILD_TIMEOUT_SECONDS" if stage == "prepare" else "GHIF_PRODUCT_START_TIMEOUT_SECONDS"
-    default = "1680" if stage == "prepare" else "420"
+    default = "2400" if stage == "prepare" else "420"
     timeout_seconds = int(os.environ.get(variable, default))
-    upper_bound = 1800 if stage == "prepare" else 600
+    upper_bound = 2700 if stage == "prepare" else 600
     if timeout_seconds < 30 or timeout_seconds > upper_bound:
         raise SystemExit(f"{variable} must be between 30 and {upper_bound}.")
 
