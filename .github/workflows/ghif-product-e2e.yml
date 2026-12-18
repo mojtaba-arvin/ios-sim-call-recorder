@@ -45,7 +45,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: mojtaba-arvin/voxpipe
-          ref: a42a19eaa6271378cf425f56fbcc7a839c4a8c00
+          ref: 9f3b88d04813ab3d4279564125d9e85ef2ab4f3a
           path: voxpipe
           persist-credentials: false
 
