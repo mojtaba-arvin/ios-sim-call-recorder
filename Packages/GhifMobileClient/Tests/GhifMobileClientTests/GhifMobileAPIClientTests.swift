@@ -169,7 +169,7 @@ final class GhifMobileAPIClientTests: XCTestCase {
         } else if fixture["body"] is NSNull {
             bodyData = Data()
         } else {
-            throw GhifMobileAPIModelError.invalidResponse
+            throw NSError(domain: "GhifMobileAPIClientTests.Fixture", code: 1)
         }
         return GhifHTTPResponse(statusCode: status, headers: headers, body: bodyData)
     }
@@ -567,6 +567,7 @@ final class GhifMobileAPIClientTests: XCTestCase {
         XCTAssertEqual(pin["openapi_blob_sha"] as? String, "8e79673a41c0aeb4f1907cca4ea6064500c99634")
         XCTAssertEqual(pin["fixtures_blob_sha"] as? String, "4befbb07db55862aafdb5c90c9d0b7dbc1b8b2a2")
         XCTAssertEqual(pin["local_fixture_path"] as? String, "mobile-client-api-v1.json")
+        XCTAssertTrue((pin["local_fixture_projection"] as? String)?.contains("iOS-specific") == true)
         XCTAssertEqual(pin["local_fixture_blob_sha"] as? String, "054f9505ff11ba3eb6171751567b4e18d1472db0")
         XCTAssertEqual(gitBlobSHA(openAPI), pin["openapi_blob_sha"] as? String)
         XCTAssertEqual(gitBlobSHA(upstreamFixtures), pin["fixtures_blob_sha"] as? String)
@@ -599,8 +600,14 @@ final class GhifMobileAPIClientTests: XCTestCase {
         }
         let localPushRequest = try XCTUnwrap(localEntries.first { $0["name"] as? String == "push-token-register-request" })
         let upstreamPushRequest = try XCTUnwrap(upstreamEntries.first { $0["name"] as? String == "push-token-register-request" })
+        let localPushResponse = try XCTUnwrap(localEntries.first { $0["name"] as? String == "push-token-register-response" })
+        let localPushList = try XCTUnwrap(localEntries.first { $0["name"] as? String == "push-token-list-response" })
         XCTAssertEqual((localPushRequest["body"] as? [String: Any])?["platform"] as? String, "ios")
         XCTAssertEqual((upstreamPushRequest["body"] as? [String: Any])?["platform"] as? String, "android")
+        XCTAssertEqual(((localPushResponse["body"] as? [String: Any])?["registration"] as? [String: Any])?["platform"] as? String, "ios")
+        let localRegistrations = ((localPushList["body"] as? [String: Any])?["registrations"] as? [[String: Any]]) ?? []
+        XCTAssertFalse(localRegistrations.isEmpty)
+        XCTAssertTrue(localRegistrations.allSatisfy { $0["platform"] as? String == "ios" })
     }
 
     func testPushTokenLifecycleUsesAuthenticatedDeviceScopedRoutesAndDoesNotReturnToken() async throws {
