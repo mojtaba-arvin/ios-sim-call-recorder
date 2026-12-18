@@ -152,38 +152,55 @@ public actor GhifMobileAPIClient {
     public func logoutCurrentSession() async throws {
         let logoutGeneration = credentialGeneration
         var remoteFailure: Error?
+        var credentialsInvalidated = false
         for provider in [GhifPushTokenProvider.apns, .fcm] {
-            guard credentialGeneration == logoutGeneration else {
-                throw GhifMobileAPIError.sessionChanged
+            guard try isLogoutGenerationCurrent(logoutGeneration) else {
+                credentialsInvalidated = true
+                remoteFailure = GhifMobileAPIError.notAuthenticated
+                break
             }
             do {
                 try await revokePushToken(provider: provider)
             } catch {
-                guard credentialGeneration == logoutGeneration else {
-                    throw GhifMobileAPIError.sessionChanged
+                guard try isLogoutGenerationCurrent(logoutGeneration) else {
+                    credentialsInvalidated = true
+                    remoteFailure = error
+                    break
                 }
                 if remoteFailure == nil { remoteFailure = error }
             }
         }
-        guard credentialGeneration == logoutGeneration else {
-            throw GhifMobileAPIError.sessionChanged
-        }
-        do {
-            let response = try await authenticatedRequest(
-                path: "v1/auth/logout",
-                method: .post
-            )
-            guard credentialGeneration == logoutGeneration else {
-                throw GhifMobileAPIError.sessionChanged
+        if !credentialsInvalidated {
+            do {
+                guard try isLogoutGenerationCurrent(logoutGeneration) else {
+                    credentialsInvalidated = true
+                    remoteFailure = GhifMobileAPIError.notAuthenticated
+                    throw GhifMobileAPIError.notAuthenticated
+                }
+                let response = try await authenticatedRequest(
+                    path: "v1/auth/logout",
+                    method: .post
+                )
+                guard try isLogoutGenerationCurrent(logoutGeneration) else {
+                    credentialsInvalidated = true
+                    remoteFailure = GhifMobileAPIError.notAuthenticated
+                    throw GhifMobileAPIError.notAuthenticated
+                }
+                try requireStatus(response, expected: 204)
+            } catch {
+                guard try isLogoutGenerationCurrent(logoutGeneration) else {
+                    credentialsInvalidated = true
+                    remoteFailure = error
+                    // A missing credential set means this session was invalidated,
+                    // not replaced; the UI must complete local sign-out.
+                    breakLogout: do { breakLogout }
+                }
+                if !credentialsInvalidated, remoteFailure == nil {
+                    remoteFailure = error
+                }
             }
-            try requireStatus(response, expected: 204)
-        } catch {
-            if credentialGeneration != logoutGeneration {
-                throw GhifMobileAPIError.sessionChanged
-            }
-            if remoteFailure == nil { remoteFailure = error }
         }
-        if credentialGeneration == logoutGeneration {
+        if !credentialsInvalidated {
             do {
                 try credentialStore.clear()
             } catch {
@@ -194,6 +211,22 @@ public actor GhifMobileAPIClient {
             refreshTaskGeneration = nil
         }
         if let remoteFailure { throw remoteFailure }
+    }
+
+    /// Returns false when this generation was invalidated and no replacement
+    /// credentials remain. A different live credential set is a new session.
+    private func isLogoutGenerationCurrent(_ generation: UInt64) throws -> Bool {
+        guard credentialGeneration != generation else { return true }
+        do {
+            if try credentialStore.load() != nil {
+                throw GhifMobileAPIError.sessionChanged
+            }
+        } catch let error as GhifMobileAPIError {
+            throw error
+        } catch {
+            throw GhifMobileAPIError.credentialStoreFailure
+        }
+        return false
     }
 
     public func listDevices() async throws -> [GhifDevice] {

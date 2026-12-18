@@ -741,6 +741,25 @@ final class GhifMobileAPIClientTests: XCTestCase {
         XCTAssertNil(try store.load())
     }
 
+    func testLogoutCompletesLocalSignOutWhenRefreshInvalidatesExpiredCredentials() async throws {
+        let store = MemoryGhifCredentialStore(try credentials(expiry: fixedNow))
+        let transport = StubGhifTransport(responses: [
+            GhifHTTPResponse(statusCode: 401)
+        ])
+        let api = try client(transport: transport, store: store)
+
+        do {
+            try await api.logoutCurrentSession()
+            XCTFail("An expired session rejected by refresh must report the authentication failure.")
+        } catch {
+            XCTAssertEqual(error as? GhifMobileAPIError, .unauthorized)
+        }
+
+        XCTAssertNil(try store.load())
+        let requests = await transport.recordedRequests()
+        XCTAssertEqual(requests.map(\\.url.path), ["/v1/auth/refresh"])
+    }
+
     func testLogoutReportsCredentialClearFailureAndPreservesStoredCredentials() async throws {
         let stored = try credentials()
         let store = MemoryGhifCredentialStore(stored, failClear: true)
