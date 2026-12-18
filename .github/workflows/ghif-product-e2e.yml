@@ -20,7 +20,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ghif-local-product-ios-e2e-${{ github.event.pull_request.number || github.ref }}
+  group: ghif-local-product-ios-e2e-${{ github.event.pull_request.number || github.ref }}-${{ github.event.pull_request.head.sha || github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -37,7 +37,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: mojtaba-arvin/ghif
-          ref: 69040337932ed03c3c9a0d14cb58d002dbd10b60
+          ref: 1aed45100f3456c390b5fecf1990aee5f6a16c3b
           path: ghif
           persist-credentials: false
 
@@ -45,7 +45,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: mojtaba-arvin/voxpipe
-          ref: 644d3b4e735f0fc76cc3ec160d298f861147321f
+          ref: a42a19eaa6271378cf425f56fbcc7a839c4a8c00
           path: voxpipe
           persist-credentials: false
 
@@ -53,6 +53,9 @@ jobs:
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
         with:
           python-version: "3.11"
+
+      - name: Run GHif build-guardrail, diagnostic and redaction unit tests
+        run: python3 -m unittest discover -s scripts/tests -p 'test_ghif*.py' -v
 
       - name: Set up Docker Desktop on the Intel macOS runner
         timeout-minutes: 25
