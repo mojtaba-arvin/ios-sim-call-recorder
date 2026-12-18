@@ -604,7 +604,7 @@ final class GhifMobileAPIClientTests: XCTestCase {
         let localPushList = try XCTUnwrap(localEntries.first { $0["name"] as? String == "push-token-list-response" })
         XCTAssertEqual((localPushRequest["body"] as? [String: Any])?["platform"] as? String, "ios")
         XCTAssertEqual((upstreamPushRequest["body"] as? [String: Any])?["platform"] as? String, "android")
-        XCTAssertEqual(((localPushResponse["body"] as? [String: Any])?["registration"] as? [String: Any])?["platform"] as? String, "ios")
+        XCTAssertEqual((localPushResponse["body"] as? [String: Any])?["platform"] as? String, "ios")
         let localRegistrations = ((localPushList["body"] as? [String: Any])?["registrations"] as? [[String: Any]]) ?? []
         XCTAssertFalse(localRegistrations.isEmpty)
         XCTAssertTrue(localRegistrations.allSatisfy { $0["platform"] as? String == "ios" })
