@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from scripts.ios import capture_ghif_product_e2e_diagnostics as diagnostics
+from scripts.ios import prepare_ghif_product_backend as prepare
 from scripts.ios import run_ghif_product_backend as backend
 from scripts.ios import start_ghif_product_backend as starter
 
@@ -41,6 +42,24 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertIn("run_ghif_product_backend.py prepare", workflow)
         self.assertIn("run_ghif_product_backend.py start", workflow)
         self.assertIn("capture_ghif_product_e2e_diagnostics.py", workflow)
+
+    def test_pinned_ghif_dockerfile_uses_bounded_parallel_go_compilation(self) -> None:
+        dockerfile_source = (
+            "RUN mkdir -p /out/tmp /out/independent && chown 65532:65532 /out/tmp && \\\n"
+            "    GOGC=off GOMAXPROCS=1 GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif ./cmd/ghif && \\\n"
+            "    GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif-worker ./cmd/ghif-worker && \\\n"
+            "    GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif-healthcheck ./cmd/ghif-healthcheck && \\\n"
+            "    GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif-tombstones ./cmd/ghif-tombstones\\n"
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            dockerfile = Path(temporary) / "Dockerfile"
+            dockerfile.write_text(dockerfile_source, encoding="utf-8")
+            prepare.patch_ghif_dockerfile(dockerfile)
+            patched = dockerfile.read_text(encoding="utf-8")
+        self.assertIn("export GOGC=100 GOMAXPROCS=2", patched)
+        self.assertNotIn("GOGC=off", patched)
+        self.assertEqual(patched.count("go build -p 2"), 4)
+        self.assertIn("./cmd/ghif-tombstones", patched)
 
     def test_startup_runner_terminates_process_group_at_inner_deadline(self) -> None:
         process = Mock()
