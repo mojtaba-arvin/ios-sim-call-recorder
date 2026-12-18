@@ -27,6 +27,11 @@ jobs:
   live-ios-product-e2e:
     runs-on: macos-15-intel
     timeout-minutes: 90
+    env:
+      GHIF_SOURCE_SHA: b4edef1926510140d1d6d5641a4515c8093386f0
+      GHIF_MAIN_SHA: ff0e8c7dde98237f128829cb3bccd538a1deffba
+      GHIF_API_IMAGE: ghcr.io/mojtaba-arvin/ghif-api@sha256:574a663eb01fcb33a4c166ca599a4f9df899c07391af0dce14470236eb8946d5
+      GHIF_WORKER_IMAGE: ghcr.io/mojtaba-arvin/ghif-worker@sha256:fb2227408f8aff5789a05e504752391731dcbbbe91f3b1fdc937087be5e1bec2
     steps:
       - name: Check out iOS application
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -37,7 +42,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: mojtaba-arvin/ghif
-          ref: ff0e8c7dde98237f128829cb3bccd538a1deffba
+          ref: ${{ env.GHIF_SOURCE_SHA }}
           path: ghif
           persist-credentials: false
 
@@ -77,6 +82,27 @@ jobs:
           docker info
           docker compose version
 
+      - name: Pull and verify attested GHif API and worker images
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          docker pull "$GHIF_API_IMAGE"
+          docker pull "$GHIF_WORKER_IMAGE"
+          for image in "$GHIF_API_IMAGE" "$GHIF_WORKER_IMAGE"; do
+            repo_digests="$(docker image inspect "$image" --format '{{range .RepoDigests}}{{println .}}{{end}}')"
+            grep -Fx "$image" <<< "$repo_digests"
+            image_revision="$(docker image inspect "$image" --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}')"
+            test "$image_revision" = "$GHIF_SOURCE_SHA"
+          done
+          {
+            echo "## Attested GHif runtime images"
+            echo "- Protected GHif main: `$GHIF_MAIN_SHA` (docs-only child of the image source revision)"
+            echo "- Runtime source revision: `$GHIF_SOURCE_SHA`"
+            echo "- API image: `$GHIF_API_IMAGE`"
+            echo "- Worker image: `$GHIF_WORKER_IMAGE`"
+            echo "- Provenance and SBOM: GHif publish run #50263493482"
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Expose GitHub runtime credentials for BuildKit
         uses: crazy-max/ghaction-github-runtime@3cb05d89e1f492524af3d41a1c98c83bc3025124 # v3.1.0
 
@@ -89,7 +115,7 @@ jobs:
       - name: Bound MinIO readiness and configure PR-scoped BuildKit caches
         run: python3 -m py_compile scripts/ios/patch_ghif_minio_readiness.py && python3 scripts/ios/patch_ghif_minio_readiness.py
 
-      - name: Build integrated GHif and VoxPipe images
+      - name: Build VoxPipe images against attested GHif images
         timeout-minutes: 45
         env:
           GHIF_PRODUCT_E2E: "1"
