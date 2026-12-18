@@ -47,6 +47,16 @@ class StableMatrixCheckTests(unittest.TestCase):
             "ios_ci",
         )
 
+    def test_xcode_cache_is_runner_versioned_and_discards_sdk_sensitive_modules(self) -> None:
+        self.assertIn("macos-15-${{ env.ImageVersion }}-deriveddata-", self.workflow)
+        restore = self.workflow.index("Restore Xcode DerivedData")
+        discard = self.workflow.index("Discard SDK-sensitive compiler module caches")
+        simulator = self.workflow.index("Resolve required simulator destination")
+        self.assertLess(restore, discard)
+        self.assertLess(discard, simulator)
+        self.assertIn('rm -rf "$RUNNER_TEMP/DerivedData/ModuleCache.noindex"', self.workflow)
+        self.assertIn('rm -rf "$RUNNER_TEMP/DerivedData/Build/Intermediates.noindex/PrecompiledHeaders"', self.workflow)
+
     def test_required_jobs_remain_fail_safe_on_workflow_changes(self) -> None:
         classifier = (ROOT / "scripts" / "classify_ci.py").read_text(encoding="utf-8")
         self.assertIn('path.startswith(".github/workflows/")', classifier)

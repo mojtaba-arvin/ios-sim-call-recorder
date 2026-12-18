@@ -230,6 +230,13 @@ jobs:
         with:
           path: ${{ runner.temp }}/DerivedData
           key: macos-15-${{ env.ImageVersion }}-deriveddata-${{ steps.xcode-version.outputs.version }}-${{ hashFiles('project.yml', 'project.ghif.yml', 'Packages/**/Package.swift', 'Packages/**/*.swift', 'Apps/**/*.swift') }}
+      - name: Discard SDK-sensitive compiler module caches
+        if: needs.classify.outputs.ios_ci == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/DerivedData/ModuleCache.noindex"
+          rm -rf "$RUNNER_TEMP/DerivedData/Build/Intermediates.noindex/PrecompiledHeaders"
       - name: Resolve required simulator destination
         if: needs.classify.outputs.ios_ci == 'true'
         id: simulator
