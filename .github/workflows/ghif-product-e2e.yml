@@ -223,16 +223,22 @@ jobs:
             --output "$SANITIZED_LOG"
           exit "$status"
 
-      - name: Capture sanitized integrated backend diagnostics on failure
+      - name: Capture bounded Docker diagnostics on failure
         if: failure()
-        env:
-          GHIF_PRODUCT_E2E: "1"
-          GHIF_PRODUCT_E2E_CACHE_SCOPE: pr-${{ github.event.pull_request.number || github.run_id }}
         run: |
-          python3 scripts/ios/capture_ghif_product_e2e_diagnostics.py \
-            --compose-directory ghif \
-            --output "$RUNNER_TEMP/ghif-ios-worker-diagnostics.log" \
-            --fixture Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json || true
+          RAW_LOG="$RUNNER_TEMP/ghif-ios-worker-diagnostics.raw.log"
+          if ! python3 scripts/ios/capture_ghif_product_e2e_diagnostics.py \
+            --compose-dir "$GITHUB_WORKSPACE/ghif" \
+            --output "$RAW_LOG"; then
+            printf '%s\\n' "Docker diagnostic capture failed; raw output will not be uploaded." > "$RAW_LOG"
+          fi
+          python3 scripts/ios/sanitize_ghif_product_e2e_log.py \
+            --raw "$RAW_LOG" \
+            --fixture Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json \
+            --output "$RUNNER_TEMP/ghif-ios-worker-diagnostics.log" || {
+              rm -f "$RUNNER_TEMP/ghif-ios-worker-diagnostics.log"
+              echo "Sanitization failed; diagnostic artifact withheld."
+            }
 
       - name: Upload sanitized iOS E2E evidence
         if: always()
