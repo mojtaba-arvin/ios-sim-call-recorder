@@ -26,9 +26,9 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
             workflow,
         )
         self.assertIn("cancel-in-progress: true", workflow)
-        self.assertIn("timeout-minutes: 30", workflow)
+        self.assertIn("timeout-minutes: 45", workflow)
         self.assertIn("timeout-minutes: 8", workflow)
-        self.assertIn('GHIF_PRODUCT_BUILD_TIMEOUT_SECONDS: "1680"', workflow)
+        self.assertIn('GHIF_PRODUCT_BUILD_TIMEOUT_SECONDS: "2400"', workflow)
         self.assertIn('GHIF_PRODUCT_START_TIMEOUT_SECONDS: "420"', workflow)
         self.assertIn("crazy-max/ghaction-github-runtime@", workflow)
         self.assertIn("docker/setup-buildx-action@", workflow)
