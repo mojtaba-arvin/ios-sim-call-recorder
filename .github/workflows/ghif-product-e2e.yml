@@ -34,7 +34,7 @@ jobs:
     timeout-minutes: 90
     env:
       GHIF_SOURCE_SHA: b4edef1926510140d1d6d5641a4515c8093386f0
-      GHIF_MAIN_SHA: ff0e8c7dde98237f128829cb3bccd538a1deffba
+      GHIF_MAIN_SHA: fe500ab164b3009c1d7e498e0084e0048ec56125
       GHIF_API_IMAGE: ghcr.io/mojtaba-arvin/ghif-api@sha256:574a663eb01fcb33a4c166ca599a4f9df899c07391af0dce14470236eb8946d5
       GHIF_WORKER_IMAGE: ghcr.io/mojtaba-arvin/ghif-worker@sha256:fb2227408f8aff5789a05e504752391731dcbbbe91f3b1fdc937087be5e1bec2
     steps:
@@ -55,7 +55,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: mojtaba-arvin/voxpipe
-          ref: 140be68e2150ebef95d5a90f882c691bd0b8619b
+          ref: ecbd57b7facc2a7249e8ab613c44d72021897cb6
           path: voxpipe
           persist-credentials: false
 
@@ -101,7 +101,7 @@ jobs:
           done
           {
             echo "## Attested GHif runtime images"
-            echo "- Protected GHif main: `$GHIF_MAIN_SHA` (docs-only child of the image source revision)"
+            echo "- Protected GHif main: `$GHIF_MAIN_SHA` (current protected main includes release-workflow, documentation, and test-only updates; immutable runtime images remain pinned to their exact source revision)"
             echo "- Runtime source revision: `$GHIF_SOURCE_SHA`"
             echo "- API image: `$GHIF_API_IMAGE`"
             echo "- Worker image: `$GHIF_WORKER_IMAGE`"
