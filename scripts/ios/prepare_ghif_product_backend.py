@@ -18,6 +18,25 @@ def verify_ghif_dockerfile(path: Path) -> None:
         raise SystemExit("Pinned GHif Dockerfile build graph changed; review its compiler resource limits before building.")
 
 
+def build_services(product_dev) -> None:
+    if product_dev.pinned_ghif_images_enabled():
+        expected = (
+            "voxpipe-postgres",
+            "voxpipe-bootstrap",
+            "voxpipe-api",
+            "voxpipe-worker",
+            "voxpipe-model-init",
+            "voxpipe-workflow-worker",
+        )
+        services = tuple(product_dev.VOXPIPE_BUILD_SERVICES)
+        if services != expected:
+            raise SystemExit("Pinned GHif image mode requires the exact six-service VoxPipe build set.")
+        print("Using attested immutable GHif API/worker images; building only the pinned VoxPipe services.", flush=True)
+        product_dev.compose("build", *services)
+        return
+    product_dev.compose("build", "--parallel")
+
+
 def main() -> int:
     ghif_root = Path(os.environ.get("GHIF_PRODUCT_CHECKOUT", "ghif")).resolve()
     dockerfile = ghif_root / "Dockerfile"
@@ -35,9 +54,9 @@ def main() -> int:
     product_dev.write_environment_file()
     product_dev.ensure_minio_image()
     product_dev.compose("config", "--quiet", capture_output=True)
-    print("Compose configuration validated; building the exact checked-out GHif/VoxPipe services with PR-scoped BuildKit cache.", flush=True)
-    product_dev.compose("build", "--parallel")
-    print("Integrated GHif/VoxPipe image build completed.", flush=True)
+    print("Compose configuration validated; building the exact checked-out product services with PR-scoped BuildKit cache.", flush=True)
+    build_services(product_dev)
+    print("Integrated GHif/VoxPipe image preparation completed.", flush=True)
     return 0
 
 
