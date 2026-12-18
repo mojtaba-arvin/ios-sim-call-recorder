@@ -40,9 +40,9 @@ The complete live inventory has 16 open issues:
 The complete inventory before this documentation PR contained six refs and one open PR. This documentation PR adds a seventh active ref; the two open PR heads are #292 and #312 (this roadmap refresh):
 - `main` — retain.
 - `feat/issue-248-push-token-client` — active PR #292; verify automatic deletion after merge.
-- `fix/issue-301-release-preflight-concurrency` — its useful workflow/test content is byte-identical to PR #292; retire through Gateway GH-005 after #292 merges.
-- `fix/pin-ghif-product-e2e-images` — its 2026-12-17 roadmap snapshot is superseded by this current reconciliation; retire only after this documentation PR merges.
-- `perf/issue-304-ghif-product-e2e-ci` — useful backend/diagnostic changes and the SDK-sensitive Xcode cache purge are integrated or superseded by #292; the unsafe GHif compiler override remains excluded. Retire after #292 merges.
+- `fix/issue-301-release-preflight-concurrency` — all useful workflow/test changes are included in PR #292 (which also adds the SDK-sensitive cache purge); no unique file content is expected to remain after #292 merges.
+- `fix/pin-ghif-product-e2e-images` — its code/tests are identical to or superseded by PR #292; its only remaining unique content is the 2026-12-17 roadmap snapshot, replaced by this PR #312 reconciliation. Retire only after #312 merges.
+- `perf/issue-304-ghif-product-e2e-ci` — all useful backend/diagnostic/CI changes are included in PR #292 or superseded by its newer implementation; the SDK-sensitive Xcode cache purge is included and the unsafe GHif compiler override remains excluded. Retire after #292 merges.
 - `test/issue-295-retest-ghif-product-e2e-current-voxpipe` — its old VoxPipe pin is superseded by the current protected-main pin in #292; retire after #292 merges.
 - `docs/issue-200-roadmap-2026-12-18` — active PR #312; retain until merged.
 
