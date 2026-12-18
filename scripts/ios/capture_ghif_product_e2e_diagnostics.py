@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Capture bounded Docker Compose diagnostics for the GHif/VoxPipe iOS E2E."""
+"""Capture bounded Docker diagnostics for the GHif/VoxPipe iOS E2E."""
 
 from __future__ import annotations
 
 import argparse
+import re
 import subprocess
 from pathlib import Path
 from typing import Sequence
@@ -18,6 +19,16 @@ _SERVICES = (
     "voxpipe-worker",
     "voxpipe-workflow-worker",
 )
+_CONTAINER_ID = re.compile(r"^[0-9a-f]{12,64}$")
+_CONTAINER_FORMAT = '{{.ID}}|{{.Names}}|{{.Status}}|{{.Label "com.docker.compose.service"}}'
+_INSPECT_FORMAT = (
+    'name={{.Name}} service={{index .Config.Labels "com.docker.compose.service"}} '
+    "status={{.State.Status}} exit_code={{.State.ExitCode}} "
+    "oom_killed={{.State.OOMKilled}} restart_count={{.RestartCount}} "
+    "started_at={{.State.StartedAt}} finished_at={{.State.FinishedAt}} "
+    "{{if .State.Health}}health={{.State.Health.Status}}{{else}}health=not-configured{{end}}"
+)
+_LOG_TAIL_LINES = 240
 
 
 def _text(value: str | bytes | None) -> str:
@@ -62,68 +73,64 @@ def run_bounded(
     return "\n".join(lines)
 
 
-def capture_diagnostics(compose_dir: Path, per_command_timeout: int, logs_timeout: int) -> str:
-    compose = [
-        "docker",
-        "compose",
-        "--env-file",
-        ".env.product.local",
-        "-f",
-        "compose.product.yaml",
-    ]
-    sections = [
-        run_bounded(
-            "Compose service snapshot",
-            [*compose, "ps", "-a"],
-            cwd=compose_dir,
-            timeout=per_command_timeout,
-        ),
-        run_bounded(
-            "PostgreSQL and application service logs",
-            [
-                *compose,
-                "logs",
-                "--no-color",
-                "--timestamps",
-                "--tail=240",
-                *_SERVICES,
-            ],
-            cwd=compose_dir,
-            timeout=logs_timeout,
-        ),
-    ]
+def _container_rows(snapshot: str) -> list[tuple[str, str, str, str]]:
+    rows: list[tuple[str, str, str, str]] = []
+    for line in snapshot.splitlines():
+        fields = line.split("|", 3)
+        if len(fields) != 4:
+            continue
+        container_id, name, status, service = (field.strip() for field in fields)
+        if _CONTAINER_ID.fullmatch(container_id) and service in _SERVICES:
+            rows.append((container_id, name, status, service))
+    return rows
 
-    inspect_format = (
-        "service={{.Name}} status={{.State.Status}} exit_code={{.State.ExitCode}} "
-        "oom_killed={{.State.OOMKilled}} restart_count={{.RestartCount}} "
-        "started_at={{.State.StartedAt}} finished_at={{.State.FinishedAt}} "
-        "health={{if .State.Health}}{{.State.Health.Status}}{{else}}not-configured{{end}}"
+
+def capture_diagnostics(compose_dir: Path, per_command_timeout: int, logs_timeout: int) -> str:
+    # Query Docker directly. Docker Compose CLI commands repeatedly hung on the
+    # Intel runner during the OTP failure, preventing collection of DB logs.
+    snapshot = run_bounded(
+        "Docker Compose service snapshot",
+        [
+            "docker",
+            "ps",
+            "-a",
+            "--no-trunc",
+            "--filter",
+            "label=com.docker.compose.project=ghif-product",
+            "--format",
+            _CONTAINER_FORMAT,
+        ],
+        cwd=compose_dir,
+        timeout=per_command_timeout,
     )
-    for service in _SERVICES:
-        lookup = run_bounded(
-            f"Find container for {service}",
-            [*compose, "ps", "-aq", service],
-            cwd=compose_dir,
-            timeout=per_command_timeout,
+    rows = _container_rows(snapshot)
+    sections = [snapshot]
+
+    container_ids = list(dict.fromkeys(row[0] for row in rows))
+    if container_ids:
+        sections.append(
+            run_bounded(
+                "Container lifecycle state",
+                ["docker", "inspect", f"--format={_INSPECT_FORMAT}", *container_ids],
+                cwd=compose_dir,
+                timeout=per_command_timeout,
+            )
         )
-        sections.append(lookup)
-        container_ids = [
-            line.strip()
-            for line in lookup.splitlines()
-            if line.strip() and not line.startswith("===") and not line.startswith("timeout_seconds=")
-            and not line.startswith("exit_code=") and not line.startswith("command ")
-        ]
-        if container_ids:
+
+    for service in _SERVICES:
+        service_rows = [row for row in rows if row[3] == service]
+        if not service_rows:
+            sections.append(f"=== Container logs for {service} ===\ncontainer=missing")
+            continue
+        for container_id, name, _status, _service in service_rows:
             sections.append(
                 run_bounded(
-                    f"Container lifecycle state for {service}",
-                    ["docker", "inspect", f"--format={inspect_format}", container_ids[0]],
+                    f"Container logs for {service} ({name})",
+                    ["docker", "logs", "--timestamps", f"--tail={_LOG_TAIL_LINES}", container_id],
                     cwd=compose_dir,
-                    timeout=per_command_timeout,
+                    timeout=logs_timeout,
                 )
             )
-        else:
-            sections.append(f"=== Container lifecycle state for {service} ===\ncontainer=missing")
 
     sections.extend(
         [
@@ -148,8 +155,8 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--compose-dir", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--timeout-seconds", type=int, default=20)
-    parser.add_argument("--logs-timeout-seconds", type=int, default=45)
+    parser.add_argument("--timeout-seconds", type=int, default=15)
+    parser.add_argument("--logs-timeout-seconds", type=int, default=20)
     args = parser.parse_args()
 
     if args.timeout_seconds < 1 or args.logs_timeout_seconds < 1:
@@ -163,7 +170,7 @@ def main() -> int:
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(output, encoding="utf-8")
     args.output.chmod(0o600)
-    print("Captured bounded Docker diagnostics; sanitization follows.")
+    print("Captured bounded Docker daemon diagnostics; sanitization follows.")
     return 0
 
 
