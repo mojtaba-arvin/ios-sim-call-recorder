@@ -651,6 +651,29 @@ final class GhifMobileAPIClientTests: XCTestCase {
         })
     }
 
+    func testPushTokenListRejectsUnknownFieldsAtEveryResponseLevel() async throws {
+        var topLevelBody = try fixtureBody("push-token-list-response")
+        topLevelBody["unexpected_token"] = "must-not-be-accepted"
+
+        var nestedBody = try fixtureBody("push-token-list-response")
+        var registrations = try XCTUnwrap(nestedBody["registrations"] as? [[String: Any]])
+        registrations[0]["token"] = "must-not-be-accepted"
+        nestedBody["registrations"] = registrations
+
+        for body in [topLevelBody, nestedBody] {
+            let transport = StubGhifTransport(responses: [
+                try fixtureResponse("push-token-list-response", bodyOverride: body)
+            ])
+            let api = try client(transport: transport)
+            do {
+                _ = try await api.listPushTokenRegistrations()
+                XCTFail("Unknown push-token response fields must be rejected.")
+            } catch {
+                XCTAssertEqual(error as? GhifMobileAPIError, .invalidResponse)
+            }
+        }
+    }
+
     func testPushTokenRevocationSurfacesDeviceBindingConflict() async throws {
         let transport = StubGhifTransport(responses: [GhifHTTPResponse(statusCode: 409)])
         let api = try client(transport: transport, store: MemoryGhifCredentialStore(try credentials()))

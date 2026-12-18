@@ -704,4 +704,18 @@ public struct GhifPushTokenRegistration: Decodable, Sendable {
 
 struct GhifPushTokenRegistrationList: Decodable {
     let registrations: [GhifPushTokenRegistration]
+
+    private enum CodingKeys: String, CodingKey, CaseIterable {
+        case registrations
+    }
+
+    init(from decoder: Decoder) throws {
+        let dynamic = try decoder.container(keyedBy: GhifAPIDynamicCodingKey.self)
+        let allowed = Set(CodingKeys.allCases.map(\\.rawValue))
+        guard dynamic.allKeys.allSatisfy({ allowed.contains($0.stringValue) }) else {
+            throw GhifMobileAPIModelError.unknownResponseFields
+        }
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        registrations = try container.decode([GhifPushTokenRegistration].self, forKey: .registrations)
+    }
 }
