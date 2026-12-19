@@ -160,7 +160,7 @@ jobs:
           PY
           (cd "$RUNNER_TEMP/voxpipe-ci-image-bundle" && sha256sum images.tar manifest.json > SHA256SUMS)
           tar -czf "$GITHUB_WORKSPACE/dist/voxpipe-ci-image-bundle.tar.gz" -C "$RUNNER_TEMP" voxpipe-ci-image-bundle
-          sha256sum "$GITHUB_WORKSPACE/dist/voxpipe-ci-image-bundle.tar.gz" > "$GITHUB_WORKSPACE/dist/voxpipe-ci-image-bundle.tar.gz.sha256"
+          (cd "$GITHUB_WORKSPACE/dist" && sha256sum voxpipe-ci-image-bundle.tar.gz > voxpipe-ci-image-bundle.tar.gz.sha256)
 
       - name: Attest the exact-source VoxPipe image bundle
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
