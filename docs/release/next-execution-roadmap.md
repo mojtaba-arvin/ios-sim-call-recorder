@@ -1,7 +1,7 @@
 # Release Readiness Roadmap — Post PR #52
 
 **Status date:** 2026-12-19  
-**Release status:** LOCAL COMPANION SOFTWARE BASELINE COMPLETE; optional Ghif client integration is now in clean-history replacement PR #314 at head a90cd0b11a7431dc5b6660729cdd0e5a3a74a430; its exact-head Release Preflight and product E2E are running, and independent human security review remains tracked in #313. Publisher-operated signing/export/installation, cloud/Twilio staging, market/carrier and native SIM/accessory research remain separate owner-controlled or deferred tracks; they do not block offline local-companion software.  
+**Release status:** LOCAL COMPANION SOFTWARE BASELINE COMPLETE; optional Ghif client integration is now in clean-history replacement PR #314 at head eb01d3011e3753f620c823d141ebb229a93e9cfe; exact-head Release Preflight #50432881054 is queued and product E2E #50432881056 is pending. Independent human security review remains required under #313. Publisher-operated signing/export/installation, cloud/Twilio staging, market/carrier and native SIM/accessory research remain separate owner-controlled or deferred tracks; they do not block offline local-companion software.  
 ## Live reconciliation — 2026-12-19
 
 This is the current execution snapshot and supersedes the older dated snapshots below. Refresh it again after PR #314 merges and branch cleanup completes.
@@ -9,9 +9,9 @@ This is the current execution snapshot and supersedes the older dated snapshots 
 ### Verified mainline and active integration
 
 - Protected `main` is `1eb538954cf1a15a830e286c40ac45c6503a6966` after PR #311 merged. PR #311 adds the optional `gateway_request_id` input and request-first run naming; it does not grant workflow write permissions.
-- The sole product integration PR is #314, `feat/issue-248-push-token-client-rebuild`, current head `a90cd0b11a7431dc5b6660729cdd0e5a3a74a430`. It is based directly on main with one owner-authored commit and an identical 26-file tree to the superseded #292. PR #292 is closed; its old branch is retained only until GH-005 transfer/deletion. Repository review policy is unchanged: this credential/session and device-token privacy change is high risk and requires an actual independent human review, tracked in #313.
-- Exact-head Release Preflight [#50431835112](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/50431835112) on replacement head `a90cd0b11a7431dc5b6660729cdd0e5a3a74a430` has passed commit-message, commit-identity, change-scope, repository-policy, PostgreSQL 16/17, Terraform, audio-analyzer and Swift-core checks; iPhone 16 and iPhone 16 Pro XCTest remain in progress. Product E2E [#50431835137](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/50431835137) is in progress. The old PR #292 E2E runs #50429708161, #50430315157 and #50431298998 are now cancelled; old Release Preflight #50431298940 remains in progress under cancellation request #9161. The preceding completed E2E [#50362588084](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/50362588084) failed at the local OTP challenge; sanitized artifact [#17259634421](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/50362588084/artifacts/17259634421) showed Docker daemon commands timing out but contained no PostgreSQL container logs, so the root cause remains unresolved under #299. Bootstrap adoption verification has not yet been observed on the replacement head.
-- Gateway GH-022 request #9154 succeeded: exact target installation 189590100 is verified with actions:write, contents:write, pull_requests:write, administration:read and issues:read. GH-002 requests #9157/#9158/#9160/#9161 were accepted; three old E2E runs are terminal-cancelled and the old Release Preflight cancellation remains pending. Manual-review reconciliation request #9162 has been dispatched. Actual GH-001 exact-PR-head dispatch correlation remains open under #303.
+- The sole product integration PR is #314, `feat/issue-248-push-token-client-rebuild`, current head `eb01d3011e3753f620c823d141ebb229a93e9cfe`. It is based directly on main with two owner-authored commits. The initial clean snapshot reproduced #292's 26-file tree; the final policy audit corrected two documentation files so independent human review remains required for high-risk changes. PR #292 is closed; its old branch is pending GH-005 discard. Repository review policy is unchanged.
+- Exact-head Release Preflight [#50432881054](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/50432881054) is queued and product E2E [#50432881056](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/50432881056) is pending on final replacement head `eb01d3011e3753f620c823d141ebb229a93e9cfe`. The prior product-code E2E [#50431835137](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/50431835137) passed Docker Desktop/runtime verification, attested GHif image pull, Buildx setup and MinIO readiness before building VoxPipe images; it is not substituted for the new exact-head run. Old PR #292 E2E runs #50429708161, #50430315157 and #50431298998 are cancelled; old Release Preflight #50431298940 is terminal with Xcode jobs cancelled and the expected commit-identity policy failure. The preceding completed E2E [#50362588084](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/50362588084) failed at the local OTP challenge; sanitized artifact [#17259634421](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/50362588084/artifacts/17259634421) showed Docker daemon commands timing out but contained no PostgreSQL container logs, so the root cause remains unresolved under #299. Bootstrap adoption verification has not yet been observed on the final head.
+- Gateway GH-022 request #9154 succeeded: target installation 189590100 is verified with actions:write, contents:write, pull_requests:write, administration:read and issues:read. GH-002 requests #9157/#9158/#9160/#9161 reached terminal cancellation/readback; manual-review reconciliation #9162 is running. GH-005 #9163 deleted fix/issue-301 with 404 readback; requests #9164/#9165/#9166 and #9167 are queued for the remaining superseded refs. Actual GH-001 exact-PR-head dispatch correlation remains open under #303.
 
 ### Product and Ghif boundary
 
@@ -37,24 +37,24 @@ The complete live inventory has 17 open issues:
 
 ### Branch lifecycle snapshot
 
-The live inventory on 2026-12-19 contains eight branch refs and two open PR heads: #314 and #312 (this roadmap refresh):
+The live inventory on 2026-12-19 contains seven branch refs and two open PR heads: #314 and #312 (this roadmap refresh):
 - `main` — retain.
 - `feat/issue-248-push-token-client-rebuild` — active PR #314; retain until merged.
-- `feat/issue-248-push-token-client` — closed PR #292; its complete tree is identical to PR #314. Retire through GH-005 after all old-branch workflows are terminal.
-- `fix/issue-301-release-preflight-concurrency` — its older concurrency implementation and test are superseded by PR #314's exact event-aware concurrency group; no unique useful content remains.
-- `fix/pin-ghif-product-e2e-images` — code/tests are identical to or superseded by PR #314; its old roadmap snapshot is superseded by PR #312. No unique useful content remains.
-- `perf/issue-304-ghif-product-e2e-ci` — all useful backend/diagnostic/CI changes are included in or superseded by PR #314; the SDK-sensitive Xcode cache purge is included and the unsafe GHif compiler override remains excluded.
-- `test/issue-295-retest-ghif-product-e2e-current-voxpipe` — its old VoxPipe/image workflow is superseded by PR #314's current source pin and build flow.
+- `feat/issue-248-push-token-client` — closed PR #292; old branch has no active workflows and is queued for GH-005 discard under request #9167. The replacement preserves product/CI content and corrects two obsolete review-policy statements.
+- `fix/issue-301-release-preflight-concurrency` — deleted by GH-005 request #9163 after exact SHA preflight; GitHub returned 404 on read-after-delete.
+- `fix/pin-ghif-product-e2e-images` — superseded by PR #314 and PR #312; GH-005 request #9164 queued.
+- `perf/issue-304-ghif-product-e2e-ci` — superseded by PR #314; GH-005 request #9165 queued.
+- `test/issue-295-retest-ghif-product-e2e-current-voxpipe` — superseded by PR #314; GH-005 request #9166 queued.
 - `docs/issue-200-roadmap-2026-12-18` — active PR #312; retain until merged.
 
-No old ref is deleted before its useful content is integrated or explicitly superseded. After old-branch workflows are terminal, submit owner-authorized Gateway GH-005 requests for the five superseded refs; verify read-after-delete absence. After PR #314 and #312 merge, re-read exact refs/default SHA and workflow inventories, then leave only `main`.
+GH-005 request #9163 has deleted fix/issue-301 with a 404 read-after-delete result. The remaining four superseded refs (closed #292 branch, pin, perf and test) are queued for GH-005 review; verify each terminal result and 404 before considering cleanup complete. After PR #314 and #312 merge, re-read exact refs/default SHA and workflow inventories, then leave only `main`.
 
 ### Remaining execution order
 
 1. Complete all exact-head checks and the full native product E2E for PR #314; obtain the actual independent human review tracked in #313; then merge through the normal protected PR path.
 2. Exercise GH-001 through the qualified Gateway against PR #314's exact head with a unique request ID; read back the terminal run and verify request ID plus head SHA before closing #303.
 3. Keep #299 open until the PostgreSQL/OTP behavior is explained or repeated final-head runs establish that the failure is no longer reproducible; do not invent a root cause.
-4. Merge this roadmap refresh; after PR #314 and #312 are integrated, retire the five superseded refs through GH-005 and verify the final branch inventory.
+4. Merge this roadmap refresh; after PR #314 and #312 are integrated, retire the four remaining superseded refs through GH-005 and verify the final branch inventory.
 5. Keep Remote Vault, Twilio/AWS, market/carrier, physical SIM and accessory work in their existing deferred issue lanes.
 
 **Historical baseline (2026-11-22):** `main` at `143b05017fb6eed610951c07e0e272f86d411835` after PR #59. The verified 2026-12-01 mainline snapshot below supersedes this historical record.
