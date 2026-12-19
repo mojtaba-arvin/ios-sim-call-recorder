@@ -52,7 +52,7 @@ class GhifProductE2EGatewayDispatchTests(unittest.TestCase):
         )
         self.assertIsNotNone(live_job)
         permissions = re.search(
-            r"(?ms)^    permissions:\n(?P<body>(?:      .*\n)+)",
+            r"(?ms)^    permissions:\n(?P<body>(?:      [^\n]*\n)+)",
             live_job.group("body"),
         )
         self.assertIsNotNone(permissions)
@@ -60,7 +60,7 @@ class GhifProductE2EGatewayDispatchTests(unittest.TestCase):
         self.assertNotRegex(permissions.group("body"), r"\bwrite\b")
 
         concurrency = re.search(
-            r"(?ms)^concurrency:\n(?P<body>(?:  .*\n)+)",
+            r"(?ms)^concurrency:\n(?P<body>(?:  [^\n]*\n)+)",
             self.workflow,
         )
         self.assertIsNotNone(concurrency)
