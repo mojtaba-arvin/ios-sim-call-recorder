@@ -22,7 +22,7 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/ghif-product-e2e.yml").read_text(encoding="utf-8")
         self.assertIn("types: [opened, synchronize, reopened, ready_for_review]", workflow)
         self.assertIn(
-            "group: ghif-local-product-ios-e2e-${{ github.event.pull_request.number || github.ref }}",
+            "group: ghif-local-product-ios-e2e-${{ github.event.pull_request.number || github.ref }}\n  cancel-in-progress: true",
             workflow,
         )
         self.assertIn("cancel-in-progress: true", workflow)
