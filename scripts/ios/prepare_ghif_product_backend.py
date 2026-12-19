@@ -163,7 +163,10 @@ def main() -> int:
     product_dev.write_environment_file()
     product_dev.ensure_minio_image()
     product_dev.compose("config", "--quiet", capture_output=True)
-    print("Compose configuration validated; building the exact checked-out product services with PR-scoped BuildKit cache.", flush=True)
+    if os.environ.get("VOXPIPE_IMAGES_PREBUILT") == "1":
+        print("Compose configuration validated; selecting exact-source Linux-built VoxPipe images without a Docker Desktop build.", flush=True)
+    else:
+        print("Compose configuration validated; building the exact checked-out product services.", flush=True)
     build_services(product_dev)
     print("Integrated GHif/VoxPipe image preparation completed.", flush=True)
     return 0
