@@ -81,7 +81,10 @@ xcodebuild -quiet \
 xcodebuild_status=$?
 set -e
 
-if [[ -d "$RESULT_BUNDLE" ]]; then
+if [[ -e "$RESULT_BUNDLE" ]]; then
+  echo "=== XCTest result bundle metadata ==="
+  ls -ld "$RESULT_BUNDLE"
+  xcrun xcresulttool version || true
   echo "=== Sanitizable XCTest result details ==="
   TESTS_JSON="$(xcrun xcresulttool get test-results tests --path "$RESULT_BUNDLE" --format json 2>&1 || true)"
   printf '%s\n' "$TESTS_JSON"
