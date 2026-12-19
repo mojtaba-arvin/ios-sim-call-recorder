@@ -272,15 +272,17 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
             ghif = root / "ghif"
             ghif.mkdir()
             (ghif / "compose.yaml").write_text(
-                '    command: ["until wget -q -O /dev/null http://minio:9000/minio/health/live; do sleep 2; done"]\\n',
+                """    command: ["until wget -q -O /dev/null http://minio:9000/minio/health/live; do sleep 2; done"]
+""",
                 encoding="utf-8",
             )
             e2e = ghif / "compose.product.e2e.yaml"
             e2e.write_text(
-                "services:\\n"
-                "  voxpipe-api:\\n"
-                "  voxpipe-workflow-worker:\\n"
-                "  ghif-worker:\\n",
+                """services:
+  voxpipe-api:
+  voxpipe-workflow-worker:
+  ghif-worker:
+""",
                 encoding="utf-8",
             )
             old = Path.cwd()
@@ -296,7 +298,6 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
                 os.chdir(old)
             self.assertNotIn("# CI BuildKit cache configuration", e2e.read_text(encoding="utf-8"))
             self.assertIn("180 seconds", (ghif / "compose.yaml").read_text(encoding="utf-8"))
-
 
 
 if __name__ == "__main__":
