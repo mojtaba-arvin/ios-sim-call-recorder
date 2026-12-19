@@ -46,9 +46,14 @@ class GhifProductE2EGatewayDispatchTests(unittest.TestCase):
             self.assertIn(required_path, paths)
 
     def test_read_only_permissions_and_cancellation_concurrency_are_preserved(self):
-        permissions = re.search(
-            r"(?ms)^permissions:\n(?P<body>(?:  .*\n)+)",
+        live_job = re.search(
+            r"(?ms)^  live-ios-product-e2e:\n(?P<body>.*?)(?=^  [A-Za-z0-9_-]+:\n|\\Z)",
             self.workflow,
+        )
+        self.assertIsNotNone(live_job)
+        permissions = re.search(
+            r"(?ms)^    permissions:\n(?P<body>(?:      .*\n)+)",
+            live_job.group("body"),
         )
         self.assertIsNotNone(permissions)
         self.assertIn("contents: read", permissions.group("body"))
