@@ -112,11 +112,12 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
             ghif = Path(temporary)
             compose = ghif / "compose.product.e2e.yaml"
             compose.write_text(
-                "services:\\n"
-                "  voxpipe-api:\\n"
-                "  voxpipe-workflow-worker:\\n"
-                "    environment:\\n"
-                "      VOXPIPE_WORKFLOW_LEASE_SECONDS: \\"60\\"\\n",
+                """services:
+  voxpipe-api:
+  voxpipe-workflow-worker:
+    environment:
+      VOXPIPE_WORKFLOW_LEASE_SECONDS: "60"
+""",
                 encoding="utf-8",
             )
             with patch.dict(os.environ, environment, clear=False):
