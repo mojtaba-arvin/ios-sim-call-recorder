@@ -664,7 +664,10 @@ final class GhifMobileAPIClientTests: XCTestCase {
             let transport = StubGhifTransport(responses: [
                 try fixtureResponse("push-token-list-response", bodyOverride: body)
             ])
-            let api = try client(transport: transport)
+            let api = try client(
+                transport: transport,
+                store: MemoryGhifCredentialStore(try credentials())
+            )
             do {
                 _ = try await api.listPushTokenRegistrations()
                 XCTFail("Unknown push-token response fields must be rejected.")
