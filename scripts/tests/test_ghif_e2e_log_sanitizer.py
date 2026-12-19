@@ -50,11 +50,11 @@ class GhifProductE2ELogSanitizerTests(unittest.TestCase):
         raw = (
             "AWS_ACCESS_KEY_ID=fake-aws-access "
             "AWS_SECRET_ACCESS_KEY=fake-aws-secret "
-            "MINIO_ROOT_PASSWORD=fake-minio-password "
+            "MINIO_ROOT_PASSWORD=\"fake minio password\" "
             "S3_ACCESS_KEY=fake-s3-access "
             "S3_SECRET_KEY=fake-s3-secret "
             "GITHUB_TOKEN=fake-github-token "
-            "DATABASE_PASSWORD=fake-database-password"
+            "DATABASE_PASSWORD=\"fake database password\""
         )
 
         sanitized = sanitize_text(raw)
@@ -62,11 +62,11 @@ class GhifProductE2ELogSanitizerTests(unittest.TestCase):
         for value in (
             "fake-aws-access",
             "fake-aws-secret",
-            "fake-minio-password",
+            "fake minio password",
             "fake-s3-access",
             "fake-s3-secret",
             "fake-github-token",
-            "fake-database-password",
+            "fake database password",
         ):
             self.assertNotIn(value, sanitized)
         self.assertIn("AWS_SECRET_ACCESS_KEY=[REDACTED]", sanitized)
