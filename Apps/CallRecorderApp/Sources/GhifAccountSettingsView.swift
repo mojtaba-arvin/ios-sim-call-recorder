@@ -413,8 +413,14 @@ struct GhifAccountSettingsView: View {
         do {
             try await apiClient.logoutCurrentSession()
             showStatus("Signed out. Local recordings are unchanged.")
+        } catch GhifMobileAPIError.credentialStoreFailure {
+            showError("Local credentials could not be cleared. Sign-out is incomplete; retry.")
+            return
+        } catch GhifMobileAPIError.sessionChanged {
+            showError("The account session changed during sign-out. The current session remains active.")
+            return
         } catch {
-            showError("Local credentials were cleared, but server-side logout could not be confirmed.")
+            showError("Local credentials were cleared, but server-side logout or push-token revocation could not be confirmed.")
         }
         sessionID = nil
         challenge = nil

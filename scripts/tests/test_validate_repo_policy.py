@@ -86,6 +86,32 @@ jobs:
         result = self.run_validator(workflow, filename="deploy-staging.yml")
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_accepts_scoped_image_build_attestation_permissions(self) -> None:
+        workflow = self.valid_workflow().replace(
+            "  checks:\n    runs-on: ubuntu-latest",
+            "  build-voxpipe-images:\n    permissions:\n      contents: read\n      id-token: write\n      attestations: write\n    runs-on: ubuntu-latest",
+        )
+        result = self.run_validator(workflow, filename="ghif-product-e2e.yml")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_image_build_attestation_exception_does_not_apply_to_other_jobs(self) -> None:
+        workflow = self.valid_workflow().replace(
+            "  checks:\n    runs-on: ubuntu-latest",
+            "  another-job:\n    permissions:\n      id-token: write\n      attestations: write\n    runs-on: ubuntu-latest",
+        )
+        result = self.run_validator(workflow, filename="ghif-product-e2e.yml")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("write permission (id-token)", result.stderr)
+
+    def test_image_build_attestation_exception_does_not_apply_to_other_workflows(self) -> None:
+        workflow = self.valid_workflow().replace(
+            "  checks:\n    runs-on: ubuntu-latest",
+            "  build-voxpipe-images:\n    permissions:\n      contents: read\n      id-token: write\n      attestations: write\n    runs-on: ubuntu-latest",
+        )
+        result = self.run_validator(workflow, filename="test.yml")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("write permission (id-token)", result.stderr)
+
     def test_oidc_write_exception_does_not_apply_to_other_workflows(self) -> None:
         workflow = self.valid_workflow().replace(
             "  contents: read",

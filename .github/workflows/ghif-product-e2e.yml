@@ -10,6 +10,7 @@ on:
         required: false
         type: string
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches: [main]
     paths:
       - ".github/workflows/ghif-product-e2e.yml"
@@ -23,14 +24,172 @@ on:
 permissions:
   contents: read
 
+env:
+  VOXPIPE_SOURCE_SHA: c270a71cde5d30244af0e0b09ee2bda34d98392f
+
 concurrency:
-  group: ghif-local-product-ios-e2e-${{ github.ref }}
+  group: ghif-local-product-ios-e2e-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
+  build-voxpipe-images:
+    # OIDC and attestation write scopes are limited to this artifact-producing job.
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Check out exact VoxPipe source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: mojtaba-arvin/voxpipe
+          ref: ${{ env.VOXPIPE_SOURCE_SHA }}
+          path: voxpipe
+          persist-credentials: false
+
+      - name: Set up Linux Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
+        with:
+          driver: docker-container
+
+      - name: Build pinned VoxPipe API image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
+        with:
+          context: ./voxpipe
+          file: ./voxpipe/Dockerfile.api
+          platforms: linux/amd64
+          load: true
+          tags: voxpipe-api:ci-${{ env.VOXPIPE_SOURCE_SHA }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/mojtaba-arvin/voxpipe
+            org.opencontainers.image.revision=${{ env.VOXPIPE_SOURCE_SHA }}
+          cache-from: type=gha,scope=voxpipe-ci-api
+          cache-to: type=gha,mode=max,scope=voxpipe-ci-api
+
+      - name: Build pinned VoxPipe worker image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
+        with:
+          context: ./voxpipe
+          file: ./voxpipe/Dockerfile.worker
+          platforms: linux/amd64
+          load: true
+          tags: voxpipe-worker:ci-${{ env.VOXPIPE_SOURCE_SHA }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/mojtaba-arvin/voxpipe
+            org.opencontainers.image.revision=${{ env.VOXPIPE_SOURCE_SHA }}
+          cache-from: type=gha,scope=voxpipe-ci-worker
+          cache-to: type=gha,mode=max,scope=voxpipe-ci-worker
+
+      - name: Build pinned VoxPipe PostgreSQL image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
+        with:
+          context: ./voxpipe
+          file: ./voxpipe/Dockerfile.postgres
+          platforms: linux/amd64
+          load: true
+          tags: voxpipe-postgres:ci-${{ env.VOXPIPE_SOURCE_SHA }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/mojtaba-arvin/voxpipe
+            org.opencontainers.image.revision=${{ env.VOXPIPE_SOURCE_SHA }}
+          cache-from: type=gha,scope=voxpipe-ci-postgres
+          cache-to: type=gha,mode=max,scope=voxpipe-ci-postgres
+
+      - name: Build pinned VoxPipe workflow worker image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
+        with:
+          context: ./voxpipe
+          file: ./voxpipe/Dockerfile.workflow-worker
+          platforms: linux/amd64
+          load: true
+          tags: voxpipe-workflow-worker:ci-${{ env.VOXPIPE_SOURCE_SHA }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/mojtaba-arvin/voxpipe
+            org.opencontainers.image.revision=${{ env.VOXPIPE_SOURCE_SHA }}
+          cache-from: type=gha,scope=voxpipe-ci-workflow-worker
+          cache-to: type=gha,mode=max,scope=voxpipe-ci-workflow-worker
+
+      - name: Package exact-source VoxPipe images and manifest
+        env:
+          VOXPIPE_SOURCE_SHA: ${{ env.VOXPIPE_SOURCE_SHA }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/voxpipe-ci-image-bundle" "$GITHUB_WORKSPACE/dist"
+          images=(
+            "voxpipe-api:ci-$VOXPIPE_SOURCE_SHA"
+            "voxpipe-worker:ci-$VOXPIPE_SOURCE_SHA"
+            "voxpipe-postgres:ci-$VOXPIPE_SOURCE_SHA"
+            "voxpipe-workflow-worker:ci-$VOXPIPE_SOURCE_SHA"
+          )
+          docker save --output "$RUNNER_TEMP/voxpipe-ci-image-bundle/images.tar" "${images[@]}"
+          python3 - "$RUNNER_TEMP/voxpipe-ci-image-bundle/manifest.json" "$VOXPIPE_SOURCE_SHA" "${images[@]}" <<'PY'
+          import json
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          output = Path(sys.argv[1])
+          source_sha = sys.argv[2]
+          image_refs = sys.argv[3:]
+          expected_source = "https://github.com/mojtaba-arvin/voxpipe"
+          images = []
+          for reference in image_refs:
+              inspected = json.loads(subprocess.check_output(
+                  ["docker", "image", "inspect", reference], text=True
+              ))[0]
+              labels = inspected.get("Config", {}).get("Labels") or {}
+              if labels.get("org.opencontainers.image.source") != expected_source:
+                  raise SystemExit(f"unexpected source label for {reference}")
+              if labels.get("org.opencontainers.image.revision") != source_sha:
+                  raise SystemExit(f"unexpected source revision for {reference}")
+              images.append({
+                  "reference": reference,
+                  "image_id": inspected["Id"],
+                  "source": labels["org.opencontainers.image.source"],
+                  "revision": labels["org.opencontainers.image.revision"],
+              })
+          manifest = {
+              "schema_version": 1,
+              "source_repository": "mojtaba-arvin/voxpipe",
+              "source_sha": source_sha,
+              "platform": "linux/amd64",
+              "images": images,
+          }
+          output.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+          PY
+          (cd "$RUNNER_TEMP/voxpipe-ci-image-bundle" && sha256sum images.tar manifest.json > SHA256SUMS)
+          tar -czf "$GITHUB_WORKSPACE/dist/voxpipe-ci-image-bundle.tar.gz" -C "$RUNNER_TEMP" voxpipe-ci-image-bundle
+          (cd "$GITHUB_WORKSPACE/dist" && sha256sum voxpipe-ci-image-bundle.tar.gz > voxpipe-ci-image-bundle.tar.gz.sha256)
+
+      - name: Attest the exact-source VoxPipe image bundle
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-path: dist/voxpipe-ci-image-bundle.tar.gz
+
+      - name: Upload exact-source VoxPipe image bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: voxpipe-ci-image-bundle-${{ env.VOXPIPE_SOURCE_SHA }}
+          path: |
+            dist/voxpipe-ci-image-bundle.tar.gz
+            dist/voxpipe-ci-image-bundle.tar.gz.sha256
+          retention-days: 7
+          if-no-files-found: error
+
   live-ios-product-e2e:
+    needs: build-voxpipe-images
+    permissions:
+      contents: read
+      actions: read
+      attestations: read
     runs-on: macos-15-intel
     timeout-minutes: 90
+    env:
+      GHIF_SOURCE_SHA: b4edef1926510140d1d6d5641a4515c8093386f0
+      GHIF_MAIN_SHA: fe500ab164b3009c1d7e498e0084e0048ec56125
+      GHIF_API_IMAGE: ghcr.io/mojtaba-arvin/ghif-api@sha256:574a663eb01fcb33a4c166ca599a4f9df899c07391af0dce14470236eb8946d5
+      GHIF_WORKER_IMAGE: ghcr.io/mojtaba-arvin/ghif-worker@sha256:fb2227408f8aff5789a05e504752391731dcbbbe91f3b1fdc937087be5e1bec2
     steps:
       - name: Check out iOS application
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -41,7 +200,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: mojtaba-arvin/ghif
-          ref: 69040337932ed03c3c9a0d14cb58d002dbd10b60
+          ref: ${{ env.GHIF_SOURCE_SHA }}
           path: ghif
           persist-credentials: false
 
@@ -49,7 +208,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: mojtaba-arvin/voxpipe
-          ref: 644d3b4e735f0fc76cc3ec160d298f861147321f
+          ref: ${{ env.VOXPIPE_SOURCE_SHA }}
           path: voxpipe
           persist-credentials: false
 
@@ -57,6 +216,9 @@ jobs:
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
         with:
           python-version: "3.11"
+
+      - name: Run GHif build-guardrail, diagnostic and redaction unit tests
+        run: python3 -m unittest discover -s scripts/tests -p 'test_ghif*.py' -v
 
       - name: Set up Docker Desktop on the Intel macOS runner
         timeout-minutes: 25
@@ -78,33 +240,113 @@ jobs:
           docker info
           docker compose version
 
-      - name: Bound GHif MinIO readiness for consumer E2E
-        run: python3 -m py_compile scripts/ios/patch_ghif_minio_readiness.py && python3 scripts/ios/patch_ghif_minio_readiness.py
-
-      - name: Pre-pull pinned MinIO image with bounded timeout
+      - name: Pull and verify attested GHif API and worker images
         timeout-minutes: 12
         run: |
-          python3 - <<'PY'
+          set -euo pipefail
+          docker pull "$GHIF_API_IMAGE"
+          docker pull "$GHIF_WORKER_IMAGE"
+          for image in "$GHIF_API_IMAGE" "$GHIF_WORKER_IMAGE"; do
+            repo_digests="$(docker image inspect "$image" --format '{{range .RepoDigests}}{{println .}}{{end}}')"
+            grep -Fx "$image" <<< "$repo_digests"
+            image_revision="$(docker image inspect "$image" --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}')"
+            test "$image_revision" = "$GHIF_SOURCE_SHA"
+          done
+          {
+            echo "## Attested GHif runtime images"
+            echo "- Protected GHif main: `$GHIF_MAIN_SHA` (current protected main includes release-workflow, documentation, and test-only updates; immutable runtime images remain pinned to their exact source revision)"
+            echo "- Runtime source revision: `$GHIF_SOURCE_SHA`"
+            echo "- API image: `$GHIF_API_IMAGE`"
+            echo "- Worker image: `$GHIF_WORKER_IMAGE`"
+            echo "- Provenance and SBOM: GHif publish run #50263493482"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Download attested Linux-built VoxPipe images
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: voxpipe-ci-image-bundle-${{ env.VOXPIPE_SOURCE_SHA }}
+          path: ${{ runner.temp }}/voxpipe-ci-images
+
+      - name: Verify attestation, source revision and load VoxPipe images
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VOXPIPE_SOURCE_SHA: ${{ env.VOXPIPE_SOURCE_SHA }}
+        run: |
+          set -euo pipefail
+          bundle="$RUNNER_TEMP/voxpipe-ci-images/voxpipe-ci-image-bundle.tar.gz"
+          (cd "$RUNNER_TEMP/voxpipe-ci-images" && shasum -a 256 -c voxpipe-ci-image-bundle.tar.gz.sha256)
+          gh attestation verify "$bundle" --repo "$GITHUB_REPOSITORY" --source-digest "$GITHUB_SHA" --signer-workflow "github.com/$GITHUB_REPOSITORY/.github/workflows/ghif-product-e2e.yml"
+          tar -xzf "$bundle" -C "$RUNNER_TEMP/voxpipe-ci-images"
+          cd "$RUNNER_TEMP/voxpipe-ci-images/voxpipe-ci-image-bundle"
+          shasum -a 256 -c SHA256SUMS
+          docker load --input images.tar
+          python3 - "$RUNNER_TEMP/voxpipe-ci-images/voxpipe-ci-image-bundle/manifest.json" "$VOXPIPE_SOURCE_SHA" <<'PY'
+          import json
           import subprocess
           import sys
+          from pathlib import Path
 
-          image = "ghcr.io/coollabsio/minio@sha256:69b55a1c1c5dc285ce04db96689f5b2102317fc77a50680a1874ca6efd1c87f9"
-          try:
-              subprocess.run(["docker", "pull", image], check=True, timeout=600)
-          except subprocess.TimeoutExpired:
-              print("Timed out pulling the pinned MinIO image after 10 minutes.", file=sys.stderr)
-              raise SystemExit(1)
+          manifest = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          source_sha = sys.argv[2]
+          if manifest.get("schema_version") != 1:
+              raise SystemExit("unsupported VoxPipe image bundle schema")
+          if manifest.get("source_repository") != "mojtaba-arvin/voxpipe":
+              raise SystemExit("VoxPipe image bundle source repository mismatch")
+          if manifest.get("source_sha") != source_sha or manifest.get("platform") != "linux/amd64":
+              raise SystemExit("VoxPipe image bundle source SHA or platform mismatch")
+          expected = {
+              f"voxpipe-api:ci-{source_sha}",
+              f"voxpipe-worker:ci-{source_sha}",
+              f"voxpipe-postgres:ci-{source_sha}",
+              f"voxpipe-workflow-worker:ci-{source_sha}",
+          }
+          entries = manifest.get("images")
+          if not isinstance(entries, list) or {item.get("reference") for item in entries} != expected:
+              raise SystemExit("VoxPipe image bundle does not contain the exact required image set")
+          for item in entries:
+              inspected = json.loads(subprocess.check_output(
+                  ["docker", "image", "inspect", item["reference"]], text=True
+              ))[0]
+              labels = inspected.get("Config", {}).get("Labels") or {}
+              if inspected.get("Id") != item.get("image_id"):
+                  raise SystemExit(f"loaded image ID mismatch for {item['reference']}")
+              if labels.get("org.opencontainers.image.source") != "https://github.com/mojtaba-arvin/voxpipe":
+                  raise SystemExit(f"loaded image source mismatch for {item['reference']}")
+              if labels.get("org.opencontainers.image.revision") != source_sha:
+                  raise SystemExit(f"loaded image revision mismatch for {item['reference']}")
           PY
+          echo "VOXPIPE_API_IMAGE=voxpipe-api:ci-$VOXPIPE_SOURCE_SHA" >> "$GITHUB_ENV"
+          echo "VOXPIPE_WORKER_IMAGE=voxpipe-worker:ci-$VOXPIPE_SOURCE_SHA" >> "$GITHUB_ENV"
+          echo "VOXPIPE_POSTGRES_IMAGE=voxpipe-postgres:ci-$VOXPIPE_SOURCE_SHA" >> "$GITHUB_ENV"
+          echo "VOXPIPE_WORKFLOW_WORKER_IMAGE=voxpipe-workflow-worker:ci-$VOXPIPE_SOURCE_SHA" >> "$GITHUB_ENV"
+          rm -rf "$RUNNER_TEMP/voxpipe-ci-images"
 
-      - name: Start integrated GHif and VoxPipe backend
-        timeout-minutes: 30
-        working-directory: ghif
-        run: python3 scripts/product_dev.py up
+      - name: Bound MinIO readiness for attested prebuilt images
+        env:
+          VOXPIPE_IMAGES_PREBUILT: "1"
+        run: python3 -m py_compile scripts/ios/patch_ghif_minio_readiness.py && python3 scripts/ios/patch_ghif_minio_readiness.py
+
+      - name: Verify Linux-built VoxPipe images and prepare integrated backend
+        timeout-minutes: 12
+        env:
+          GHIF_PRODUCT_E2E: "1"
+          VOXPIPE_IMAGES_PREBUILT: "1"
+          GHIF_PRODUCT_E2E_CACHE_SCOPE: pr-${{ github.event.pull_request.number || github.run_id }}
+          GHIF_PRODUCT_BUILD_TIMEOUT_SECONDS: "600"
+        run: python3 scripts/ios/run_ghif_product_backend.py prepare
+
+      - name: Start integrated backend and verify readiness
+        timeout-minutes: 8
+        env:
+          GHIF_PRODUCT_E2E: "1"
+          GHIF_PRODUCT_E2E_CACHE_SCOPE: pr-${{ github.event.pull_request.number || github.run_id }}
+          GHIF_PRODUCT_START_TIMEOUT_SECONDS: "420"
+        run: python3 scripts/ios/run_ghif_product_backend.py start
 
       - name: Generate real speech WAV from the VoxPipe worker image
         working-directory: ghif
         run: |
-          docker compose --env-file .env.product.local -f compose.product.yaml run --rm --no-deps --entrypoint espeak-ng voxpipe-workflow-worker --stdout "Hello world. This is a local speech test. Please transcribe this audio. Hello world." > "$RUNNER_TEMP/ghif-ios-local-sample.wav"
+          docker compose --env-file .env.product.local -f compose.product.yaml -f compose.product.e2e.yaml -f compose.product.published-ghif-images.yaml run --rm --no-deps --entrypoint espeak-ng voxpipe-workflow-worker --stdout "Hello world. This is a local speech test. Please transcribe this audio. Hello world." > "$RUNNER_TEMP/ghif-ios-local-sample.wav"
           test -s "$RUNNER_TEMP/ghif-ios-local-sample.wav"
           mkdir -p "$GITHUB_WORKSPACE/Apps/CallRecorderApp/Resources"
           cp "$RUNNER_TEMP/ghif-ios-local-sample.wav" "$GITHUB_WORKSPACE/Apps/CallRecorderApp/Resources/LiveE2E/ghif-local-sample.wav"
@@ -130,7 +372,7 @@ jobs:
       - name: Create a disposable real GHif OTP challenge
         working-directory: ghif
         env:
-          GHIF_LOCAL_PHONE: "+12025550127"
+          GHIF_LOCAL_PHONE: "+12025550123"
         run: |
           mkdir -p "$GITHUB_WORKSPACE/Apps/CallRecorderApp/UITests/Fixtures"
           python3 - <<'PY'
@@ -138,6 +380,7 @@ jobs:
           import os
           import re
           import subprocess
+          import urllib.error
           import urllib.request
           from pathlib import Path
 
@@ -151,22 +394,36 @@ jobs:
               headers={"Content-Type": "application/json", "Accept": "application/json"},
               method="POST",
           )
-          with urllib.request.urlopen(request, timeout=30) as response:
-              challenge = json.loads(response.read())
-          code = subprocess.run(
-              [
-                  "docker", "compose", "--env-file", ".env.product.local",
-                  "-f", "compose.product.yaml", "exec", "-T",
-                  "ghif-api", "/ghif", "local-otp-read",
-              ],
-              check=True,
-              capture_output=True,
-              text=True,
-          ).stdout.strip()
+          local_http = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+          try:
+              with local_http.open(request, timeout=30) as response:
+                  challenge = json.loads(response.read())
+          except urllib.error.HTTPError as error:
+              raise SystemExit(f"Local GHif OTP challenge request returned HTTP {error.code}.") from None
+          except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as error:
+              raise SystemExit(f"Local GHif OTP challenge request failed: {type(error).__name__}.") from None
+
+          challenge_id = challenge.get("challenge_id")
+          if not isinstance(challenge_id, str) or not challenge_id:
+              raise SystemExit("Local GHif did not return a challenge identifier.")
+          try:
+              code = subprocess.run(
+                  [
+                      "docker", "compose", "--env-file", ".env.product.local",
+                      "-f", "compose.product.yaml", "exec", "-T",
+                      "ghif-api", "/ghif", "local-otp-read",
+                  ],
+                  check=True,
+                  capture_output=True,
+                  text=True,
+                  timeout=20,
+              ).stdout.strip()
+          except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+              raise SystemExit(f"Local OTP reader failed: {type(error).__name__}.") from None
           if not re.fullmatch(r"[0-9]{6}", code):
               raise SystemExit("Local OTP reader did not return a six-digit code.")
           fixture = {
-              "challenge_id": challenge["challenge_id"],
+              "challenge_id": challenge_id,
               "otp": code,
               "phone": os.environ["GHIF_LOCAL_PHONE"],
           }
@@ -217,18 +474,22 @@ jobs:
             --output "$SANITIZED_LOG"
           exit "$status"
 
-      - name: Capture sanitized local worker diagnostics on failure
+      - name: Capture bounded Docker diagnostics on failure
         if: failure()
-        working-directory: ghif
         run: |
           RAW_LOG="$RUNNER_TEMP/ghif-ios-worker-diagnostics.raw.log"
-          docker compose --env-file .env.product.local -f compose.product.yaml ps -a > "$RAW_LOG" 2>&1 || true
-          docker compose --env-file .env.product.local -f compose.product.yaml logs --no-color --tail=120 ghif-worker voxpipe-api voxpipe-worker voxpipe-workflow-worker >> "$RAW_LOG" 2>&1 || true
-          cd "$GITHUB_WORKSPACE"
+          if ! python3 scripts/ios/capture_ghif_product_e2e_diagnostics.py \
+            --compose-dir "$GITHUB_WORKSPACE/ghif" \
+            --output "$RAW_LOG"; then
+            printf '%s\\n' "Docker diagnostic capture failed; raw output will not be uploaded." > "$RAW_LOG"
+          fi
           python3 scripts/ios/sanitize_ghif_product_e2e_log.py \
             --raw "$RAW_LOG" \
             --fixture Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json \
-            --output "$RUNNER_TEMP/ghif-ios-worker-diagnostics.log" || true
+            --output "$RUNNER_TEMP/ghif-ios-worker-diagnostics.log" || {
+              rm -f "$RUNNER_TEMP/ghif-ios-worker-diagnostics.log"
+              echo "Sanitization failed; diagnostic artifact withheld."
+            }
 
       - name: Upload sanitized iOS E2E evidence
         if: always()
@@ -246,7 +507,21 @@ jobs:
         if: always()
         run: |
           if [ -f ghif/.env.product.local ]; then
-            (cd ghif && python3 scripts/product_dev.py reset) || true
+            python3 - <<'PY'
+          import subprocess
+
+          try:
+              result = subprocess.run(
+                  ["python3", "scripts/product_dev.py", "reset"],
+                  cwd="ghif",
+                  check=False,
+                  timeout=45,
+              )
+              if result.returncode:
+                  print(f"Bounded product-stack reset returned {result.returncode}; continuing fixture cleanup.")
+          except subprocess.TimeoutExpired:
+              print("Bounded product-stack reset exceeded 45 seconds; continuing fixture cleanup.")
+          PY
           fi
           rm -f Apps/CallRecorderApp/Resources/LiveE2E/ghif-local-sample.wav
           rm -f Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json
