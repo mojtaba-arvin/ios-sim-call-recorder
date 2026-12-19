@@ -52,30 +52,45 @@ def configure_prebuilt_voxpipe_images(ghif_root: Path) -> dict[str, str]:
         raise SystemExit("Pinned GHif product E2E Compose override is missing.")
     content = compose_path.read_text(encoding="utf-8")
     marker = "# iOS product E2E: exact-source Linux-built VoxPipe images"
+    lines = content.splitlines()
     if marker in content:
-        for reference in expected.values():
-            if reference not in content:
-                raise SystemExit("Existing VoxPipe image override does not match the pinned source SHA.")
+        for service, variable in _PREBUILT_VOXPIPE_IMAGE_ENV.items():
+            required = (
+                f"    image: ${{{variable}:?}}",
+                "    build: !reset null",
+            )
+            try:
+                index = lines.index(f"  {service}:")
+            except ValueError as error:
+                raise SystemExit(f"Prebuilt VoxPipe service override is missing: {service}") from error
+            if tuple(lines[index + 1:index + 3]) != required:
+                raise SystemExit(f"Prebuilt VoxPipe service override is inconsistent: {service}")
         return expected
 
+    if not lines or lines[0].strip() != "services:":
+        raise SystemExit("GHif product E2E Compose override has an unexpected root structure.")
+    lines.insert(1, f"  {marker}")
     for service, variable in _PREBUILT_VOXPIPE_IMAGE_ENV.items():
-        reference = expected[variable]
         header = f"  {service}:"
-        if re.search(rf"(?m)^{re.escape(header)}\\s*$", content):
-            content = re.sub(
-                rf"(?m)^{re.escape(header)}\\s*$",
-                f"{header}\\n    image: \${{{variable}:?}}\\n    build: !reset null",
-                content,
-                count=1,
-            )
+        required = [
+            f"    image: ${{{variable}:?}}",
+            "    build: !reset null",
+        ]
+        if header in lines:
+            index = lines.index(header)
+            existing = lines[index + 1:index + 3]
+            if existing == required:
+                continue
+            if any(line.startswith("    image:") or line.startswith("    build:") for line in existing):
+                raise SystemExit(f"Conflicting existing Compose image override: {service}")
+            lines[index + 1:index + 1] = required
         else:
-            content = content.rstrip() + f"\\n{header}\\n    image: \${{{variable}:?}}\\n    build: !reset null\\n"
-    if marker not in content:
-        content = content.replace("services:\\n", f"services:\\n  {marker}\\n", 1)
+            lines.extend(["", header, *required])
+    content = "\n".join(lines).rstrip() + "\n"
     compose_path.write_text(content, encoding="utf-8")
-    for reference in expected.values():
-        if reference not in content and f"${{{next(key for key, value in expected.items() if value == reference)}:?}}" not in content:
-            raise SystemExit("Failed to write the exact-source VoxPipe Compose image override.")
+    for service, variable in _PREBUILT_VOXPIPE_IMAGE_ENV.items():
+        if f"    image: ${{{variable}:?}}" not in content:
+            raise SystemExit(f"Failed to write the exact-source VoxPipe image override: {service}")
     return expected
 
 
