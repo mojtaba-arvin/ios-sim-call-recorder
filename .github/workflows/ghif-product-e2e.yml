@@ -507,7 +507,21 @@ jobs:
         if: always()
         run: |
           if [ -f ghif/.env.product.local ]; then
-            (cd ghif && python3 scripts/product_dev.py reset) || true
+            python3 - <<'PY'
+          import subprocess
+
+          try:
+              result = subprocess.run(
+                  ["python3", "scripts/product_dev.py", "reset"],
+                  cwd="ghif",
+                  check=False,
+                  timeout=45,
+              )
+              if result.returncode:
+                  print(f"Bounded product-stack reset returned {result.returncode}; continuing fixture cleanup.")
+          except subprocess.TimeoutExpired:
+              print("Bounded product-stack reset exceeded 45 seconds; continuing fixture cleanup.")
+          PY
           fi
           rm -f Apps/CallRecorderApp/Resources/LiveE2E/ghif-local-sample.wav
           rm -f Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json
