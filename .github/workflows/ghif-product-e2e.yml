@@ -372,7 +372,7 @@ jobs:
       - name: Create a disposable real GHif OTP challenge
         working-directory: ghif
         env:
-          GHIF_LOCAL_PHONE: "+12025550127"
+          GHIF_LOCAL_PHONE: "+12025550123"
         run: |
           mkdir -p "$GITHUB_WORKSPACE/Apps/CallRecorderApp/UITests/Fixtures"
           python3 - <<'PY'
@@ -380,6 +380,7 @@ jobs:
           import os
           import re
           import subprocess
+          import urllib.error
           import urllib.request
           from pathlib import Path
 
@@ -393,22 +394,36 @@ jobs:
               headers={"Content-Type": "application/json", "Accept": "application/json"},
               method="POST",
           )
-          with urllib.request.urlopen(request, timeout=30) as response:
-              challenge = json.loads(response.read())
-          code = subprocess.run(
-              [
-                  "docker", "compose", "--env-file", ".env.product.local",
-                  "-f", "compose.product.yaml", "exec", "-T",
-                  "ghif-api", "/ghif", "local-otp-read",
-              ],
-              check=True,
-              capture_output=True,
-              text=True,
-          ).stdout.strip()
+          local_http = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+          try:
+              with local_http.open(request, timeout=30) as response:
+                  challenge = json.loads(response.read())
+          except urllib.error.HTTPError as error:
+              raise SystemExit(f"Local GHif OTP challenge request returned HTTP {error.code}.") from None
+          except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as error:
+              raise SystemExit(f"Local GHif OTP challenge request failed: {type(error).__name__}.") from None
+
+          challenge_id = challenge.get("challenge_id")
+          if not isinstance(challenge_id, str) or not challenge_id:
+              raise SystemExit("Local GHif did not return a challenge identifier.")
+          try:
+              code = subprocess.run(
+                  [
+                      "docker", "compose", "--env-file", ".env.product.local",
+                      "-f", "compose.product.yaml", "exec", "-T",
+                      "ghif-api", "/ghif", "local-otp-read",
+                  ],
+                  check=True,
+                  capture_output=True,
+                  text=True,
+                  timeout=20,
+              ).stdout.strip()
+          except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+              raise SystemExit(f"Local OTP reader failed: {type(error).__name__}.") from None
           if not re.fullmatch(r"[0-9]{6}", code):
               raise SystemExit("Local OTP reader did not return a six-digit code.")
           fixture = {
-              "challenge_id": challenge["challenge_id"],
+              "challenge_id": challenge_id,
               "otp": code,
               "phone": os.environ["GHIF_LOCAL_PHONE"],
           }
