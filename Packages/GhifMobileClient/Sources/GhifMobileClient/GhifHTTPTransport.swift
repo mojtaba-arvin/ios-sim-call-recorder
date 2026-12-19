@@ -51,7 +51,6 @@ enum GhifHTTPTransportError: Error, Equatable {
     case nonHTTPResponse
 }
 
-#if canImport(FoundationNetworking)
 final class GhifRedirectRejector: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     func urlSession(
         _ session: URLSession,
@@ -63,19 +62,6 @@ final class GhifRedirectRejector: NSObject, URLSessionTaskDelegate, @unchecked S
         completionHandler(nil)
     }
 }
-#else
-private final class GhifRedirectRejector: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
-    func urlSession(
-        _ session: URLSession,
-        task: URLSessionTask,
-        willPerformHTTPRedirection response: HTTPURLResponse,
-        newRequest request: URLRequest,
-        completionHandler: @escaping (URLRequest?) -> Void
-    ) {
-        completionHandler(nil)
-    }
-}
-#endif
 
 /// Production transport. Uses an ephemeral, non-caching session and rejects
 /// redirects so OTP codes, bearer tokens and one-time refresh tokens cannot be
