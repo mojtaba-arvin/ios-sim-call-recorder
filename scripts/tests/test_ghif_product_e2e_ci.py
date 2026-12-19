@@ -26,9 +26,10 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
             workflow,
         )
         self.assertIn("cancel-in-progress: true", workflow)
-        self.assertIn("timeout-minutes: 65", workflow)
+        self.assertIn("timeout-minutes: 60", workflow)
+        self.assertIn("timeout-minutes: 12", workflow)
         self.assertIn("timeout-minutes: 8", workflow)
-        self.assertIn('GHIF_PRODUCT_BUILD_TIMEOUT_SECONDS: "3600"', workflow)
+        self.assertIn('GHIF_PRODUCT_BUILD_TIMEOUT_SECONDS: "600"', workflow)
         self.assertIn("GHIF_SOURCE_SHA: b4edef1926510140d1d6d5641a4515c8093386f0", workflow)
         self.assertIn("GHIF_MAIN_SHA: fe500ab164b3009c1d7e498e0084e0048ec56125", workflow)
         self.assertIn("ghcr.io/mojtaba-arvin/ghif-api@sha256:574a663eb01fcb33a4c166ca599a4f9df899c07391af0dce14470236eb8946d5", workflow)
@@ -37,12 +38,24 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertIn('docker pull "$GHIF_WORKER_IMAGE"', workflow)
         self.assertIn('test "$image_revision" = "$GHIF_SOURCE_SHA"', workflow)
         self.assertIn("ref: ${{ env.GHIF_SOURCE_SHA }}", workflow)
-        self.assertIn("ref: ecbd57b7facc2a7249e8ab613c44d72021897cb6", workflow)
+        self.assertIn("VOXPIPE_SOURCE_SHA: ecbd57b7facc2a7249e8ab613c44d72021897cb6", workflow)
+        self.assertIn("ref: ${{ env.VOXPIPE_SOURCE_SHA }}", workflow)
         self.assertIn('GHIF_PRODUCT_START_TIMEOUT_SECONDS: "420"', workflow)
-        self.assertIn("crazy-max/ghaction-github-runtime@", workflow)
         self.assertIn("docker/setup-buildx-action@", workflow)
-        self.assertIn('COMPOSE_BAKE: "true"', workflow)
-        self.assertIn('COMPOSE_PARALLEL_LIMIT: "2"', workflow)
+        self.assertIn("build-voxpipe-images:", workflow)
+        self.assertIn("needs: build-voxpipe-images", workflow)
+        self.assertIn("runs-on: ubuntu-latest", workflow)
+        self.assertIn("Dockerfile.api", workflow)
+        self.assertIn("Dockerfile.worker", workflow)
+        self.assertIn("Dockerfile.postgres", workflow)
+        self.assertIn("Dockerfile.workflow-worker", workflow)
+        self.assertIn("docker/build-push-action@", workflow)
+        self.assertIn("actions/attest-build-provenance@", workflow)
+        self.assertIn("actions/download-artifact@", workflow)
+        self.assertIn("gh attestation verify", workflow)
+        self.assertIn("docker load --input images.tar", workflow)
+        self.assertIn('VOXPIPE_IMAGES_PREBUILT: "1"', workflow)
+        self.assertIn("ref: ${{ env.VOXPIPE_SOURCE_SHA }}", workflow)
         prepare = (ROOT / "scripts/ios/prepare_ghif_product_backend.py").read_text(encoding="utf-8")
         self.assertIn('product_dev.compose("build", *services)', prepare)
         self.assertIn('product_dev.compose("build", "--parallel")', prepare)
@@ -66,6 +79,70 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         )
         prepare.build_services(product_dev)
         product_dev.compose.assert_called_once_with("build", *product_dev.VOXPIPE_BUILD_SERVICES)
+
+    def test_prebuilt_voxpipe_images_skip_intel_compose_builds(self) -> None:
+        product_dev = Mock()
+        product_dev.pinned_ghif_images_enabled.return_value = True
+        product_dev.VOXPIPE_BUILD_SERVICES = (
+            "voxpipe-postgres",
+            "voxpipe-bootstrap",
+            "voxpipe-api",
+            "voxpipe-worker",
+            "voxpipe-model-init",
+            "voxpipe-workflow-worker",
+        )
+        source_sha = "a" * 40
+        expected = prepare.expected_prebuilt_voxpipe_images(source_sha)
+        environment = {
+            "VOXPIPE_IMAGES_PREBUILT": "1",
+            "VOXPIPE_SOURCE_SHA": source_sha,
+            **expected,
+        }
+        with patch.dict(os.environ, environment, clear=False):
+            with patch.object(prepare, "verify_prebuilt_voxpipe_images") as verify:
+                prepare.build_services(product_dev)
+        verify.assert_called_once_with(source_sha, expected)
+        product_dev.compose.assert_not_called()
+
+    def test_prebuilt_voxpipe_compose_override_is_exact_and_idempotent(self) -> None:
+        source_sha = "b" * 40
+        expected = prepare.expected_prebuilt_voxpipe_images(source_sha)
+        environment = {"VOXPIPE_SOURCE_SHA": source_sha, **expected}
+        with tempfile.TemporaryDirectory() as temporary:
+            ghif = Path(temporary)
+            compose = ghif / "compose.product.e2e.yaml"
+            compose.write_text(
+                "services:\\n"
+                "  voxpipe-api:\\n"
+                "  voxpipe-workflow-worker:\\n"
+                "    environment:\\n"
+                "      VOXPIPE_WORKFLOW_LEASE_SECONDS: \\"60\\"\\n",
+                encoding="utf-8",
+            )
+            with patch.dict(os.environ, environment, clear=False):
+                self.assertEqual(prepare.configure_prebuilt_voxpipe_images(ghif), expected)
+                first = compose.read_text(encoding="utf-8")
+                self.assertEqual(prepare.configure_prebuilt_voxpipe_images(ghif), expected)
+                second = compose.read_text(encoding="utf-8")
+            self.assertEqual(first, second)
+            self.assertIn("image: ${VOXPIPE_API_IMAGE:?}", second)
+            self.assertIn("image: ${VOXPIPE_POSTGRES_IMAGE:?}", second)
+            self.assertIn("image: ${VOXPIPE_WORKFLOW_WORKER_IMAGE:?}", second)
+            self.assertEqual(second.count("build: !reset null"), 6)
+            self.assertIn("VOXPIPE_WORKFLOW_LEASE_SECONDS: \\"60\\"", second)
+
+    def test_prebuilt_voxpipe_image_labels_must_match_exact_source(self) -> None:
+        source_sha = "c" * 40
+        images = {"VOXPIPE_API_IMAGE": f"voxpipe-api:ci-{source_sha}"}
+        expected = f"https://github.com/mojtaba-arvin/voxpipe|{source_sha}"
+        result = subprocess.CompletedProcess(["docker", "image", "inspect"], 0, stdout=expected + "\\n", stderr="")
+        with patch.object(prepare.subprocess, "run", return_value=result) as inspect:
+            prepare.verify_prebuilt_voxpipe_images(source_sha, images)
+        inspect.assert_called_once()
+        bad = subprocess.CompletedProcess(["docker", "image", "inspect"], 0, stdout="wrong|revision\\n", stderr="")
+        with patch.object(prepare.subprocess, "run", return_value=bad):
+            with self.assertRaises(SystemExit):
+                prepare.verify_prebuilt_voxpipe_images(source_sha, images)
 
     def test_source_mode_keeps_the_full_product_build(self) -> None:
         product_dev = Mock()
