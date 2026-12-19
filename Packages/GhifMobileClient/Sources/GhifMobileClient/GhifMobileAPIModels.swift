@@ -556,6 +556,7 @@ public enum GhifMobileAPIModelError: Error, Equatable {
     case invalidUploadMetadata
     case uploadSessionExpired
     case invalidTranscriptResponse
+    case invalidPushToken
 }
 
 
@@ -639,5 +640,82 @@ public struct GhifTelemetryBatchReceipt: Decodable, Sendable {
         guard events.count == batch.events.count, received == expected else {
             throw GhifMobileAPIModelError.invalidTelemetryReceipt
         }
+    }
+}
+
+
+public enum GhifPushTokenProvider: String, Codable, Sendable {
+    case apns
+    case fcm
+}
+
+struct GhifPushTokenRegistrationRequest: Encodable, Sendable {
+    let provider: GhifPushTokenProvider
+    let platform: GhifClientPlatform
+    let token: String
+
+    init(provider: GhifPushTokenProvider, token: String) throws {
+        let scalars = token.unicodeScalars
+        guard (16...4096).contains(token.utf8.count),
+              scalars.allSatisfy({ (0x21...0x7e).contains(Int($0.value)) }) else {
+            throw GhifMobileAPIModelError.invalidPushToken
+        }
+        self.provider = provider
+        self.platform = .ios
+        self.token = token
+    }
+}
+
+public struct GhifPushTokenRegistration: Decodable, Sendable {
+    public let registrationID: UUID
+    public let provider: GhifPushTokenProvider
+    public let platform: String
+    public let state: String
+    public let createdAt: Date
+    public let updatedAt: Date
+
+    private enum CodingKeys: String, CodingKey, CaseIterable {
+        case registrationID = "registration_id"
+        case provider
+        case platform
+        case state
+        case createdAt = "created_at"
+        case updatedAt = "updated_at"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let dynamic = try decoder.container(keyedBy: GhifAPIDynamicCodingKey.self)
+        let allowed = Set(CodingKeys.allCases.map(\.rawValue))
+        guard dynamic.allKeys.allSatisfy({ allowed.contains($0.stringValue) }) else {
+            throw GhifMobileAPIModelError.unknownResponseFields
+        }
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        registrationID = try container.decode(UUID.self, forKey: .registrationID)
+        provider = try container.decode(GhifPushTokenProvider.self, forKey: .provider)
+        platform = try container.decode(String.self, forKey: .platform)
+        state = try container.decode(String.self, forKey: .state)
+        createdAt = try container.decode(Date.self, forKey: .createdAt)
+        updatedAt = try container.decode(Date.self, forKey: .updatedAt)
+        guard platform == "ios", (state == "registered" || state == "revoked"), updatedAt >= createdAt else {
+            throw GhifMobileAPIModelError.invalidPushToken
+        }
+    }
+}
+
+struct GhifPushTokenRegistrationList: Decodable {
+    let registrations: [GhifPushTokenRegistration]
+
+    private enum CodingKeys: String, CodingKey, CaseIterable {
+        case registrations
+    }
+
+    init(from decoder: Decoder) throws {
+        let dynamic = try decoder.container(keyedBy: GhifAPIDynamicCodingKey.self)
+        let allowed = Set(CodingKeys.allCases.map(\.rawValue))
+        guard dynamic.allKeys.allSatisfy({ allowed.contains($0.stringValue) }) else {
+            throw GhifMobileAPIModelError.unknownResponseFields
+        }
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        registrations = try container.decode([GhifPushTokenRegistration].self, forKey: .registrations)
     }
 }

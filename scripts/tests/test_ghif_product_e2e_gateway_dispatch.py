@@ -28,7 +28,7 @@ class GhifProductE2EGatewayDispatchTests(unittest.TestCase):
 
     def test_existing_pull_request_paths_remain_enabled(self):
         match = re.search(
-            r"(?ms)^  pull_request:\n    branches:\s*\[main\]\n    paths:\n"
+            r"(?ms)^  pull_request:\n(?:    types:.*\n)?    branches:\s*\[main\]\n    paths:\n"
             r"(?P<paths>(?:      - .*\n)+)",
             self.workflow,
         )

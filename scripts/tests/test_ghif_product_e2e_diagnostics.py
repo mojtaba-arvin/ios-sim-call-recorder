@@ -1,0 +1,97 @@
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from scripts.ios.capture_ghif_product_e2e_diagnostics import capture_diagnostics, run_bounded
+
+
+class GhifProductE2EDiagnosticsTests(unittest.TestCase):
+    @patch("scripts.ios.capture_ghif_product_e2e_diagnostics.subprocess.run")
+    def test_command_timeout_is_reported_with_partial_output(self, run):
+        run.side_effect = subprocess.TimeoutExpired(
+            cmd=["docker", "logs"], timeout=3, output=b"partial database log"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            result = run_bounded(
+                "database logs", ["docker", "logs"], cwd=Path(directory), timeout=3
+            )
+        self.assertIn("command timed out after 3 seconds", result)
+        self.assertIn("partial database log", result)
+        self.assertEqual(run.call_args.kwargs["timeout"], 3)
+        self.assertTrue(run.call_args.kwargs["capture_output"])
+
+    @patch("scripts.ios.capture_ghif_product_e2e_diagnostics.subprocess.run")
+    def test_capture_uses_direct_docker_queries_and_collects_service_logs(self, run):
+        postgres_id = "a" * 64
+        api_id = "b" * 64
+
+        def fake_run(command, **kwargs):
+            if command[:2] == ["docker", "ps"]:
+                output = (
+                    f"{postgres_id}|ghif-product-ghif-postgres-1|Up 2 minutes (healthy)|ghif-postgres\n"
+                    f"{api_id}|ghif-product-ghif-api-1|Up 2 minutes (unhealthy)|ghif-api\n"
+                )
+                return subprocess.CompletedProcess(command, 0, stdout=output, stderr="")
+            if command[:2] == ["docker", "inspect"]:
+                return subprocess.CompletedProcess(command, 0, stdout="postgres status=running\napi status=running", stderr="")
+            if command[:2] == ["docker", "logs"]:
+                service = "postgres" if command[-1] == postgres_id else "api"
+                return subprocess.CompletedProcess(command, 0, stdout=f"{service} diagnostic log", stderr="")
+            if command[:3] == ["docker", "system", "df"]:
+                return subprocess.CompletedProcess(command, 0, stdout="docker storage", stderr="")
+            if command == ["df", "-h"]:
+                return subprocess.CompletedProcess(command, 0, stdout="runner filesystem", stderr="")
+            raise AssertionError(f"Unexpected command: {command}")
+
+        run.side_effect = fake_run
+        with tempfile.TemporaryDirectory() as directory:
+            output = capture_diagnostics(Path(directory), per_command_timeout=5, logs_timeout=10)
+        commands = [call.args[0] for call in run.call_args_list]
+        self.assertFalse(any(command[:2] == ["docker", "compose"] for command in commands))
+        self.assertTrue(any(command[:2] == ["docker", "inspect"] for command in commands))
+        self.assertTrue(any(command[:2] == ["docker", "logs"] and command[-1] == postgres_id for command in commands))
+        self.assertTrue(any(command[:2] == ["docker", "logs"] and command[-1] == api_id for command in commands))
+        self.assertIn("postgres diagnostic log", output)
+        self.assertIn("api diagnostic log", output)
+        self.assertIn("Docker storage summary", output)
+
+    @patch("scripts.ios.capture_ghif_product_e2e_diagnostics.subprocess.run")
+    def test_one_hung_container_log_does_not_skip_later_services(self, run):
+        postgres_id = "c" * 64
+        api_id = "d" * 64
+
+        def fake_run(command, **kwargs):
+            if command[:2] == ["docker", "ps"]:
+                output = (
+                    f"{postgres_id}|ghif-product-ghif-postgres-1|Up 2 minutes (unhealthy)|ghif-postgres\n"
+                    f"{api_id}|ghif-product-voxpipe-api-1|Up 2 minutes (unhealthy)|voxpipe-api\n"
+                )
+                return subprocess.CompletedProcess(command, 0, stdout=output, stderr="")
+            if command[:2] == ["docker", "inspect"]:
+                return subprocess.CompletedProcess(command, 0, stdout="container state", stderr="")
+            if command[:2] == ["docker", "logs"] and command[-1] == postgres_id:
+                raise subprocess.TimeoutExpired(command, timeout=2, output=b"partial postgres log")
+            if command[:2] == ["docker", "logs"]:
+                return subprocess.CompletedProcess(command, 0, stdout="voxpipe API log", stderr="")
+            if command[:3] == ["docker", "system", "df"]:
+                return subprocess.CompletedProcess(command, 0, stdout="docker storage", stderr="")
+            if command == ["df", "-h"]:
+                return subprocess.CompletedProcess(command, 0, stdout="runner filesystem", stderr="")
+            raise AssertionError(f"Unexpected command: {command}")
+
+        run.side_effect = fake_run
+        with tempfile.TemporaryDirectory() as directory:
+            output = capture_diagnostics(Path(directory), per_command_timeout=5, logs_timeout=2)
+        self.assertIn("command timed out after 2 seconds", output)
+        self.assertIn("partial postgres log", output)
+        self.assertIn("voxpipe API log", output)
+        self.assertTrue(any(
+            call.args[0][:2] == ["docker", "logs"] and call.args[0][-1] == api_id
+            for call in run.call_args_list
+        ))
+
+
+if __name__ == "__main__":
+    unittest.main()

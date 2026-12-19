@@ -1,0 +1,22 @@
+{
+  "contract_version": "1.0.0",
+  "source_repository": "mojtaba-arvin/ghif",
+  "source_commit": "921f02006ec1e5730683227733542734528f793c",
+  "openapi_path": "docs/contracts/MOBILE_CLIENT_API_V1.yaml",
+  "openapi_blob_sha": "8e79673a41c0aeb4f1907cca4ea6064500c99634",
+  "fixtures_path": "tests/fixtures/mobile-client-api-v1.json",
+  "fixtures_blob_sha": "4befbb07db55862aafdb5c90c9d0b7dbc1b8b2a2",
+  "push_token_routes": {
+    "register_or_rotate": "POST /v1/push-tokens",
+    "list": "GET /v1/push-tokens",
+    "revoke": "DELETE /v1/push-tokens/{provider}"
+  },
+  "ownership": "authenticated-device-bound-session",
+  "raw_token_returned": false,
+  "enabled_by_default": false,
+  "local_fixture_path": "mobile-client-api-v1.json",
+  "local_fixture_blob_sha": "054f9505ff11ba3eb6171751567b4e18d1472db0",
+  "local_fixture_projection": "iOS-specific projection of the pinned upstream fixture set: push-token platform fields are ios; the upstream generic examples use android.",
+  "vendored_openapi_file": "MOBILE_CLIENT_API_V1.yaml",
+  "vendored_upstream_fixtures_file": "mobile-client-api-v1-upstream.json"
+}
