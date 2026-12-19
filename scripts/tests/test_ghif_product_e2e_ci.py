@@ -266,6 +266,38 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
             self.assertIn("timeout=3m", second)
             self.assertIn("timeout=5m,ignore-error=true", second)
 
+    def test_prebuilt_image_mode_skips_buildkit_cache_injection(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            ghif = root / "ghif"
+            ghif.mkdir()
+            (ghif / "compose.yaml").write_text(
+                '    command: ["until wget -q -O /dev/null http://minio:9000/minio/health/live; do sleep 2; done"]\\n',
+                encoding="utf-8",
+            )
+            e2e = ghif / "compose.product.e2e.yaml"
+            e2e.write_text(
+                "services:\\n"
+                "  voxpipe-api:\\n"
+                "  voxpipe-workflow-worker:\\n"
+                "  ghif-worker:\\n",
+                encoding="utf-8",
+            )
+            old = Path.cwd()
+            os.chdir(root)
+            try:
+                with patch.dict(os.environ, {
+                    "VOXPIPE_IMAGES_PREBUILT": "1",
+                    "GHIF_API_IMAGE": "ghcr.io/example/api@sha256:" + "a" * 64,
+                    "GHIF_WORKER_IMAGE": "ghcr.io/example/worker@sha256:" + "b" * 64,
+                }, clear=False):
+                    runpy.run_path(str(ROOT / "scripts/ios/patch_ghif_minio_readiness.py"))
+            finally:
+                os.chdir(old)
+            self.assertNotIn("# CI BuildKit cache configuration", e2e.read_text(encoding="utf-8"))
+            self.assertIn("180 seconds", (ghif / "compose.yaml").read_text(encoding="utf-8"))
+
+
 
 if __name__ == "__main__":
     unittest.main()
