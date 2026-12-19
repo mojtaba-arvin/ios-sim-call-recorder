@@ -319,6 +319,7 @@ jobs:
           echo "VOXPIPE_WORKER_IMAGE=voxpipe-worker:ci-$VOXPIPE_SOURCE_SHA" >> "$GITHUB_ENV"
           echo "VOXPIPE_POSTGRES_IMAGE=voxpipe-postgres:ci-$VOXPIPE_SOURCE_SHA" >> "$GITHUB_ENV"
           echo "VOXPIPE_WORKFLOW_WORKER_IMAGE=voxpipe-workflow-worker:ci-$VOXPIPE_SOURCE_SHA" >> "$GITHUB_ENV"
+          rm -rf "$RUNNER_TEMP/voxpipe-ci-images"
 
       - name: Bound MinIO readiness for attested prebuilt images
         env:
