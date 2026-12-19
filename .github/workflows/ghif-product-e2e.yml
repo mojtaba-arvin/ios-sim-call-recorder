@@ -10,6 +10,7 @@ on:
         required: false
         type: string
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches: [main]
     paths:
       - ".github/workflows/ghif-product-e2e.yml"
@@ -24,13 +25,18 @@ permissions:
   contents: read
 
 concurrency:
-  group: ghif-local-product-ios-e2e-${{ github.ref }}
+  group: ghif-local-product-ios-e2e-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   live-ios-product-e2e:
     runs-on: macos-15-intel
     timeout-minutes: 90
+    env:
+      GHIF_SOURCE_SHA: b4edef1926510140d1d6d5641a4515c8093386f0
+      GHIF_MAIN_SHA: fe500ab164b3009c1d7e498e0084e0048ec56125
+      GHIF_API_IMAGE: ghcr.io/mojtaba-arvin/ghif-api@sha256:574a663eb01fcb33a4c166ca599a4f9df899c07391af0dce14470236eb8946d5
+      GHIF_WORKER_IMAGE: ghcr.io/mojtaba-arvin/ghif-worker@sha256:fb2227408f8aff5789a05e504752391731dcbbbe91f3b1fdc937087be5e1bec2
     steps:
       - name: Check out iOS application
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -41,7 +47,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: mojtaba-arvin/ghif
-          ref: 69040337932ed03c3c9a0d14cb58d002dbd10b60
+          ref: ${{ env.GHIF_SOURCE_SHA }}
           path: ghif
           persist-credentials: false
 
@@ -49,7 +55,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: mojtaba-arvin/voxpipe
-          ref: 644d3b4e735f0fc76cc3ec160d298f861147321f
+          ref: ecbd57b7facc2a7249e8ab613c44d72021897cb6
           path: voxpipe
           persist-credentials: false
 
@@ -57,6 +63,9 @@ jobs:
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
         with:
           python-version: "3.11"
+
+      - name: Run GHif build-guardrail, diagnostic and redaction unit tests
+        run: python3 -m unittest discover -s scripts/tests -p 'test_ghif*.py' -v
 
       - name: Set up Docker Desktop on the Intel macOS runner
         timeout-minutes: 25
@@ -78,28 +87,56 @@ jobs:
           docker info
           docker compose version
 
-      - name: Bound GHif MinIO readiness for consumer E2E
-        run: python3 -m py_compile scripts/ios/patch_ghif_minio_readiness.py && python3 scripts/ios/patch_ghif_minio_readiness.py
-
-      - name: Pre-pull pinned MinIO image with bounded timeout
+      - name: Pull and verify attested GHif API and worker images
         timeout-minutes: 12
         run: |
-          python3 - <<'PY'
-          import subprocess
-          import sys
+          set -euo pipefail
+          docker pull "$GHIF_API_IMAGE"
+          docker pull "$GHIF_WORKER_IMAGE"
+          for image in "$GHIF_API_IMAGE" "$GHIF_WORKER_IMAGE"; do
+            repo_digests="$(docker image inspect "$image" --format '{{range .RepoDigests}}{{println .}}{{end}}')"
+            grep -Fx "$image" <<< "$repo_digests"
+            image_revision="$(docker image inspect "$image" --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}')"
+            test "$image_revision" = "$GHIF_SOURCE_SHA"
+          done
+          {
+            echo "## Attested GHif runtime images"
+            echo "- Protected GHif main: `$GHIF_MAIN_SHA` (current protected main includes release-workflow, documentation, and test-only updates; immutable runtime images remain pinned to their exact source revision)"
+            echo "- Runtime source revision: `$GHIF_SOURCE_SHA`"
+            echo "- API image: `$GHIF_API_IMAGE`"
+            echo "- Worker image: `$GHIF_WORKER_IMAGE`"
+            echo "- Provenance and SBOM: GHif publish run #50263493482"
+          } >> "$GITHUB_STEP_SUMMARY"
 
-          image = "ghcr.io/coollabsio/minio@sha256:69b55a1c1c5dc285ce04db96689f5b2102317fc77a50680a1874ca6efd1c87f9"
-          try:
-              subprocess.run(["docker", "pull", image], check=True, timeout=600)
-          except subprocess.TimeoutExpired:
-              print("Timed out pulling the pinned MinIO image after 10 minutes.", file=sys.stderr)
-              raise SystemExit(1)
-          PY
+      - name: Expose GitHub runtime credentials for BuildKit
+        uses: crazy-max/ghaction-github-runtime@3cb05d89e1f492524af3d41a1c98c83bc3025124 # v3.1.0
 
-      - name: Start integrated GHif and VoxPipe backend
-        timeout-minutes: 30
-        working-directory: ghif
-        run: python3 scripts/product_dev.py up
+      - name: Set up Docker Buildx with container driver
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+        with:
+          driver: docker-container
+          use: true
+
+      - name: Bound MinIO readiness and configure PR-scoped BuildKit caches
+        run: python3 -m py_compile scripts/ios/patch_ghif_minio_readiness.py && python3 scripts/ios/patch_ghif_minio_readiness.py
+
+      - name: Build VoxPipe images against attested GHif images
+        timeout-minutes: 45
+        env:
+          GHIF_PRODUCT_E2E: "1"
+          COMPOSE_BAKE: "true"
+          COMPOSE_PARALLEL_LIMIT: "2"
+          GHIF_PRODUCT_E2E_CACHE_SCOPE: pr-${{ github.event.pull_request.number || github.run_id }}
+          GHIF_PRODUCT_BUILD_TIMEOUT_SECONDS: "2400"
+        run: python3 scripts/ios/run_ghif_product_backend.py prepare
+
+      - name: Start integrated backend and verify readiness
+        timeout-minutes: 8
+        env:
+          GHIF_PRODUCT_E2E: "1"
+          GHIF_PRODUCT_E2E_CACHE_SCOPE: pr-${{ github.event.pull_request.number || github.run_id }}
+          GHIF_PRODUCT_START_TIMEOUT_SECONDS: "420"
+        run: python3 scripts/ios/run_ghif_product_backend.py start
 
       - name: Generate real speech WAV from the VoxPipe worker image
         working-directory: ghif
@@ -217,18 +254,22 @@ jobs:
             --output "$SANITIZED_LOG"
           exit "$status"
 
-      - name: Capture sanitized local worker diagnostics on failure
+      - name: Capture bounded Docker diagnostics on failure
         if: failure()
-        working-directory: ghif
         run: |
           RAW_LOG="$RUNNER_TEMP/ghif-ios-worker-diagnostics.raw.log"
-          docker compose --env-file .env.product.local -f compose.product.yaml ps -a > "$RAW_LOG" 2>&1 || true
-          docker compose --env-file .env.product.local -f compose.product.yaml logs --no-color --tail=120 ghif-worker voxpipe-api voxpipe-worker voxpipe-workflow-worker >> "$RAW_LOG" 2>&1 || true
-          cd "$GITHUB_WORKSPACE"
+          if ! python3 scripts/ios/capture_ghif_product_e2e_diagnostics.py \
+            --compose-dir "$GITHUB_WORKSPACE/ghif" \
+            --output "$RAW_LOG"; then
+            printf '%s\\n' "Docker diagnostic capture failed; raw output will not be uploaded." > "$RAW_LOG"
+          fi
           python3 scripts/ios/sanitize_ghif_product_e2e_log.py \
             --raw "$RAW_LOG" \
             --fixture Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json \
-            --output "$RUNNER_TEMP/ghif-ios-worker-diagnostics.log" || true
+            --output "$RUNNER_TEMP/ghif-ios-worker-diagnostics.log" || {
+              rm -f "$RUNNER_TEMP/ghif-ios-worker-diagnostics.log"
+              echo "Sanitization failed; diagnostic artifact withheld."
+            }
 
       - name: Upload sanitized iOS E2E evidence
         if: always()
