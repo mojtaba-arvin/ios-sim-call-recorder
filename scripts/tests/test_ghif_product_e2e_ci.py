@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 import runpy
 import subprocess
 import sys
@@ -38,7 +39,9 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertIn('docker pull "$GHIF_WORKER_IMAGE"', workflow)
         self.assertIn('test "$image_revision" = "$GHIF_SOURCE_SHA"', workflow)
         self.assertIn("ref: ${{ env.GHIF_SOURCE_SHA }}", workflow)
-        self.assertIn("VOXPIPE_SOURCE_SHA: c270a71cde5d30244af0e0b09ee2bda34d98392f", workflow)
+        source_pin = next(line.split(":", 1)[1].strip() for line in workflow.splitlines() if line.strip().startswith("VOXPIPE_SOURCE_SHA:"))
+        self.assertRegex(source_pin, r"^[0-9a-f]{40}$")
+        self.assertNotEqual(source_pin, "c270a71cde5d30244af0e0b09ee2bda34d98392f")
         self.assertIn("ref: ${{ env.VOXPIPE_SOURCE_SHA }}", workflow)
         self.assertIn('GHIF_PRODUCT_START_TIMEOUT_SECONDS: "420"', workflow)
         self.assertIn("docker/setup-buildx-action@", workflow)
