@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Apply bounded MinIO readiness and per-image BuildKit GHA cache overlays."""
+"""Apply bounded MinIO readiness and optional per-image BuildKit cache overlays."""
 
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 
@@ -66,6 +67,14 @@ e2e_compose_file = Path("ghif/compose.product.e2e.yaml")
 if not e2e_compose_file.is_file():
     raise SystemExit(f"Expected GHif E2E Compose overlay not found: {e2e_compose_file}")
 e2e_source = e2e_compose_file.read_text(encoding="utf-8")
-e2e_compose_file.write_text(add_build_cache(e2e_source), encoding="utf-8")
-
-print("Applied bounded 180-second MinIO readiness and PR-scoped BuildKit GHA caches to all eight built services.")
+use_prebuilt_images = (
+    os.environ.get("VOXPIPE_IMAGES_PREBUILT") == "1"
+    and bool(os.environ.get("GHIF_API_IMAGE", "").strip())
+    and bool(os.environ.get("GHIF_WORKER_IMAGE", "").strip())
+)
+if use_prebuilt_images:
+    e2e_compose_file.write_text(e2e_source, encoding="utf-8")
+    print("Applied bounded MinIO readiness; all GHif/VoxPipe images are prebuilt and cache/build overlays are omitted.")
+else:
+    e2e_compose_file.write_text(add_build_cache(e2e_source), encoding="utf-8")
+    print("Applied bounded 180-second MinIO readiness and PR-scoped BuildKit GHA caches to all eight built services.")
