@@ -18,11 +18,11 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class GhifProductE2ECIGuardrailTests(unittest.TestCase):
-    def test_workflow_limits_pr_events_and_uses_head_scoped_concurrency(self) -> None:
+    def test_workflow_limits_pr_events_and_serializes_same_pr_runs(self) -> None:
         workflow = (ROOT / ".github/workflows/ghif-product-e2e.yml").read_text(encoding="utf-8")
         self.assertIn("types: [opened, synchronize, reopened, ready_for_review]", workflow)
         self.assertIn(
-            "group: ghif-local-product-ios-e2e-${{ github.event.pull_request.number || github.ref }}-${{ github.event.pull_request.head.sha || github.sha }}",
+            "group: ghif-local-product-ios-e2e-${{ github.event.pull_request.number || github.ref }}",
             workflow,
         )
         self.assertIn("cancel-in-progress: true", workflow)
