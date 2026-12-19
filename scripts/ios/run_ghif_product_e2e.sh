@@ -57,6 +57,7 @@ fi
 
 rm -rf "$RESULT_BUNDLE"
 mkdir -p "$(dirname "$RESULT_BUNDLE")"
+set +e
 xcodebuild -quiet \
   -project CallRecorder.xcodeproj \
   -scheme Ghif \
@@ -77,6 +78,47 @@ xcodebuild -quiet \
   "GHIF_CLIENT_ID=$GHIF_CLIENT_ID" \
   -only-testing:CallRecorderAppUITests/GhifLocalProductE2ETests/testNativeSimulatorUploadsRealVoxPipeAudioAndRestoresTranscriptAfterRestart \
   test-without-building
+xcodebuild_status=$?
+set -e
+
+if [[ -e "$RESULT_BUNDLE" ]]; then
+  echo "=== XCTest result bundle metadata ==="
+  ls -ld "$RESULT_BUNDLE"
+  xcrun xcresulttool version || true
+  echo "=== Sanitizable XCTest result details ==="
+  TESTS_JSON="$(xcrun xcresulttool get test-results tests --path "$RESULT_BUNDLE" --format json 2>&1 || true)"
+  printf '%s\\n' "$TESTS_JSON"
+  xcrun xcresulttool get test-results summary --path "$RESULT_BUNDLE" --format json || true
+  while IFS= read -r test_id; do
+    [[ -n "$test_id" ]] || continue
+    echo "=== Failed XCTest details: $test_id ==="
+    xcrun xcresulttool get test-results test-details --path "$RESULT_BUNDLE" --test-id "$test_id" --format json || true
+    xcrun xcresulttool get test-results activities --path "$RESULT_BUNDLE" --test-id "$test_id" --format json || true
+  done < <(python3 -c '
+import json
+import sys
+
+def walk(value):
+    if isinstance(value, dict):
+        if value.get("nodeType") == "Test Case" and str(value.get("result", "")).lower() == "failed":
+            identifier = value.get("nodeIdentifier")
+            if identifier:
+                print(identifier)
+        for child in value.values():
+            walk(child)
+    elif isinstance(value, list):
+        for child in value:
+            walk(child)
+
+try:
+    walk(json.loads(sys.stdin.read()))
+except json.JSONDecodeError:
+    pass
+' <<< "$TESTS_JSON")
+fi
+if [[ "$xcodebuild_status" -ne 0 ]]; then
+  exit "$xcodebuild_status"
+fi
 
 python3 - <<'PY'
 import json
