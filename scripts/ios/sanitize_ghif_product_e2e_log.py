@@ -30,12 +30,12 @@ def sanitize_text(content: str, fixture: dict[str, Any] | None = None) -> str:
         content,
     )
     content = re.sub(
-        r"(?i)([\"']?(?:access_token|refresh_token|id_token|authorization|otp|challenge_id|phone)[\"']?\s*[:=]\s*)(?:\"[^\"]*\"|'[^']*'|[^,\r\n}]+)",
+        r"(?i)([\"']?(?:access_token|refresh_token|id_token|authorization|otp|challenge_id|phone)[\"']?\s*[:=]\s*)(?:\"[^\"]*\"|'[^']*'|[^,\r\n}\s]+)",
         r"\1\"[REDACTED]\"",
         content,
     )
     content = re.sub(
-        r"(?i)([\"']?[A-Z0-9_]*(?:ACCESS[_-]?KEY|SECRET|PASSWORD|PEPPER|PRIVATE[_-]?KEY|TOKEN|API[_-]?KEY)[A-Z0-9_]*[\"']?\s*[:=]\s*)(?:\"[^\"]*\"|'[^']*'|[^,\r\n}]+)",
+        r"(?i)([\"']?[A-Z0-9_]*(?:ACCESS[_-]?KEY|SECRET|PASSWORD|PEPPER|PRIVATE[_-]?KEY|TOKEN|API[_-]?KEY)[A-Z0-9_]*[\"']?\s*[:=]\s*)(?:\"[^\"]*\"|'[^']*'|[^,\r\n}\s]+)",
         r"\1\"[REDACTED]\"",
         content,
     )
