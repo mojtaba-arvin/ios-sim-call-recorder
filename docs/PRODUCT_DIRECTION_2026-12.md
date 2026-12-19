@@ -2,7 +2,18 @@
 
 **Status:** the repository contains a local SwiftUI audio-import/library companion and a separately implemented app-owned Twilio Conference backend. It is not a production-ready universal SIM-call recorder. This document is a current decision addendum to the [executable engineering roadmap](engineering/executable-product-roadmap.md) and [release blockers roadmap](release/next-execution-roadmap.md).
 
-## Ghif integration reconciliation — 2026-12-14
+## Live product reconciliation — 2026-12-19
+
+This section is the current decision snapshot and supersedes the dated historical notes below.
+
+- **Primary product:** the offline-first local audio-import/library companion remains the releasable software baseline. User-mediated import, app-private library, playback, export/share, delete, retention and recovery are separate from all provider integrations. The app does not intercept Phone.app/SIM audio.
+- **Optional Ghif client:** auth/session/device, telemetry sender/queue, opt-in lifecycle, stable API pin and build configuration are merged (#278, #281, #284, #286, #287, #289, #290, #291 and #294). The current push-token client/logout lifecycle is in clean-history replacement PR #314 at `eb01d3011e3753f620c823d141ebb229a93e9cfe`; exact-head Release Preflight #50432881054 is queued and product E2E #50432881056 is pending. PR #292 was closed as superseded. This high-risk credential/session change requires independent human security review under #313. The client exposes API operations only; it does not obtain APNs/FCM tokens, request OS notification permission, deliver pushes or enable production telemetry. Ghif telemetry remains draft `1.0.0-draft.1`.
+- **Gateway workflow:** PR #311 is merged. Gateway GH-022 request #9154 succeeded for the target installation and required permissions. Actual GH-001 dispatch/run correlation remains open in #303.
+- **Distribution:** the shared unsigned iPhoneOS archive pipeline (#170) is complete. Signed App Store Connect/TestFlight operation (#168) is owner-operated and was closed by design; SibApp export/device installation (#218) and Sibche submission requirements (#219) were closed as optional publisher-operated acceptance. No signed IPA, TestFlight upload, marketplace approval or physical-device installation is claimed.
+- **Open work:** #248, #299, #303 and #313 are the active software/integration acceptance issues; #200 remains a deferred umbrella. #313 tracks the independent human review required for PR #314. #190, #149, #150, #127, #123, #122, #121, #48, #20, #18, #3 and #2 are separate deferred Remote Vault, backend security/operations, cloud/provider, market/carrier, physical SIM and accessory tracks.
+- **Release interpretation:** the deferred provider, cloud, carrier and physical-device tracks do not block the offline local companion's software baseline. They do block only the corresponding optional service, native-capture or publisher-acceptance claims. Do not collapse these into one generic “release blocked” status.
+
+## Historical Ghif integration reconciliation — 2026-12-14
 
 - Ghif's Mobile Client API is stable `1.0.0`, published by Ghif PR #291 at immutable source commit `bd7773158754db477eca896da1f47b0eb8ffbf02`. The iOS `GhifMobileClient` package now pins this exact API version; telemetry remains pinned to draft `1.0.0-draft.1` from the same commit.
 - iOS auth/session/device adapter PR #278 is merged. iOS telemetry sender PR #281 is merged at `9cb6af22b34002cda1fe245a0fb352130be727cc`; exact-head Release Preflight #49256102581 passed Swift core, both iPhone 16 and iPhone 16 Pro simulator jobs, PostgreSQL 16/17, audio analyzer, Terraform and repository policy.
@@ -19,7 +30,7 @@ Treat the repository as three separate tracks with explicit gates:
 2. **App-owned VoIP/Conference backend — optional service track.** The backend can originate two provider call legs with affirmative consent and record its own conference. This is not capture of an existing native Phone.app/SIM call. No live Twilio account acceptance or production cloud deployment is established.
 3. **Native SIM-call / accessory research — deferred feasibility track.** Carrier merge, HFP and non-HFP hardware require exact physical-device evidence and lawful consent. They must not block honest release of the local companion and must not be presented as working call recording.
 
-## Current evidence snapshot (2026-12-02)
+## Historical evidence snapshot (2026-12-02)
 
 - The README's capability boundary remains authoritative: the app imports audio supplied by the user; it does not read Phone.app private storage or intercept native live call audio.
 - No physical iPhone/carrier capture route is certified.
@@ -37,11 +48,11 @@ Treat the repository as three separate tracks with explicit gates:
 
 - Keep Swift core and UI focused on import, validation, private library, playback, export/share, delete, retention and recovery.
 - Preserve file integrity, streaming hash, atomic catalog updates, protection, accessibility, interruption/route handling and privacy-safe diagnostics.
-- Complete #168's manually triggered macOS archive/IPA workflow with secret-safe signing preflight and provenance.
-- Verify installation on a physical iPhone before claiming device installation acceptance.
-- Handle #170 only after verifying the current marketplace packaging and signing requirements independently.
+- The shared unsigned iPhoneOS archive pipeline (#170) is complete and produces provenance/checksum-verified `.xcarchive` artifacts.
+- Signed App Store Connect/TestFlight operation (#168) is an owner-operated release action, closed by design during development. It is available only when the owner explicitly requests a release and supplies/authorizes signing material.
+- SibApp export/device installation (#218) and Sibche publisher requirements/submission (#219) are optional owner-operated acceptance tasks, closed outside the software-development plan. No publisher approval or physical-device installation is claimed.
 
-**Exit:** a signed installable app artifact and documented local companion feature set, with no native SIM recording claim.
+**Exit:** a tested local companion and reproducible unsigned device archive, with signing/export/installation performed only as an explicitly requested owner release action and with no native SIM recording claim.
 
 ### I1 — Keep service backend separate and safe
 
@@ -79,17 +90,17 @@ Tracked in #190. Not a blocker for I0.
 
 | Issues | Lane | Current decision |
 |---|---|---|
-| #168, #218, #219 | Local companion distribution | #168 owner-signed IPA; #218 SibApp export/device installation; #219 authoritative Sibche requirements |
+| #170, #168, #218, #219 | Local companion distribution | #170 unsigned archive pipeline complete; #168 signed distribution is owner-operated and closed by design; #218/#219 publisher acceptance is optional and owner-operated; no signing or marketplace approval is claimed |
 | #149 | Backend security | Keep open; credential rotation/revocation remains owner/provider-controlled and is not a local-app gate |
-| #150 | Backend operations | Deferred; reconcile two branch variants in #187 |
+| #150 | Backend operations | Deferred optional observability work; not a local-companion gate |
 | #121, #122, #123 | Twilio/AWS staging | Deferred and owner-gated; no spend/provisioning |
 | #18, #2 | Native SIM merge/bridge | Research deferred; #2 blocked by #18 and #48 |
 | #3, #20 | Accessory research | Separate optional tracks, no compatibility claims |
 | #127, #48 | Market/carrier validation | Research gate for any native SIM product proposition |
-| #187 | Git branch reconciliation | Closed after audit; preserve unique divergent refs; one zero-file-delta candidate is listed in the latest tracker addendum |
+| #187 | Git branch reconciliation | Prior audit closed; current branch cleanup is tracked in the 2026-12-18 release-roadmap reconciliation |
 | #190 | Remote Vault client | Planned after independent contract v1 |
 
-## Branch and change policy
+## Historical branch and change policy
 
 - Keep `main` protected; work through issue-linked branches and PRs.
 - Do not merge the 40-commit `fix/issue-149-provider-credential-rotation` branch wholesale; PR #189 intentionally extracts the remaining documentation delta.
@@ -106,7 +117,7 @@ Tracked in #190. Not a blocker for I0.
 - Remote Vault sync before contract v1 and conformance tests.
 
 
-## Live reconciliation — 2026-12-05
+## Historical live reconciliation — 2026-12-05
 
 This addendum supersedes the older PR counts, branch inventory and #232 pending/queued status above.
 
@@ -125,7 +136,7 @@ This addendum supersedes the older PR counts, branch inventory and #232 pending/
 No branch was deleted, no protected rule was bypassed, and no physical/signing/marketplace/provider acceptance was inferred from CI.
 
 
-## Live reconciliation — 2026-12-11
+## Historical live reconciliation — 2026-12-11
 
 This addendum supersedes the older branch/PR counts and records the newly approved optional Ghif-client lane without changing the local-companion product boundary.
 
@@ -141,7 +152,7 @@ This addendum supersedes the older branch/PR counts and records the newly approv
 
 The repository consumer manifest does not yet include the Bootstrap `branch-lifecycle` skill; this gap is tracked in [#254](https://github.com/mojtaba-arvin/ios-sim-call-recorder/issues/254). This reconciliation follows the current Bootstrap-published skill at commit `b4b801c73d60da822adf207815f9d1627efd7de8` (skill blob `95fbe162a2060200c402b5ed64e8550aeaffa7d1`); no bootstrap-managed files were modified in this PR.
 
-## Live reconciliation — 2026-12-12
+## Historical live reconciliation — 2026-12-12
 
 This addendum supersedes the 2026-12-11 live reconciliation above. The release roadmap and [umbrella execution issue #200](https://github.com/mojtaba-arvin/ios-sim-call-recorder/issues/200) remain the execution indexes.
 
@@ -155,7 +166,7 @@ This addendum supersedes the 2026-12-11 live reconciliation above. The release r
 - **Release decision:** no public release is scheduled. Do not create a semantic-version tag or imply external acceptance without explicit owner approval and exact evidence.
 
 
-## Live reconciliation — 2026-12-12 after PR #266
+## Historical live reconciliation — 2026-12-12 after PR #266
 
 - Current protected `main`: `2de39330c91aa7ba225b93e104a60670d18db30c`.
 - PR #260's isolated Ghif build scheme is merged at `ac74c519c01db68a57eed1e53652ef5022778310`. Exact PR head `bbf21ca26c01ac57f6e7d77f9360f5853f4539a9` passed the full Release Preflight, including the two simulator suites, Swift core, backend PostgreSQL 16/17, Terraform, audio analyzer, repository policy, commit identity and commit message. Its post-merge mainline run #48943794092 also passed.
@@ -166,7 +177,7 @@ This addendum supersedes the 2026-12-11 live reconciliation above. The release r
 - The offline companion remains usable without Ghif, Remote Vault, AWS, Twilio or network access. No native Phone.app/SIM capture, physical-device validation, signed distribution or marketplace acceptance is claimed.
 
 
-## Live reconciliation — 2026-12-13 after PRs #268–#271
+## Historical live reconciliation — 2026-12-13 after PRs #268–#271
 
 **Source snapshot:** protected `main` at `bbd875b9b774aad4b87ca7a499cb01b2fb6cf3e0`. This section supersedes earlier branch/PR counts and records only repository evidence available at this reconciliation.
 
@@ -198,7 +209,7 @@ This addendum supersedes the 2026-12-11 live reconciliation above. The release r
 No AWS resource was provisioned, no Twilio/PSTN call was made, no signing secret was used, no physical-device acceptance was inferred, and no protected branch or required check was bypassed.
 
 
-## Execution reconciliation — 2026-12-13
+## Historical execution reconciliation — 2026-12-13
 
 - PR #272 merged at `101a35ee40534fd231cca237cdf28e4b57f1c80a`; PR #274 merged at `91c978d8c786eee2de4476bdcd42bccd7b250966`. The latter aligns the repository's Gateway lock/capability documentation to `0.1.0-rc.2`; the target instance was requalified with the permissions required for branch update and guarded deletion.
 - The superseded non-HFP research ref was deleted through Gateway GH-005 request [#5065](https://github.com/mojtaba-arvin/github-agent-gateway/issues/5065). Its only changed tree path was already present on main; the result confirms `changed_paths_preserved=true`, `unique_content_discarded=false`, and the post-operation ref lookup returned 404. The closed PR #270 and issue #200 audit comment preserve the history. GitHub's delete-ref endpoint is not atomic with the preceding SHA check (`atomic_sha_guard=false`); the exact branch/default SHA guards were recorded.
@@ -207,7 +218,7 @@ No AWS resource was provisioned, no Twilio/PSTN call was made, no signing secret
 - #3 and #20 remain deferred for physical-device/accessory evidence. #248 remains gated on stable Ghif #174/#175 contracts. #190 remains optional until Remote Vault stable immutable v1. No signing, TestFlight, marketplace submission, physical-device acceptance or product release is implied by these repository changes.
 
 
-## Live execution reconciliation — 2026-12-14 (issue #279)
+## Historical execution reconciliation — 2026-12-14 (issue #279)
 
 **Verified source baseline:** protected `main` at `cad9629828ddd1348f34b365bff741360d96a86d`. Immediately before this documentation task, the complete live branch inventory contained only `main`; the open-PR inventory was empty. There were no non-default branches or open PRs to merge, repair, or delete. The repository has `delete_branch_on_merge=true`, so completed PR branches are removed automatically.
 
@@ -240,7 +251,7 @@ The Ghif telemetry backend publishes `docs/contracts/MOBILE_TELEMETRY_V1.yaml` a
 The iOS `GhifMobileClient` package includes an opt-in, disk-backed, bounded telemetry queue and the authenticated one-batch sender merged in PR #281 at `9cb6af22b34002cda1fe245a0fb352130be727cc`. The sender validates exact event-ID receipts before queue acknowledgement and applies bounded retry for 429/transient failures. PR #284 adds Ghif-only account settings and app-foreground delivery with explicit opt-in, session-scoped queue binding and offline-safe opt-out; its exact-head CI is pending. The auth/device client is pinned to stable API `1.0.0`; telemetry remains pinned to draft `1.0.0-draft.1`. Neither contract pin implies production activation or stable telemetry conformance.
 
 
-## Live execution reconciliation — 2026-12-14 after PR #281
+## Historical execution reconciliation — 2026-12-14 after PR #281
 
 **Verified main baseline:** `9cb6af22b34002cda1fe245a0fb352130be727cc`. PR [#281](https://github.com/mojtaba-arvin/ios-sim-call-recorder/pull/281), `feat(telemetry): add authenticated iOS batch sender`, merged into protected `main` at this SHA. Its exact-head Release Preflight [#49256102581](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/49256102581) completed successfully with all 11 jobs, including both iPhone 16 and iPhone 16 Pro XCTest matrix jobs. The post-merge push workflow [#49266178248](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/49266178248) was queued at the time of this reconciliation; its result must be checked independently.
 
