@@ -130,17 +130,17 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
             self.assertIn("image: ${VOXPIPE_POSTGRES_IMAGE:?}", second)
             self.assertIn("image: ${VOXPIPE_WORKFLOW_WORKER_IMAGE:?}", second)
             self.assertEqual(second.count("build: !reset null"), 6)
-            self.assertIn("VOXPIPE_WORKFLOW_LEASE_SECONDS: \\"60\\"", second)
+            self.assertIn('VOXPIPE_WORKFLOW_LEASE_SECONDS: "60"', second)
 
     def test_prebuilt_voxpipe_image_labels_must_match_exact_source(self) -> None:
         source_sha = "c" * 40
         images = {"VOXPIPE_API_IMAGE": f"voxpipe-api:ci-{source_sha}"}
         expected = f"https://github.com/mojtaba-arvin/voxpipe|{source_sha}"
-        result = subprocess.CompletedProcess(["docker", "image", "inspect"], 0, stdout=expected + "\\n", stderr="")
+        result = subprocess.CompletedProcess(["docker", "image", "inspect"], 0, stdout=expected + "\n", stderr="")
         with patch.object(prepare.subprocess, "run", return_value=result) as inspect:
             prepare.verify_prebuilt_voxpipe_images(source_sha, images)
         inspect.assert_called_once()
-        bad = subprocess.CompletedProcess(["docker", "image", "inspect"], 0, stdout="wrong|revision\\n", stderr="")
+        bad = subprocess.CompletedProcess(["docker", "image", "inspect"], 0, stdout="wrong|revision\n", stderr="")
         with patch.object(prepare.subprocess, "run", return_value=bad):
             with self.assertRaises(SystemExit):
                 prepare.verify_prebuilt_voxpipe_images(source_sha, images)
