@@ -28,6 +28,10 @@ class GhifProductE2EDiagnosticsTests(unittest.TestCase):
         api_id = "b" * 64
 
         def fake_run(command, **kwargs):
+            if command[:2] in ([ "docker", "version" ], [ "docker", "info" ], [ "docker", "context" ], [ "docker", "compose" ], [ "docker", "events" ]):
+                return subprocess.CompletedProcess(command, 0, stdout="daemon diagnostic", stderr="")
+            if command == ["df", "-i"] or command == ["mount"]:
+                return subprocess.CompletedProcess(command, 0, stdout="runner mount diagnostic", stderr="")
             if command[:2] == ["docker", "ps"]:
                 output = (
                     f"{postgres_id}|ghif-product-ghif-postgres-1|Up 2 minutes (healthy)|ghif-postgres\n"
@@ -49,7 +53,12 @@ class GhifProductE2EDiagnosticsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             output = capture_diagnostics(Path(directory), per_command_timeout=5, logs_timeout=10)
         commands = [call.args[0] for call in run.call_args_list]
-        self.assertFalse(any(command[:2] == ["docker", "compose"] for command in commands))
+        self.assertTrue(any(command[:2] == ["docker", "compose"] for command in commands))
+        self.assertTrue(any(command[:2] == ["docker", "version"] for command in commands))
+        self.assertTrue(any(command[:2] == ["docker", "info"] for command in commands))
+        self.assertTrue(any(command[:2] == ["docker", "events"] for command in commands))
+        self.assertTrue(any(command == ["df", "-i"] for command in commands))
+        self.assertTrue(any(command == ["mount"] for command in commands))
         self.assertTrue(any(command[:2] == ["docker", "inspect"] for command in commands))
         self.assertTrue(any(command[:2] == ["docker", "logs"] and command[-1] == postgres_id for command in commands))
         self.assertTrue(any(command[:2] == ["docker", "logs"] and command[-1] == api_id for command in commands))
