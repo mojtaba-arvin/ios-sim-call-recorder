@@ -57,6 +57,7 @@ fi
 
 rm -rf "$RESULT_BUNDLE"
 mkdir -p "$(dirname "$RESULT_BUNDLE")"
+set +e
 xcodebuild -quiet \
   -project CallRecorder.xcodeproj \
   -scheme Ghif \
@@ -77,6 +78,17 @@ xcodebuild -quiet \
   "GHIF_CLIENT_ID=$GHIF_CLIENT_ID" \
   -only-testing:CallRecorderAppUITests/GhifLocalProductE2ETests/testNativeSimulatorUploadsRealVoxPipeAudioAndRestoresTranscriptAfterRestart \
   test-without-building
+xcodebuild_status=$?
+set -e
+
+if [[ -d "$RESULT_BUNDLE" ]]; then
+  echo "=== Sanitizable XCTest result details ==="
+  xcrun xcresulttool get test-results tests --path "$RESULT_BUNDLE" --format json || true
+  xcrun xcresulttool get test-results summary --path "$RESULT_BUNDLE" --format json || true
+fi
+if [[ "$xcodebuild_status" -ne 0 ]]; then
+  exit "$xcodebuild_status"
+fi
 
 python3 - <<'PY'
 import json
