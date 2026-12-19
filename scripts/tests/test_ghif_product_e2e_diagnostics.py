@@ -34,8 +34,8 @@ class GhifProductE2EDiagnosticsTests(unittest.TestCase):
                 return subprocess.CompletedProcess(command, 0, stdout="runner mount diagnostic", stderr="")
             if command[:2] == ["docker", "ps"]:
                 output = (
-                    f"{postgres_id}|ghif-product-ghif-postgres-1|Up 2 minutes (healthy)|ghif-postgres\n"
-                    f"{api_id}|ghif-product-ghif-api-1|Up 2 minutes (unhealthy)|ghif-api\n"
+                    f"{postgres_id}|ghif-product-ghif-postgres-1|Up 2 minutes (healthy)|ghif-postgres|ghif-product\n"
+                    f"{api_id}|ghif-product-ghif-api-1|Up 2 minutes (unhealthy)|ghif-api|ghif-product\n"
                 )
                 return subprocess.CompletedProcess(command, 0, stdout=output, stderr="")
             if command[:2] == ["docker", "inspect"]:
@@ -72,10 +72,14 @@ class GhifProductE2EDiagnosticsTests(unittest.TestCase):
         api_id = "d" * 64
 
         def fake_run(command, **kwargs):
+            if command[:2] in ([ "docker", "version" ], [ "docker", "info" ], [ "docker", "context" ], [ "docker", "compose" ], [ "docker", "events" ]):
+                return subprocess.CompletedProcess(command, 0, stdout="daemon diagnostic", stderr="")
+            if command == ["df", "-i"] or command == ["mount"]:
+                return subprocess.CompletedProcess(command, 0, stdout="runner mount diagnostic", stderr="")
             if command[:2] == ["docker", "ps"]:
                 output = (
-                    f"{postgres_id}|ghif-product-ghif-postgres-1|Up 2 minutes (unhealthy)|ghif-postgres\n"
-                    f"{api_id}|ghif-product-voxpipe-api-1|Up 2 minutes (unhealthy)|voxpipe-api\n"
+                    f"{postgres_id}|ghif-product-ghif-postgres-1|Up 2 minutes (unhealthy)|ghif-postgres|ghif-product\n"
+                    f"{api_id}|ghif-product-voxpipe-api-1|Up 2 minutes (unhealthy)|voxpipe-api|ghif-product\n"
                 )
                 return subprocess.CompletedProcess(command, 0, stdout=output, stderr="")
             if command[:2] == ["docker", "inspect"]:
