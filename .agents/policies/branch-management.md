@@ -41,12 +41,12 @@ The active `protect main` ruleset (ID `27591151`) targets `refs/heads/main` and 
 Recommended policy:
 - do not add a blanket approval count for every PR
 - keep exact required status checks, strict freshness, review-thread resolution, deletion/non-fast-forward protections, and linear history
-- do not require a separate human reviewer for any risk class; permit owner-authorized automated self-review with exact-head CI evidence
-- for high/critical-risk changes (credentials, privacy, consent, data loss, security boundaries, or P0/P1), require a structured security/lifecycle checklist, targeted regression tests, secret/log-redaction checks and explicit owner authorization before merge
+- require independent human review only for high/critical-risk changes (credentials, privacy, consent, data loss, security boundaries, or P0/P1)
+- allow low/medium-risk changes to use owner-authorized automated self-review and exact-head CI evidence
 - do not add broad bypass actors
 
 Do not mutate repository rulesets or branch protection from an agent without explicit owner authorization. First ensure required workflows exist on the default branch and run for every PR targeting it; a required check that is skipped or never created can block all merges.
 
 ## Review evidence
 
-A task may record either an actual independent human review or an explicitly owner-authorized automated review. These are distinct evidence modes. `owner_authorized_automated` is valid for every risk class; high/critical-risk tasks additionally require structured security/lifecycle evidence and targeted regression checks. An independent human review is optional, not a merge prerequisite. Never label automated/self-review as an independent human approval or fabricate a GitHub review. The task validator enforces explicit owner authorization. Branch protection, exact-head checks, and required thread resolution are never bypassed.
+A task may record either an actual independent human review or an explicitly owner-authorized automated review. These are distinct evidence modes. High/critical-risk tasks require `independent_human`; low/medium-risk tasks may use `owner_authorized_automated`. Never label automated/self-review as an independent human approval or fabricate a GitHub review. The task validator enforces the risk-based evidence mode. Branch protection, exact-head checks, and required thread resolution are never bypassed.

@@ -12,11 +12,7 @@ Product owner / task requester
           |
           +----> Implementation (one scoped branch)
           |
-          +----> Owner-authorized automated review (all risk classes)
-          |        |
-          |        +----> Structured security/lifecycle checklist (high/critical)
-          |        |
-          |        +----> Optional independent human review
+          +----> Independent review (required for high/critical risk)
           |
           v
    CI / physical-device validation
@@ -30,8 +26,7 @@ Product owner / task requester
 - Use `.agents/roles/product-architect.md` to define outcome, scope and dependency order.
 - Use `.agents/roles/researcher.md` for platform/provider facts and compatibility evidence.
 - Use `.agents/roles/implementer.md` for one owned code scope.
-- Use `.agents/roles/reviewer.md` for optional independent diff review when requested or available.
-- Every risk class may use explicitly owner-authorized automated self-review. High/critical work also requires a structured security/lifecycle checklist, targeted regression evidence and explicit owner authorization. Independent human review is optional; never describe automated review as independent human approval.
+- Use `.agents/roles/reviewer.md` for independent diff review.
 - Use `.agents/roles/validator.md` for reproducible tests and exact-SHA evidence.
 - Use `.agents/roles/security-reviewer.md` for trust boundaries, privacy and abuse cases.
 - Use `.agents/roles/documentation-agent.md` to synchronize claims with implementation.
@@ -51,7 +46,7 @@ Each issue should identify:
 
 ## Parallel execution rules
 
-Parallel workers must have disjoint path ownership. If two work items need the same interface, the architect defines the interface first; implementation proceeds after the contract is committed. Avoid speculative branches that cannot be integrated independently. All risk classes may use owner-authorized automated self-review. High/critical-risk work additionally requires a structured security/lifecycle checklist, exact-head regression evidence and explicit owner authorization; a separate human reviewer is optional.
+Parallel workers must have disjoint path ownership. If two work items need the same interface, the architect defines the interface first; implementation proceeds after the contract is committed. Avoid speculative branches that cannot be integrated independently. Independent review is mandatory for high/critical-risk work; routine low/medium-risk PRs may use owner-authorized automated self-review.
 
 ## Historical learning and preflight
 
@@ -66,9 +61,11 @@ Before implementing a non-trivial change:
 
 ## Review gates
 
-- P0: credentials, privacy, consent bypass, data loss, direct main mutation — block until owner-authorized automated security review, explicit threat/control evidence, secret/log-redaction checks and exact-head regression tests pass. No separate human approval is required.
-- P1: lifecycle correctness, race conditions, concurrency, incorrect compatibility claims, missing critical tests — block until owner-authorized automated lifecycle review, race/failure-path regression tests and exact-head CI pass. No separate human approval is required.
+- P0: credentials, privacy, consent bypass, data loss, direct main mutation — block immediately and require independent human review before merge.
+- P1: lifecycle correctness, race conditions, concurrency, incorrect compatibility claims, missing critical tests — block merge and require independent human review.
 - P2: maintainability, observability, documentation and performance concerns — fix or explicitly justify; no blanket human approval is required.
+- P3: style-only improvements — do not block a release unless they obscure correctness.
+- P2: maintainability, observability, documentation and performance concerns — fix or explicitly justify.
 - P3: style-only improvements — do not block a release unless they obscure correctness.
 
 ## Evidence vocabulary
@@ -96,4 +93,4 @@ Do not promote evidence from one tier to another.
 - Use `.agents/templates/task.example.json` as the starting schema for atomic work items.
 - Validate dependencies, cycles, status-specific fields and done-state evidence with `python3 scripts/validate_agent_tasks.py <task-files-or-directory>`.
 - The policy workflow validates the example contract and runs the task-validator regression suite.
-- The validator is structural: it does not execute tests, authenticate reviewers or query GitHub. The orchestrator must verify exact-head CI and recorded owner authorization before setting `done`. `owner_authorized_automated` is valid for every risk class; high/critical tasks must also record the applicable security/lifecycle checklist and regression evidence. `independent_human` may be recorded when available, but is optional and must never be fabricated.
+- The validator is structural: it does not execute tests, authenticate reviewers or query GitHub. The orchestrator must verify exact-head CI and the risk-based review mode before setting `done`: `independent_human` for high/critical risk; `owner_authorized_automated` is acceptable for low/medium risk and must never be represented as a human approval.

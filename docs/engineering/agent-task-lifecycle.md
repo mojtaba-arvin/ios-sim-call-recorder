@@ -10,7 +10,7 @@ The machine-readable task contract in `.agents/templates/task.example.json` is t
 | running | Actively being implemented | Owner and role |
 | blocked | Cannot proceed without a named prerequisite | Blocker and dependency |
 | review | Implementation published for review | Owner, role and PR URL |
-| done | All completion gates satisfied | Exact 40-character head SHA, successful tests, owner-authorized automated review evidence and documentation status |
+| done | All completion gates satisfied | Exact 40-character head SHA, successful tests, independent review and documentation status |
 | failed | Attempt ended unsuccessfully | Failure reason and retained evidence |
 
 ## Transition rules
@@ -26,7 +26,7 @@ The validator checks status-specific fields, unique IDs, dependency existence an
 
 ## Atomicity and ownership
 
-- One task has one accountable implementer. A separate reviewer is optional; owner-authorized automated review is sufficient when its evidence and exact-head checks pass.
+- One task has one accountable implementer and an independently assigned reviewer for review-gated work.
 - Owned paths must be explicit. Parallel tasks may not own overlapping files unless an interface contract and coordination plan are recorded.
 - Dependencies must point to existing task IDs and form an acyclic graph.
 - Each task has observable acceptance criteria, a risk class, required evidence tier and rollback plan.

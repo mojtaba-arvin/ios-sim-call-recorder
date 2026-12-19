@@ -22,7 +22,7 @@ Every non-trivial task follows this sequence:
 4. **Implement:** make the smallest coherent change. Preserve adapter boundaries and backwards compatibility where practical.
 5. **Verify:** run a preflight before the first commit where the local toolchain permits it, then focused tests, full relevant tests, static checks and security checks. Independently validate generated fixtures before using them. Record exact commands, toolchain versions and results.
 6. **Review:** inspect the final diff as a reviewer, not only as the author. Check error paths, cancellation, actor reentrancy, concurrency, privacy and stale documentation.
-7. **Publish:** open/update a PR with evidence, limitations, risks and linked issues. Keep it unmerged until exact-head required checks and the risk-based review are satisfied. Every risk class may use explicitly owner-authorized automated self-review. High/critical-risk changes additionally require a structured security/lifecycle checklist, regression evidence and explicit owner authorization; an independent human reviewer is optional, not a merge prerequisite.
+7. **Publish:** open/update a PR with evidence, limitations, risks and linked issues. Keep it unmerged until exact-head required checks and the risk-based review requirement are satisfied. Low/medium-risk changes may use an explicitly owner-authorized automated self-review; high/critical-risk changes require an actual independent human review.
 8. **Report:** re-read the current PR head SHA and state it with the PR URL, checks and remaining uncertainty. Inspect job steps and test summaries. A passing run on an earlier SHA, or a queued/pending/cancelled/skipped run, is not a pass. Never equate a build with a test pass.
 
 ## Agent roles and skills
@@ -38,7 +38,7 @@ Role contracts live in `.agents/roles/`; reusable, task-oriented skills live in 
 
 ## Multi-agent work allocation
 
-Use the role contracts in `.agents/roles/`. Each task has one accountable implementer. A separate reviewer may be assigned when available, but is never a mandatory merge prerequisite. High/critical-risk work requires owner-authorized structured automated review, exact-head tests and explicit security/lifecycle evidence.
+Use the role contracts in `.agents/roles/`. Each task has one accountable implementer. Require a separate independent reviewer for high/critical-risk work; low/medium-risk work may use owner-authorized automated self-review when no independent reviewer is available.
 
 - Parallelize only work with disjoint path ownership and explicit interfaces.
 - Assign a file/path ownership list to each worker before execution.
@@ -84,7 +84,7 @@ Use the role contracts in `.agents/roles/`. Each task has one accountable implem
 
 ## Completion definition
 
-A task is complete only when its acceptance criteria are met, relevant checks pass on the final commit, the diff and risks are reviewed, documentation is accurate, and the PR is mergeable. High/critical-risk tasks additionally require owner-authorized structured automated review with explicit security/lifecycle evidence; independent human review may add confidence but is never mandatory.
+A task is complete only when its acceptance criteria are met, relevant checks pass on the final commit, the diff and risks are reviewed, documentation is accurate, and the PR is mergeable. High/critical-risk tasks additionally require an actual independent human review; routine low/medium-risk tasks do not wait for a blanket human approval.
 
 
 ## Commit message policy
