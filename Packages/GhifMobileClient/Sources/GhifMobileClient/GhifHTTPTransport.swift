@@ -86,9 +86,9 @@ final class URLSessionGhifHTTPTransport: GhifHTTPTransport, @unchecked Sendable 
     private let redirectRejector: GhifRedirectRejector
     private let timeout: TimeInterval
 
-    init(timeout: TimeInterval = 60) {
+    init(timeout: TimeInterval = 60, configuration suppliedConfiguration: URLSessionConfiguration? = nil) {
         self.timeout = max(1, min(timeout, 60))
-        let configuration = URLSessionConfiguration.ephemeral
+        let configuration = suppliedConfiguration ?? URLSessionConfiguration.ephemeral
         configuration.urlCache = nil
         configuration.httpCookieStorage = nil
         configuration.httpShouldSetCookies = false
