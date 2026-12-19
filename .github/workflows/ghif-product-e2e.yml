@@ -275,7 +275,7 @@ jobs:
           set -euo pipefail
           bundle="$RUNNER_TEMP/voxpipe-ci-images/voxpipe-ci-image-bundle.tar.gz"
           (cd "$RUNNER_TEMP/voxpipe-ci-images" && sha256sum -c voxpipe-ci-image-bundle.tar.gz.sha256)
-          gh attestation verify "$bundle" --repo "$GITHUB_REPOSITORY"
+          gh attestation verify "$bundle" --repo "$GITHUB_REPOSITORY" --source-digest "$GITHUB_SHA" --signer-workflow "github.com/$GITHUB_REPOSITORY/.github/workflows/ghif-product-e2e.yml"
           tar -xzf "$bundle" -C "$RUNNER_TEMP/voxpipe-ci-images"
           cd "$RUNNER_TEMP/voxpipe-ci-images/voxpipe-ci-image-bundle"
           sha256sum -c SHA256SUMS
