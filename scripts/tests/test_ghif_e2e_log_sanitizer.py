@@ -46,5 +46,30 @@ class GhifProductE2ELogSanitizerTests(unittest.TestCase):
         self.assertIn("postgres://ghif:[REDACTED]@localhost", sanitized)
 
 
+    def test_redacts_prefixed_environment_secret_names(self):
+        raw = (
+            "AWS_ACCESS_KEY_ID=fake-aws-access "
+            "AWS_SECRET_ACCESS_KEY=fake-aws-secret "
+            "MINIO_ROOT_PASSWORD=fake-minio-password "
+            "S3_ACCESS_KEY=fake-s3-access "
+            "S3_SECRET_KEY=fake-s3-secret "
+            "GITHUB_TOKEN=fake-github-token "
+            "DATABASE_PASSWORD=fake-database-password"
+        )
+
+        sanitized = sanitize_text(raw)
+
+        for value in (
+            "fake-aws-access",
+            "fake-aws-secret",
+            "fake-minio-password",
+            "fake-s3-access",
+            "fake-s3-secret",
+            "fake-github-token",
+            "fake-database-password",
+        ):
+            self.assertNotIn(value, sanitized)
+        self.assertIn("AWS_SECRET_ACCESS_KEY=[REDACTED]", sanitized)
+
 if __name__ == "__main__":
     unittest.main()
