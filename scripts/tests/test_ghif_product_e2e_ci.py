@@ -38,7 +38,7 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertIn('docker pull "$GHIF_WORKER_IMAGE"', workflow)
         self.assertIn('test "$image_revision" = "$GHIF_SOURCE_SHA"', workflow)
         self.assertIn("ref: ${{ env.GHIF_SOURCE_SHA }}", workflow)
-        self.assertIn("VOXPIPE_SOURCE_SHA: ecbd57b7facc2a7249e8ab613c44d72021897cb6", workflow)
+        self.assertIn("VOXPIPE_SOURCE_SHA: c270a71cde5d30244af0e0b09ee2bda34d98392f", workflow)
         self.assertIn("ref: ${{ env.VOXPIPE_SOURCE_SHA }}", workflow)
         self.assertIn('GHIF_PRODUCT_START_TIMEOUT_SECONDS: "420"', workflow)
         self.assertIn("docker/setup-buildx-action@", workflow)
