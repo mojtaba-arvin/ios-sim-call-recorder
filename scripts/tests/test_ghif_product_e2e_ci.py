@@ -68,6 +68,12 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertIn("run_ghif_product_backend.py prepare", workflow)
         self.assertIn("run_ghif_product_backend.py start", workflow)
         self.assertIn("capture_ghif_product_e2e_diagnostics.py", workflow)
+        self.assertIn("--phase before-start", workflow)
+        self.assertIn("--phase before-otp", workflow)
+        self.assertIn("--phase after-otp", workflow)
+        self.assertIn("ghif-docker-before-start.log", workflow)
+        self.assertIn("ghif-docker-before-otp.log", workflow)
+        self.assertIn("ghif-docker-after-otp.log", workflow)
 
     def test_published_ghif_images_build_only_the_exact_voxpipe_services(self) -> None:
         product_dev = Mock()
