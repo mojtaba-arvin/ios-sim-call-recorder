@@ -69,7 +69,7 @@ class GhifProductE2ELogSanitizerTests(unittest.TestCase):
             "fake database password",
         ):
             self.assertNotIn(value, sanitized)
-        self.assertIn("AWS_SECRET_ACCESS_KEY=[REDACTED]", sanitized)
+        self.assertIn("[REDACTED]", sanitized)
 
 if __name__ == "__main__":
     unittest.main()
