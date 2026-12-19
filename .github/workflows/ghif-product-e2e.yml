@@ -274,11 +274,11 @@ jobs:
         run: |
           set -euo pipefail
           bundle="$RUNNER_TEMP/voxpipe-ci-images/voxpipe-ci-image-bundle.tar.gz"
-          (cd "$RUNNER_TEMP/voxpipe-ci-images" && sha256sum -c voxpipe-ci-image-bundle.tar.gz.sha256)
+          (cd "$RUNNER_TEMP/voxpipe-ci-images" && shasum -a 256 -c voxpipe-ci-image-bundle.tar.gz.sha256)
           gh attestation verify "$bundle" --repo "$GITHUB_REPOSITORY" --source-digest "$GITHUB_SHA" --signer-workflow "github.com/$GITHUB_REPOSITORY/.github/workflows/ghif-product-e2e.yml"
           tar -xzf "$bundle" -C "$RUNNER_TEMP/voxpipe-ci-images"
           cd "$RUNNER_TEMP/voxpipe-ci-images/voxpipe-ci-image-bundle"
-          sha256sum -c SHA256SUMS
+          shasum -a 256 -c SHA256SUMS
           docker load --input images.tar
           python3 - "$RUNNER_TEMP/voxpipe-ci-images/voxpipe-ci-image-bundle/manifest.json" "$VOXPIPE_SOURCE_SHA" <<'PY'
           import json
