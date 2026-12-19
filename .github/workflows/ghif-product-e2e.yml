@@ -115,7 +115,7 @@ jobs:
           VOXPIPE_SOURCE_SHA: ${{ env.VOXPIPE_SOURCE_SHA }}
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/voxpipe-ci-image-bundle"
+          mkdir -p "$RUNNER_TEMP/voxpipe-ci-image-bundle" "$GITHUB_WORKSPACE/dist"
           images=(
             "voxpipe-api:ci-$VOXPIPE_SOURCE_SHA"
             "voxpipe-worker:ci-$VOXPIPE_SOURCE_SHA"
@@ -159,21 +159,21 @@ jobs:
           output.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
           PY
           (cd "$RUNNER_TEMP/voxpipe-ci-image-bundle" && sha256sum images.tar manifest.json > SHA256SUMS)
-          tar -czf "$RUNNER_TEMP/voxpipe-ci-image-bundle.tar.gz" -C "$RUNNER_TEMP" voxpipe-ci-image-bundle
-          sha256sum "$RUNNER_TEMP/voxpipe-ci-image-bundle.tar.gz" > "$RUNNER_TEMP/voxpipe-ci-image-bundle.tar.gz.sha256"
+          tar -czf "$GITHUB_WORKSPACE/dist/voxpipe-ci-image-bundle.tar.gz" -C "$RUNNER_TEMP" voxpipe-ci-image-bundle
+          sha256sum "$GITHUB_WORKSPACE/dist/voxpipe-ci-image-bundle.tar.gz" > "$GITHUB_WORKSPACE/dist/voxpipe-ci-image-bundle.tar.gz.sha256"
 
       - name: Attest the exact-source VoxPipe image bundle
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
         with:
-          subject-path: ${{ runner.temp }}/voxpipe-ci-image-bundle.tar.gz
+          subject-path: dist/voxpipe-ci-image-bundle.tar.gz
 
       - name: Upload exact-source VoxPipe image bundle
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: voxpipe-ci-image-bundle-${{ env.VOXPIPE_SOURCE_SHA }}
           path: |
-            ${{ runner.temp }}/voxpipe-ci-image-bundle.tar.gz
-            ${{ runner.temp }}/voxpipe-ci-image-bundle.tar.gz.sha256
+            dist/voxpipe-ci-image-bundle.tar.gz
+            dist/voxpipe-ci-image-bundle.tar.gz.sha256
           retention-days: 7
           if-no-files-found: error
 
@@ -320,7 +320,9 @@ jobs:
           echo "VOXPIPE_POSTGRES_IMAGE=voxpipe-postgres:ci-$VOXPIPE_SOURCE_SHA" >> "$GITHUB_ENV"
           echo "VOXPIPE_WORKFLOW_WORKER_IMAGE=voxpipe-workflow-worker:ci-$VOXPIPE_SOURCE_SHA" >> "$GITHUB_ENV"
 
-      - name: Bound MinIO readiness and configure PR-scoped BuildKit caches
+      - name: Bound MinIO readiness for attested prebuilt images
+        env:
+          VOXPIPE_IMAGES_PREBUILT: "1"
         run: python3 -m py_compile scripts/ios/patch_ghif_minio_readiness.py && python3 scripts/ios/patch_ghif_minio_readiness.py
 
       - name: Verify Linux-built VoxPipe images and prepare integrated backend
