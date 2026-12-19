@@ -25,7 +25,7 @@ permissions:
   contents: read
 
 env:
-  VOXPIPE_SOURCE_SHA: c270a71cde5d30244af0e0b09ee2bda34d98392f
+  VOXPIPE_SOURCE_SHA: a09d3bb4057e37a967f9daa88f57e1738799418c
 
 concurrency:
   group: ghif-local-product-ios-e2e-${{ github.event.pull_request.number || github.ref }}
