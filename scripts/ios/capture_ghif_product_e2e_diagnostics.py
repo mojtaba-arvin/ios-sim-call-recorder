@@ -30,6 +30,7 @@ _COMPOSE = (
     "-f", "compose.product.published-ghif-images.yaml",
 )
 _LOG_TAIL_LINES = 240
+_EXPECTED_COMPOSE_PROJECT = "ghif-product"
 
 
 def _text(value: str | bytes | None) -> str:
@@ -122,7 +123,7 @@ def capture_diagnostics(
             timeout=per_command_timeout,
         ))
     for service in _SERVICES:
-        service_rows = [row for row in rows if row[3] == service]
+        service_rows = [row for row in rows if row[3] == service and row[4] == _EXPECTED_COMPOSE_PROJECT]
         if not service_rows:
             sections.append(f"=== Container logs for {service} ===\ncontainer=missing")
             continue
