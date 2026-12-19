@@ -52,7 +52,7 @@ enum GhifHTTPTransportError: Error, Equatable {
 }
 
 #if canImport(FoundationNetworking)
-private final class GhifRedirectRejector: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+final class GhifRedirectRejector: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     func urlSession(
         _ session: URLSession,
         task: URLSessionTask,
@@ -86,9 +86,9 @@ final class URLSessionGhifHTTPTransport: GhifHTTPTransport, @unchecked Sendable 
     private let redirectRejector: GhifRedirectRejector
     private let timeout: TimeInterval
 
-    init(timeout: TimeInterval = 60, configuration suppliedConfiguration: URLSessionConfiguration? = nil) {
+    init(timeout: TimeInterval = 60) {
         self.timeout = max(1, min(timeout, 60))
-        let configuration = suppliedConfiguration ?? URLSessionConfiguration.ephemeral
+        let configuration = URLSessionConfiguration.ephemeral
         configuration.urlCache = nil
         configuration.httpCookieStorage = nil
         configuration.httpShouldSetCookies = false
