@@ -26,9 +26,9 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
             workflow,
         )
         self.assertIn("cancel-in-progress: true", workflow)
-        self.assertIn("timeout-minutes: 45", workflow)
+        self.assertIn("timeout-minutes: 65", workflow)
         self.assertIn("timeout-minutes: 8", workflow)
-        self.assertIn('GHIF_PRODUCT_BUILD_TIMEOUT_SECONDS: "2400"', workflow)
+        self.assertIn('GHIF_PRODUCT_BUILD_TIMEOUT_SECONDS: "3600"', workflow)
         self.assertIn("GHIF_SOURCE_SHA: b4edef1926510140d1d6d5641a4515c8093386f0", workflow)
         self.assertIn("GHIF_MAIN_SHA: fe500ab164b3009c1d7e498e0084e0048ec56125", workflow)
         self.assertIn("ghcr.io/mojtaba-arvin/ghif-api@sha256:574a663eb01fcb33a4c166ca599a4f9df899c07391af0dce14470236eb8946d5", workflow)
@@ -79,7 +79,7 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
             "    GOGC=off GOMAXPROCS=1 GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif ./cmd/ghif && \\\n"
             "    GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif-worker ./cmd/ghif-worker && \\\n"
             "    GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif-healthcheck ./cmd/ghif-healthcheck && \\\n"
-            "    GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif-tombstones ./cmd/ghif-tombstones\\n"
+            "    GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif-tombstones ./cmd/ghif-tombstones\n"
         )
         with tempfile.TemporaryDirectory() as temporary:
             dockerfile = Path(temporary) / "Dockerfile"
@@ -93,6 +93,21 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
             dockerfile.write_text(dockerfile_source.replace("GOGC=off GOMAXPROCS=1", "GOGC=100 GOMAXPROCS=2"), encoding="utf-8")
             with self.assertRaises(SystemExit):
                 prepare.verify_ghif_dockerfile(dockerfile)
+
+    def test_build_runner_accepts_the_extended_bounded_deadline(self) -> None:
+        process = Mock()
+        process.wait.return_value = 0
+        with patch.dict(os.environ, {"GHIF_PRODUCT_BUILD_TIMEOUT_SECONDS": "3600"}):
+            with patch.object(sys, "argv", ["run_ghif_product_backend.py", "prepare"]):
+                with patch.object(backend.subprocess, "Popen", return_value=process):
+                    self.assertEqual(backend.main(), 0)
+        process.wait.assert_called_once_with(timeout=3600)
+
+    def test_build_runner_rejects_deadlines_above_the_hard_bound(self) -> None:
+        with patch.dict(os.environ, {"GHIF_PRODUCT_BUILD_TIMEOUT_SECONDS": "3601"}):
+            with patch.object(sys, "argv", ["run_ghif_product_backend.py", "prepare"]):
+                with self.assertRaises(SystemExit):
+                    backend.main()
 
     def test_startup_runner_terminates_process_group_at_inner_deadline(self) -> None:
         process = Mock()
@@ -172,7 +187,6 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
             self.assertEqual(second.count("type=gha,scope="), 16)
             self.assertIn("timeout=3m", second)
             self.assertIn("timeout=5m,ignore-error=true", second)
-
 
 
 if __name__ == "__main__":
