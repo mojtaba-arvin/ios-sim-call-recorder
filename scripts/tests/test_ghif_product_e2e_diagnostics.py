@@ -30,10 +30,8 @@ class GhifProductE2EDiagnosticsTests(unittest.TestCase):
         minio_ready_id = "f" * 64
 
         def fake_run(command, **kwargs):
-            if command[:2] in ([ "docker", "version" ], [ "docker", "info" ], [ "docker", "context" ], [ "docker", "compose" ], [ "docker", "events" ], [ "docker", "stats" ], [ "docker", "stats" ]):
+            if command[:2] in ([ "docker", "version" ], [ "docker", "info" ], [ "docker", "context" ], [ "docker", "compose" ], [ "docker", "events" ], [ "docker", "stats" ]):
                 return subprocess.CompletedProcess(command, 0, stdout="daemon diagnostic", stderr="")
-            if command[:2] == ["ps", "-axo"]:
-                return subprocess.CompletedProcess(command, 0, stdout="docker process diagnostic", stderr="")
             if command[:2] == ["ps", "-axo"]:
                 return subprocess.CompletedProcess(command, 0, stdout="docker process diagnostic", stderr="")
             if command == ["df", "-i"] or command == ["mount"]:
@@ -92,8 +90,10 @@ class GhifProductE2EDiagnosticsTests(unittest.TestCase):
         api_id = "d" * 64
 
         def fake_run(command, **kwargs):
-            if command[:2] in ([ "docker", "version" ], [ "docker", "info" ], [ "docker", "context" ], [ "docker", "compose" ], [ "docker", "events" ]):
+            if command[:2] in ([ "docker", "version" ], [ "docker", "info" ], [ "docker", "context" ], [ "docker", "compose" ], [ "docker", "events" ], [ "docker", "stats" ]):
                 return subprocess.CompletedProcess(command, 0, stdout="daemon diagnostic", stderr="")
+            if command[:2] == ["ps", "-axo"]:
+                return subprocess.CompletedProcess(command, 0, stdout="docker process diagnostic", stderr="")
             if command == ["df", "-i"] or command == ["mount"]:
                 return subprocess.CompletedProcess(command, 0, stdout="runner mount diagnostic", stderr="")
             if command[:2] == ["docker", "ps"]:
