@@ -32,10 +32,12 @@ class GhifProductE2EDiagnosticsTests(unittest.TestCase):
         def fake_run(command, **kwargs):
             if command[:2] in ([ "docker", "version" ], [ "docker", "info" ], [ "docker", "context" ], [ "docker", "compose" ], [ "docker", "events" ], [ "docker", "stats" ]):
                 return subprocess.CompletedProcess(command, 0, stdout="daemon diagnostic", stderr="")
-            if command[:3] == ["xcrun", "simctl", "list"] or command[:2] == ["log", "show"] or command[:4] == ["xcrun", "simctl", "spawn", "booted"]:
-                return subprocess.CompletedProcess(command, 0, stdout="simulator diagnostic", stderr="")
-            if command[:3] == ["xcrun", "simctl", "list"] or command[:2] == ["log", "show"] or command[:4] == ["xcrun", "simctl", "spawn", "booted"]:
-                return subprocess.CompletedProcess(command, 0, stdout="simulator diagnostic", stderr="")
+            if command[:3] == ["xcrun", "simctl", "list"]:
+                return subprocess.CompletedProcess(command, 0, stdout="simulator inventory", stderr="")
+            if command[:2] == ["log", "show"]:
+                return subprocess.CompletedProcess(command, 0, stdout="CoreAudio host log", stderr="")
+            if command[:4] == ["xcrun", "simctl", "spawn", "booted"]:
+                return subprocess.CompletedProcess(command, 0, stdout="CoreAudio guest log", stderr="")
             if command[:2] == ["ps", "-axo"]:
                 return subprocess.CompletedProcess(command, 0, stdout="docker process diagnostic", stderr="")
             if command == ["df", "-i"] or command == ["mount"]:
@@ -50,8 +52,8 @@ class GhifProductE2EDiagnosticsTests(unittest.TestCase):
                 output = (
                     f"{postgres_id}|ghif-product-ghif-postgres-1|Up 2 minutes (healthy)|ghif-postgres|ghif-product\n"
                     f"{api_id}|ghif-product-ghif-api-1|Up 2 minutes (unhealthy)|ghif-api|ghif-product\n"
-                    f"{minio_id}|ghif-product-ghif-minio-1|Up 2 minutes|minio|ghif-product\n"
-                    f"{minio_ready_id}|ghif-product-ghif-minio-ready-1|Exited (0)|minio-ready|ghif-product\n"
+                    f"{minio_id}|ghif-product-ghif-minio-1|Up 2 minutes|ghif-minio|ghif-product\n"
+                    f"{minio_ready_id}|ghif-product-ghif-minio-ready-1|Exited (0)|ghif-minio-ready|ghif-product\n"
                 )
                 return subprocess.CompletedProcess(command, 0, stdout=output, stderr="")
             if command[:2] == ["docker", "inspect"]:
