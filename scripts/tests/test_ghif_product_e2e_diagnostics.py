@@ -106,6 +106,12 @@ class GhifProductE2EDiagnosticsTests(unittest.TestCase):
         def fake_run(command, **kwargs):
             if command[:2] in ([ "docker", "version" ], [ "docker", "info" ], [ "docker", "context" ], [ "docker", "compose" ], [ "docker", "events" ], [ "docker", "stats" ]):
                 return subprocess.CompletedProcess(command, 0, stdout="daemon diagnostic", stderr="")
+            if command[:3] == ["xcrun", "simctl", "list"]:
+                return subprocess.CompletedProcess(command, 0, stdout="simulator inventory", stderr="")
+            if command[:2] == ["log", "show"]:
+                return subprocess.CompletedProcess(command, 0, stdout="CoreAudio host log", stderr="")
+            if command[:4] == ["xcrun", "simctl", "spawn", "booted"]:
+                return subprocess.CompletedProcess(command, 0, stdout="CoreAudio guest log", stderr="")
             if command[:2] == ["ps", "-axo"]:
                 return subprocess.CompletedProcess(command, 0, stdout="docker process diagnostic", stderr="")
             if command == ["df", "-i"] or command == ["mount"]:
