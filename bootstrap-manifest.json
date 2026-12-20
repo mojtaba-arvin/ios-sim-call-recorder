@@ -609,11 +609,14 @@
     }
   },
   "observed_state": {
-    "status": "PARTIAL",
-    "observed_at": "2026-12-11T17:16:39Z",
+    "status": "OBSERVED",
+    "observed_at": "2026-12-20T17:31:00Z",
     "repository": {
       "default_branch": "main",
-      "manifest_blob_sha": "a9f2e670afe7c5c0f6a2dc003c43517298329710"
+      "manifest_blob_sha": "a9f2e670afe7c5c0f6a2dc003c43517298329710",
+      "observed_ref": "chore/issue-322-template-update-8d648c91cca2",
+      "observed_head_sha": "ca1c361bc7e2d5cfac824f8f5fa28f95686f433a",
+      "observation_note": "All newly introduced Bootstrap-managed files were read from the exact PR head and SHA-256 verified; pre-existing observations were retained and the full inventory is revalidated by CI."
     },
     "managed_paths": {
       ".github/agent-policy.json": {
@@ -875,6 +878,101 @@
         "exists": true,
         "readable": true,
         "sha256": "7e01ae57fec08c1241fced2c89fce397044dbd3e1a5c5042b7c205b57bd70e6a"
+      },
+      ".agents/skills/ci-optimization/references/actionlint-concurrency-queue.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "748fa562372c50a895554ef8ee1d249539423319a915d45dfddf6b2b22911d43"
+      },
+      ".agents/skills/ci-optimization/references/cache-security-and-correctness.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "efbfffd008fe53ac8aa91fa97ef0def8d361747e5d7ca13d639b4dcdc38335ea"
+      },
+      ".agents/skills/ci-optimization/references/language-build-adapters.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "6034647d25cdf2644b83cb0830675ba2073a79dfedd36b4d8191ea1a26e5dffa"
+      },
+      ".agents/skills/ci-optimization/references/layer-1-performance-engineering.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "56b81a412916fb3b05c34b9001cb24b2a1e04760c896f1da1915fdd02b54665f"
+      },
+      ".agents/skills/project-execution-specification/SKILL.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "fcc138e2c76d69525d2cec1bcaefd3c130b529ae9811ed5d32448aca0debebca"
+      },
+      ".agents/skills/project-execution-specification/references/EXECUTION-SPECIFICATION-TEMPLATE.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "5a93e9d189069d4f82b14d9eadd6478e24fed43c5fb38bafad6c9eb8474ce6e5"
+      },
+      ".agents/skills/versioning-and-release-engineering/SKILL.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "af73b219fd833d5b25c7b48f60482ea7c58b3733fc318f425cf406abc025317b"
+      },
+      ".agents/skills/versioning-and-release-engineering/references/release-lifecycle.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "b6be52c900cbc351c4aa7c88d0af9b7d29c4af26414d981fe7d3f044edae0f1d"
+      },
+      ".agents/skills/versioning-and-release-engineering/references/versioning-policy.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "490220160a6836a61ec0bea158b8dcfcbfb4471801b18331cc0087091b9e80e2"
+      },
+      ".github/workflows/bootstrap-cancel-closed-pr-runs.yml": {
+        "exists": true,
+        "readable": true,
+        "sha256": "237ee28f2bdcb281743c462bf3dac445e91727d436bfa67aa6ee42767056f1ef"
+      },
+      ".github/workflows/pending-actions-manual.yml": {
+        "exists": true,
+        "readable": true,
+        "sha256": "3cf835708dbf0749c25e311bf7b8fd758c1ee6e4a408a13f7b42aa2b680a0539"
+      },
+      ".github/workflows/pending-actions.yml": {
+        "exists": true,
+        "readable": true,
+        "sha256": "8cbb0b7cc8639369abd503ca2f110b3321a78fb33cfa64de19b52760f75d510f"
+      },
+      "docs/architecture/canonical-contracts.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "9083294a37d1b380116e7607222be22437e91a5b3cdcf9173d43fe48bef32147"
+      },
+      "docs/architecture/pending-work-recovery.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "d0f20d04383872bc05437ae4f35d84e62cd3242bc440355b3b31ba566975eb1f"
+      },
+      "docs/architecture/repository-administration-reconciliation.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "d941420f39c4066f272e2273240fe360a040ee8103c2d7e08dbf37b600f32fca"
+      },
+      "schemas/pending-actions-v2.schema.json": {
+        "exists": true,
+        "readable": true,
+        "sha256": "5151ff3c27de810e1e97168adaa963ddb312478cec197a17642dd7ebd96ddbbb"
+      },
+      "scripts/github-repository-bootstrap/actionlint_compat.py": {
+        "exists": true,
+        "readable": true,
+        "sha256": "bd91203c5dd5b502725495cdd6b014fac99099c9d3f511bae2e1e10e09399193"
+      },
+      "scripts/github-repository-bootstrap/configure_auto_merge.py": {
+        "exists": true,
+        "readable": true,
+        "sha256": "2bf9ed9199b872368054cda6e5a9ef77bb3a275cdf0e5c8cf8bf1d2042603010"
+      },
+      "scripts/github-repository-bootstrap/pending_actions.py": {
+        "exists": true,
+        "readable": true,
+        "sha256": "e659d1dad84d65c8408eb9405c8580cd7d5d663378181b68b5af5d05f8e90ebf"
       }
     }
   },
