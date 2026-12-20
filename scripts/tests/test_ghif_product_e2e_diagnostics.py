@@ -32,6 +32,8 @@ class GhifProductE2EDiagnosticsTests(unittest.TestCase):
         def fake_run(command, **kwargs):
             if command[:2] in ([ "docker", "version" ], [ "docker", "info" ], [ "docker", "context" ], [ "docker", "compose" ], [ "docker", "events" ], [ "docker", "stats" ]):
                 return subprocess.CompletedProcess(command, 0, stdout="daemon diagnostic", stderr="")
+            if command[:3] == ["xcrun", "simctl", "list"] or command[:2] == ["log", "show"]:
+                return subprocess.CompletedProcess(command, 0, stdout="simulator diagnostic", stderr="")
             if command[:2] == ["ps", "-axo"]:
                 return subprocess.CompletedProcess(command, 0, stdout="docker process diagnostic", stderr="")
             if command == ["df", "-i"] or command == ["mount"]:
@@ -69,6 +71,9 @@ class GhifProductE2EDiagnosticsTests(unittest.TestCase):
         self.assertTrue(any(command == ["df", "-i"] for command in commands))
         self.assertTrue(any(command == ["mount"] for command in commands))
         self.assertTrue(any(command[:2] == ["ps", "-axo"] for command in commands))
+        self.assertTrue(any(command[:3] == ["xcrun", "simctl", "list"] and command[-1] == "booted" for command in commands))
+        self.assertTrue(any(command[:3] == ["xcrun", "simctl", "list"] and command[-1] == "runtimes" for command in commands))
+        self.assertTrue(any(command[:2] == ["log", "show"] for command in commands))
         self.assertTrue(any(command[:2] == ["docker", "stats"] for command in commands))
         self.assertTrue(any(command[:2] == ["docker", "inspect"] for command in commands))
         self.assertTrue(any(command[:2] == ["docker", "logs"] and command[-1] == postgres_id for command in commands))
@@ -81,6 +86,9 @@ class GhifProductE2EDiagnosticsTests(unittest.TestCase):
         self.assertIn("minio-ready diagnostic log", output)
         self.assertIn("health_failing_streak=0", output)
         self.assertIn("Runner process resource snapshot", output)
+        self.assertIn("Simulator booted-device snapshot", output)
+        self.assertIn("Simulator runtime inventory", output)
+        self.assertIn("CoreAudio simulator migration logs", output)
         self.assertIn("Docker container resource snapshot", output)
         self.assertIn("Docker storage summary", output)
 
