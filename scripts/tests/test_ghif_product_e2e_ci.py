@@ -311,13 +311,14 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
 
     def test_native_product_e2e_readiness_and_xcresult_metadata_are_reported(self) -> None:
         script = (ROOT / "scripts/ios/run_ghif_product_e2e.sh").read_text(encoding="utf-8")
+        self.assertIn('for attempt in {1..10}; do', script)
         self.assertIn('LIVENESS_STATUS="$(curl', script)
         self.assertIn('"$GHIF_API_BASE_URL/healthz"', script)
         self.assertIn('READINESS_STATUS="$(curl', script)
         self.assertIn('"$GHIF_API_BASE_URL/readyz"', script)
-        self.assertIn('healthz_http=${LIVENESS_STATUS:-unknown}', script)
-        self.assertIn('readyz_http=${READINESS_STATUS:-unknown}', script)
+        self.assertIn('attempt=$attempt, healthz_http=$LIVENESS_STATUS', script)
         self.assertIn('if [[ "$READINESS_STATUS" != "200" ]]; then', script)
+        self.assertIn('after 10 bounded attempts', script)
         self.assertIn('if [[ -d "$RESULT_BUNDLE" ]]; then', script)
         self.assertIn('ls -ld "$RESULT_BUNDLE"', script)
         self.assertIn("xcrun xcresulttool version || true", script)
