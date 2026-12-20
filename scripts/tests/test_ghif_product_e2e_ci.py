@@ -309,5 +309,20 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
             self.assertIn("180 seconds", (ghif / "compose.yaml").read_text(encoding="utf-8"))
 
 
+    def test_native_product_e2e_readiness_and_xcresult_metadata_are_reported(self) -> None:
+        script = (ROOT / "scripts/ios/run_ghif_product_e2e.sh").read_text(encoding="utf-8")
+        self.assertIn('LIVENESS_STATUS="$(curl', script)
+        self.assertIn('"$GHIF_API_BASE_URL/healthz"', script)
+        self.assertIn('READINESS_STATUS="$(curl', script)
+        self.assertIn('"$GHIF_API_BASE_URL/readyz"', script)
+        self.assertIn('healthz_http=${LIVENESS_STATUS:-unknown}', script)
+        self.assertIn('readyz_http=${READINESS_STATUS:-unknown}', script)
+        self.assertIn('if [[ "$READINESS_STATUS" != "200" ]]; then', script)
+        self.assertIn('if [[ -d "$RESULT_BUNDLE" ]]; then', script)
+        self.assertIn('ls -ld "$RESULT_BUNDLE"', script)
+        self.assertIn("xcrun xcresulttool version || true", script)
+        self.assertIn('xcodebuild_status=$?', script)
+        self.assertIn('if [[ "$xcodebuild_status" -ne 0 ]]; then', script)
+
 if __name__ == "__main__":
     unittest.main()
