@@ -34,6 +34,8 @@ class GhifProductE2EDiagnosticsTests(unittest.TestCase):
                 return subprocess.CompletedProcess(command, 0, stdout="daemon diagnostic", stderr="")
             if command[:3] == ["xcrun", "simctl", "list"] or command[:2] == ["log", "show"]:
                 return subprocess.CompletedProcess(command, 0, stdout="simulator diagnostic", stderr="")
+            if command[:3] == ["xcrun", "simctl", "list"] or command[:2] == ["log", "show"]:
+                return subprocess.CompletedProcess(command, 0, stdout="simulator diagnostic", stderr="")
             if command[:2] == ["ps", "-axo"]:
                 return subprocess.CompletedProcess(command, 0, stdout="docker process diagnostic", stderr="")
             if command == ["df", "-i"] or command == ["mount"]:
