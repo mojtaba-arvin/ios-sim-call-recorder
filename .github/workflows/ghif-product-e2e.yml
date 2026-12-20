@@ -280,11 +280,26 @@ jobs:
             status=$?
             rm -rf "$extracted"
             if [ "$status" -ne 0 ]; then
-              docker image rm \
-                "voxpipe-api:ci-$VOXPIPE_SOURCE_SHA" \
-                "voxpipe-worker:ci-$VOXPIPE_SOURCE_SHA" \
-                "voxpipe-postgres:ci-$VOXPIPE_SOURCE_SHA" \
-                "voxpipe-workflow-worker:ci-$VOXPIPE_SOURCE_SHA" >/dev/null 2>&1 || true
+              python3 - "$VOXPIPE_SOURCE_SHA" <<'PY'
+          import subprocess
+          import sys
+
+          source_sha = sys.argv[1]
+          images = [
+              f"voxpipe-api:ci-{source_sha}",
+              f"voxpipe-worker:ci-{source_sha}",
+              f"voxpipe-postgres:ci-{source_sha}",
+              f"voxpipe-workflow-worker:ci-{source_sha}",
+          ]
+          try:
+              subprocess.run(
+                  ["docker", "image", "rm", *images],
+                  check=False, stdout=subprocess.DEVNULL,
+                  stderr=subprocess.DEVNULL, timeout=30,
+              )
+          except subprocess.TimeoutExpired:
+              print("Bounded cleanup: Docker image removal exceeded 30 seconds.")
+          PY
             fi
             exit "$status"
           }
