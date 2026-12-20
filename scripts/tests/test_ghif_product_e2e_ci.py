@@ -72,6 +72,28 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertIn("run_ghif_product_backend.py start", workflow)
         self.assertIn("capture_ghif_product_e2e_diagnostics.py", workflow)
 
+    def test_attested_voxpipe_image_loading_is_bounded_and_preserves_verification(self) -> None:
+        workflow = (ROOT / ".github/workflows/ghif-product-e2e.yml").read_text(encoding="utf-8")
+        step_start = workflow.index("- name: Verify attestation, source revision and load VoxPipe images")
+        step_end = workflow.index("\n      - name:", step_start + 1)
+        step = workflow[step_start:step_end]
+        self.assertIn("timeout-minutes: 30", step)
+        self.assertIn("run_bounded 900 gh attestation verify", step)
+        self.assertIn("run_bounded 300 tar -xzf", step)
+        self.assertIn("run_bounded 120 sh -c", step)
+        self.assertIn("run_bounded 900 docker load", step)
+        self.assertIn("timeout=60", step)
+        self.assertIn("timeout=30", step)
+        self.assertIn("::notice::", step)
+        self.assertIn("--source-digest \"$GITHUB_SHA\"", step)
+        self.assertIn("signer-workflow", step)
+        self.assertIn("shasum -a 256 -c SHA256SUMS", step)
+        self.assertIn("manifest.get(\"source_sha\") != source_sha", step)
+        self.assertIn('inspected.get("Id") != item.get("image_id")', step)
+        self.assertIn('labels.get("org.opencontainers.image.revision") != source_sha', step)
+        self.assertIn('docker image rm', step)
+        self.assertIn('trap cleanup EXIT', step)
+
     def test_published_ghif_images_build_only_the_exact_voxpipe_services(self) -> None:
         product_dev = Mock()
         product_dev.pinned_ghif_images_enabled.return_value = True
