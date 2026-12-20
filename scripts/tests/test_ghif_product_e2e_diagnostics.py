@@ -32,9 +32,9 @@ class GhifProductE2EDiagnosticsTests(unittest.TestCase):
         def fake_run(command, **kwargs):
             if command[:2] in ([ "docker", "version" ], [ "docker", "info" ], [ "docker", "context" ], [ "docker", "compose" ], [ "docker", "events" ], [ "docker", "stats" ]):
                 return subprocess.CompletedProcess(command, 0, stdout="daemon diagnostic", stderr="")
-            if command[:3] == ["xcrun", "simctl", "list"] or command[:2] == ["log", "show"]:
+            if command[:3] == ["xcrun", "simctl", "list"] or command[:2] == ["log", "show"] or command[:4] == ["xcrun", "simctl", "spawn", "booted"]:
                 return subprocess.CompletedProcess(command, 0, stdout="simulator diagnostic", stderr="")
-            if command[:3] == ["xcrun", "simctl", "list"] or command[:2] == ["log", "show"]:
+            if command[:3] == ["xcrun", "simctl", "list"] or command[:2] == ["log", "show"] or command[:4] == ["xcrun", "simctl", "spawn", "booted"]:
                 return subprocess.CompletedProcess(command, 0, stdout="simulator diagnostic", stderr="")
             if command[:2] == ["ps", "-axo"]:
                 return subprocess.CompletedProcess(command, 0, stdout="docker process diagnostic", stderr="")
@@ -76,6 +76,7 @@ class GhifProductE2EDiagnosticsTests(unittest.TestCase):
         self.assertTrue(any(command[:3] == ["xcrun", "simctl", "list"] and command[-1] == "booted" for command in commands))
         self.assertTrue(any(command[:3] == ["xcrun", "simctl", "list"] and command[-1] == "runtimes" for command in commands))
         self.assertTrue(any(command[:2] == ["log", "show"] for command in commands))
+        self.assertTrue(any(command[:4] == ["xcrun", "simctl", "spawn", "booted"] for command in commands))
         self.assertTrue(any(command[:2] == ["docker", "stats"] for command in commands))
         self.assertTrue(any(command[:2] == ["docker", "inspect"] for command in commands))
         self.assertTrue(any(command[:2] == ["docker", "logs"] and command[-1] == postgres_id for command in commands))
