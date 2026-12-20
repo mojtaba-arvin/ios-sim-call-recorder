@@ -40,6 +40,12 @@ class GhifProductE2EDiagnosticsTests(unittest.TestCase):
                 return subprocess.CompletedProcess(command, 0, stdout="docker process diagnostic", stderr="")
             if command == ["df", "-i"] or command == ["mount"]:
                 return subprocess.CompletedProcess(command, 0, stdout="runner mount diagnostic", stderr="")
+            if command[:3] == ["xcrun", "simctl", "list"]:
+                return subprocess.CompletedProcess(command, 0, stdout="simulator inventory", stderr="")
+            if command[:2] == ["log", "show"]:
+                return subprocess.CompletedProcess(command, 0, stdout="CoreAudio host log", stderr="")
+            if command[:4] == ["xcrun", "simctl", "spawn", "booted"]:
+                return subprocess.CompletedProcess(command, 0, stdout="CoreAudio guest log", stderr="")
             if command[:2] == ["docker", "ps"]:
                 output = (
                     f"{postgres_id}|ghif-product-ghif-postgres-1|Up 2 minutes (healthy)|ghif-postgres|ghif-product\n"
@@ -132,6 +138,10 @@ class GhifProductE2EDiagnosticsTests(unittest.TestCase):
         self.assertIn("command timed out after 2 seconds", output)
         self.assertIn("partial postgres log", output)
         self.assertIn("voxpipe API log", output)
+        self.assertIn("CoreAudio simulator migration logs", output)
+        self.assertIn("Booted Simulator CoreAudio migration logs", output)
+        self.assertTrue(any(command[:2] == ["log", "show"] for command in (call.args[0] for call in run.call_args_list)))
+        self.assertTrue(any(command[:4] == ["xcrun", "simctl", "spawn", "booted"] for command in (call.args[0] for call in run.call_args_list)))
         self.assertTrue(any(
             call.args[0][:2] == ["docker", "logs"] and call.args[0][-1] == api_id
             for call in run.call_args_list
