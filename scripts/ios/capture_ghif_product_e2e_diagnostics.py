@@ -117,7 +117,13 @@ def capture_diagnostics(
         ),
         run_bounded(
             "CoreAudio simulator migration logs",
-            ["log", "show", "--last", "10m", "--style", "compact", "--info", "--predicate", 'process == "com.apple.coreaudio.HAENDataMigrator"'],
+            ["log", "show", "--last", "10m", "--style", "compact", "--info", "--predicate", 'process == "HAENDataMigrator" OR process == "com.apple.coreaudio.HAENDataMigrator"'],
+            cwd=compose_dir,
+            timeout=per_command_timeout,
+        ),
+        run_bounded(
+            "Booted Simulator CoreAudio migration logs",
+            ["xcrun", "simctl", "spawn", "booted", "log", "show", "--last", "10m", "--style", "compact", "--info", "--predicate", 'process == "HAENDataMigrator" OR process == "com.apple.coreaudio.HAENDataMigrator"'],
             cwd=compose_dir,
             timeout=per_command_timeout,
         ),
