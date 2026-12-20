@@ -120,6 +120,14 @@
           "destination_commit": "3b8675d047efdee654744fc100e9b8a510f8ffd3",
           "reason": "The consumer payload installs the branch-lifecycle Skill but intentionally does not copy Bootstrap's pure reconciler and schema support files. Clarified that consumers must load those helper files from the exact applied_state.source_commit in the pinned Bootstrap source repository.",
           "follow_up": "Keep the source helper and schema paths stable or include them in a future consumer payload if the Skill is made fully self-contained."
+        },
+        ".github/agent-policy.json": {
+          "source_commit": "8d648c91cca290e0b238747093491fce6d87f764",
+          "source_sha256": "3d69b216de4471775ecb00a542654b53bd670db2e194776f39d79fc99b6f6e32",
+          "destination_sha256": "5832f9fb8b2a68e017b2db428b358c0569d866defdf109e5b2214b02d4a4ad48",
+          "destination_commit": "bf13d0d64f442b64731e5179ad9a5a96662ccb9f",
+          "reason": "Preserve the consumer repository's owner-authorized trusted_actor_ids entry (6056661). The Bootstrap source intentionally defaults this list to empty; the trusted actor identity is target-specific security policy and must not be overwritten by template synchronization.",
+          "follow_up": "Retain the exact owner-authorized actor ID and revalidate it against the repository owner before any future policy refresh."
         }
       },
       "gateway_child_read_only_qualification": {
@@ -503,7 +511,7 @@
       },
       "docs/architecture/template-maintenance.md": {
         "owner": "bootstrap-managed",
-        "sha256": "2cee1ac6096cb50d711fe36d0a46b32f32ad38ad59feb7f8da70da726260ca9f",
+        "sha256": "81c713396171892f62f5d4a57aec756579d4c1af7efe9aaf04c247f7810e6184",
         "source_path": "docs/architecture/template-maintenance.md"
       },
       "schemas/adoption-execution-v1.schema.json": {
@@ -610,13 +618,13 @@
   },
   "observed_state": {
     "status": "OBSERVED",
-    "observed_at": "2026-12-20T17:35:00Z",
+    "observed_at": "2026-12-20T17:45:00Z",
     "repository": {
       "default_branch": "main",
       "manifest_blob_sha": "a9f2e670afe7c5c0f6a2dc003c43517298329710",
       "observed_ref": "chore/issue-322-template-update-8d648c91cca2",
-      "observed_head_sha": "f74d80a694ba8db6762986c45db8ff9d64e77569",
-      "observation_note": "Managed paths were read from the exact template-update PR tree; SHA-256 values were independently recomputed. The target Markdown final-newline adaptation is preserved and recorded."
+      "observed_head_sha": "364ac8fedae6ea3706f328bde703b064696148cd",
+      "observation_note": "Managed path hashes are read from exact GitHub blob bytes. Target-specific owner actor policy and Markdown final-newline adaptation are explicitly recorded."
     },
     "managed_paths": {
       ".github/agent-policy.json": {
@@ -872,7 +880,7 @@
       "docs/architecture/template-maintenance.md": {
         "exists": true,
         "readable": true,
-        "sha256": "2cee1ac6096cb50d711fe36d0a46b32f32ad38ad59feb7f8da70da726260ca9f"
+        "sha256": "81c713396171892f62f5d4a57aec756579d4c1af7efe9aaf04c247f7810e6184"
       },
       "schemas/adoption-execution-v1.schema.json": {
         "exists": true,
@@ -1190,7 +1198,7 @@
         "path": "docs/architecture/template-maintenance.md",
         "action": "replace",
         "status": "applied",
-        "expected_sha256": "2cee1ac6096cb50d711fe36d0a46b32f32ad38ad59feb7f8da70da726260ca9f"
+        "expected_sha256": "81c713396171892f62f5d4a57aec756579d4c1af7efe9aaf04c247f7810e6184"
       },
       {
         "path": "policies/engineering-baseline/v1/ISSUE-LIFECYCLE.md",
