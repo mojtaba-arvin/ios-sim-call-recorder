@@ -42,12 +42,6 @@ class GhifProductE2EDiagnosticsTests(unittest.TestCase):
                 return subprocess.CompletedProcess(command, 0, stdout="docker process diagnostic", stderr="")
             if command == ["df", "-i"] or command == ["mount"]:
                 return subprocess.CompletedProcess(command, 0, stdout="runner mount diagnostic", stderr="")
-            if command[:3] == ["xcrun", "simctl", "list"]:
-                return subprocess.CompletedProcess(command, 0, stdout="simulator inventory", stderr="")
-            if command[:2] == ["log", "show"]:
-                return subprocess.CompletedProcess(command, 0, stdout="CoreAudio host log", stderr="")
-            if command[:4] == ["xcrun", "simctl", "spawn", "booted"]:
-                return subprocess.CompletedProcess(command, 0, stdout="CoreAudio guest log", stderr="")
             if command[:2] == ["docker", "ps"]:
                 output = (
                     f"{postgres_id}|ghif-product-ghif-postgres-1|Up 2 minutes (healthy)|ghif-postgres|ghif-product\n"
