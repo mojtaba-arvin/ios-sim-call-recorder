@@ -37,6 +37,11 @@ The target Gateway App's last verified grants are `actions:write`, `contents:rea
 4. Complete GH-022 permission requalification and GH-005 deletion read-backs for superseded refs; leave no unneeded branches.
 5. Keep Remote Vault, Twilio/AWS, market/carrier, physical SIM and accessory work in their existing deferred issue lanes. These do not block the offline Local Companion.
 
+
+### Roadmap PR validation note
+
+PR #321's first Release Preflight on `c9ae5e8a89a10b1c2c9083786033124a04ed73bd` completed successfully, but it was triggered by a pull-request edit event: change classification, commit identity, and repository-policy checks were skipped. The merge endpoint correctly rejected the PR because four of eight required status checks were still expected. Do not treat that run as full merge evidence; a full synchronize-event preflight on the final roadmap commit must supply the required contexts.
+
 **Historical baseline (2026-11-22):** `main` at `143b05017fb6eed610951c07e0e272f86d411835` after PR #59. The verified 2026-12-01 mainline snapshot below supersedes this historical record.
 
 ## Historical live reconciliation — 2026-12-14
