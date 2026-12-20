@@ -59,7 +59,8 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertIn('--source-digest "$GITHUB_SHA"', workflow)
         self.assertIn("signer-workflow", workflow)
         self.assertIn("-f compose.product.e2e.yaml -f compose.product.published-ghif-images.yaml run", workflow)
-        self.assertIn("docker load --input images.tar", workflow)
+        self.assertIn("run_bounded 900 docker load", workflow)
+        self.assertIn("images.tar", workflow)
         self.assertIn('VOXPIPE_IMAGES_PREBUILT: "1"', workflow)
         self.assertIn("ref: ${{ env.VOXPIPE_SOURCE_SHA }}", workflow)
         prepare = (ROOT / "scripts/ios/prepare_ghif_product_backend.py").read_text(encoding="utf-8")
@@ -91,7 +92,7 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertIn("manifest.get(\"source_sha\") != source_sha", step)
         self.assertIn('inspected.get("Id") != item.get("image_id")', step)
         self.assertIn('labels.get("org.opencontainers.image.revision") != source_sha', step)
-        self.assertIn('docker image rm', step)
+        self.assertIn('["docker", "image", "rm", *images]', step)
         self.assertIn('trap cleanup EXIT', step)
 
     def test_published_ghif_images_build_only_the_exact_voxpipe_services(self) -> None:
