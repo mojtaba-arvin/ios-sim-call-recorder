@@ -92,6 +92,7 @@ class GhifProductE2EDiagnosticsTests(unittest.TestCase):
         self.assertIn("Simulator booted-device snapshot", output)
         self.assertIn("Simulator runtime inventory", output)
         self.assertIn("CoreAudio simulator migration logs", output)
+        self.assertIn("Booted Simulator CoreAudio migration logs", output)
         self.assertIn("Docker container resource snapshot", output)
         self.assertIn("Docker storage summary", output)
 
