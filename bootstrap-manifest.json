@@ -493,7 +493,7 @@
       },
       "docs/architecture/component-ownership.md": {
         "owner": "bootstrap-managed",
-        "sha256": "99a04d1940f5fbb21130db8dbdc093c4ed24cfe92728ccbf6081f6d36216548a",
+        "sha256": "f9504139f2276fc525f76c1e5c998e7e082a155759f282f2bcf85aeaea2aef67",
         "source_path": "docs/architecture/component-ownership.md"
       },
       "docs/architecture/repository-engineering-lifecycle.md": {
@@ -862,7 +862,7 @@
       "docs/architecture/component-ownership.md": {
         "exists": true,
         "readable": true,
-        "sha256": "99a04d1940f5fbb21130db8dbdc093c4ed24cfe92728ccbf6081f6d36216548a"
+        "sha256": "f9504139f2276fc525f76c1e5c998e7e082a155759f282f2bcf85aeaea2aef67"
       },
       "docs/architecture/repository-engineering-lifecycle.md": {
         "exists": true,
@@ -1172,7 +1172,7 @@
         "path": "docs/architecture/component-ownership.md",
         "action": "replace",
         "status": "applied",
-        "expected_sha256": "99a04d1940f5fbb21130db8dbdc093c4ed24cfe92728ccbf6081f6d36216548a"
+        "expected_sha256": "f9504139f2276fc525f76c1e5c998e7e082a155759f282f2bcf85aeaea2aef67"
       },
       {
         "path": "docs/architecture/pending-work-recovery.md",
