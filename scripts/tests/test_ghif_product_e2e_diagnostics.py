@@ -26,22 +26,33 @@ class GhifProductE2EDiagnosticsTests(unittest.TestCase):
     def test_capture_uses_direct_docker_queries_and_collects_service_logs(self, run):
         postgres_id = "a" * 64
         api_id = "b" * 64
+        minio_id = "e" * 64
+        minio_ready_id = "f" * 64
 
         def fake_run(command, **kwargs):
-            if command[:2] in ([ "docker", "version" ], [ "docker", "info" ], [ "docker", "context" ], [ "docker", "compose" ], [ "docker", "events" ]):
+            if command[:2] in ([ "docker", "version" ], [ "docker", "info" ], [ "docker", "context" ], [ "docker", "compose" ], [ "docker", "events" ], [ "docker", "stats" ], [ "docker", "stats" ]):
                 return subprocess.CompletedProcess(command, 0, stdout="daemon diagnostic", stderr="")
+            if command[:2] == ["ps", "-axo"]:
+                return subprocess.CompletedProcess(command, 0, stdout="docker process diagnostic", stderr="")
+            if command[:2] == ["ps", "-axo"]:
+                return subprocess.CompletedProcess(command, 0, stdout="docker process diagnostic", stderr="")
             if command == ["df", "-i"] or command == ["mount"]:
                 return subprocess.CompletedProcess(command, 0, stdout="runner mount diagnostic", stderr="")
             if command[:2] == ["docker", "ps"]:
                 output = (
                     f"{postgres_id}|ghif-product-ghif-postgres-1|Up 2 minutes (healthy)|ghif-postgres|ghif-product\n"
                     f"{api_id}|ghif-product-ghif-api-1|Up 2 minutes (unhealthy)|ghif-api|ghif-product\n"
+                    f"{minio_id}|ghif-product-ghif-minio-1|Up 2 minutes|minio|ghif-product\n"
+                    f"{minio_ready_id}|ghif-product-ghif-minio-ready-1|Exited (0)|minio-ready|ghif-product\n"
                 )
                 return subprocess.CompletedProcess(command, 0, stdout=output, stderr="")
             if command[:2] == ["docker", "inspect"]:
-                return subprocess.CompletedProcess(command, 0, stdout="postgres status=running\napi status=running", stderr="")
+                return subprocess.CompletedProcess(command, 0, stdout="postgres status=running health_failing_streak=0\napi status=running", stderr="")
             if command[:2] == ["docker", "logs"]:
-                service = "postgres" if command[-1] == postgres_id else "api"
+                service = {
+                    postgres_id: "postgres", api_id: "api",
+                    minio_id: "minio", minio_ready_id: "minio-ready",
+                }[command[-1]]
                 return subprocess.CompletedProcess(command, 0, stdout=f"{service} diagnostic log", stderr="")
             if command[:3] == ["docker", "system", "df"]:
                 return subprocess.CompletedProcess(command, 0, stdout="docker storage", stderr="")
@@ -59,11 +70,20 @@ class GhifProductE2EDiagnosticsTests(unittest.TestCase):
         self.assertTrue(any(command[:2] == ["docker", "events"] for command in commands))
         self.assertTrue(any(command == ["df", "-i"] for command in commands))
         self.assertTrue(any(command == ["mount"] for command in commands))
+        self.assertTrue(any(command[:2] == ["ps", "-axo"] for command in commands))
+        self.assertTrue(any(command[:2] == ["docker", "stats"] for command in commands))
         self.assertTrue(any(command[:2] == ["docker", "inspect"] for command in commands))
         self.assertTrue(any(command[:2] == ["docker", "logs"] and command[-1] == postgres_id for command in commands))
         self.assertTrue(any(command[:2] == ["docker", "logs"] and command[-1] == api_id for command in commands))
+        self.assertTrue(any(command[:2] == ["docker", "logs"] and command[-1] == minio_id for command in commands))
+        self.assertTrue(any(command[:2] == ["docker", "logs"] and command[-1] == minio_ready_id for command in commands))
         self.assertIn("postgres diagnostic log", output)
         self.assertIn("api diagnostic log", output)
+        self.assertIn("minio diagnostic log", output)
+        self.assertIn("minio-ready diagnostic log", output)
+        self.assertIn("health_failing_streak=0", output)
+        self.assertIn("Runner process resource snapshot", output)
+        self.assertIn("Docker container resource snapshot", output)
         self.assertIn("Docker storage summary", output)
 
     @patch("scripts.ios.capture_ghif_product_e2e_diagnostics.subprocess.run")
