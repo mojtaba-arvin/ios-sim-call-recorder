@@ -11,8 +11,9 @@ from pathlib import Path
 from typing import Sequence
 
 _SERVICES = (
-    "ghif-postgres", "voxpipe-postgres", "ghif-api", "ghif-worker",
-    "voxpipe-api", "voxpipe-worker", "voxpipe-workflow-worker",
+    "ghif-postgres", "ghif-minio", "ghif-minio-ready", "voxpipe-postgres",
+    "ghif-api", "ghif-worker", "voxpipe-api", "voxpipe-worker",
+    "voxpipe-workflow-worker",
 )
 _CONTAINER_ID = re.compile(r"^[0-9a-f]{12,64}$")
 _CONTAINER_FORMAT = '{{.ID}}|{{.Names}}|{{.Status}}|{{.Label "com.docker.compose.service"}}|{{.Label "com.docker.compose.project"}}'
@@ -22,7 +23,7 @@ _INSPECT_FORMAT = (
     "status={{.State.Status}} exit_code={{.State.ExitCode}} "
     "oom_killed={{.State.OOMKilled}} restart_count={{.RestartCount}} "
     "started_at={{.State.StartedAt}} finished_at={{.State.FinishedAt}} "
-    "{{if .State.Health}}health={{.State.Health.Status}}{{else}}health=not-configured{{end}}"
+    "{{if .State.Health}}health={{.State.Health.Status}} health_failing_streak={{.State.Health.FailingStreak}}{{else}}health=not-configured health_failing_streak=not-configured{{end}}"
 )
 _COMPOSE = (
     "docker", "compose", "--env-file", ".env.product.local",
@@ -96,6 +97,12 @@ def capture_diagnostics(
             timeout=per_command_timeout,
         ),
         run_bounded("Docker context", ["docker", "context", "show"], cwd=compose_dir, timeout=per_command_timeout),
+        run_bounded(
+            "Runner process resource snapshot",
+            ["ps", "-axo", "pid,ppid,%cpu,%mem,stat,etime,comm"],
+            cwd=compose_dir,
+            timeout=per_command_timeout,
+        ),
     ])
 
     compose_ids = run_bounded(
@@ -114,6 +121,12 @@ def capture_diagnostics(
     )
     rows = _container_rows(snapshot)
     sections.append(snapshot)
+    sections.append(run_bounded(
+        "Docker container resource snapshot",
+        ["docker", "stats", "--no-stream", "--format", "{{.Name}}|{{.CPUPerc}}|{{.MemUsage}}|{{.MemPerc}}"],
+        cwd=compose_dir,
+        timeout=per_command_timeout,
+    ))
     container_ids = list(dict.fromkeys(row[0] for row in rows))
     if container_ids:
         sections.append(run_bounded(
