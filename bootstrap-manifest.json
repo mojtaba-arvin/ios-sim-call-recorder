@@ -496,7 +496,7 @@
       },
       "docs/architecture/bootstrap-adoption-architecture.md": {
         "owner": "bootstrap-managed",
-        "sha256": "6e1aed1cd5f29c63482d2103bad780cbf8e2414516f235619367d5d346193437",
+        "sha256": "972444f3bda051c4aa57c1451bb4c3f5f504786173ddf57c95b812b1a10d815e",
         "source_path": "docs/architecture/bootstrap-adoption-architecture.md"
       },
       "docs/architecture/component-ownership.md": {
@@ -865,7 +865,7 @@
       "docs/architecture/bootstrap-adoption-architecture.md": {
         "exists": true,
         "readable": true,
-        "sha256": "6e1aed1cd5f29c63482d2103bad780cbf8e2414516f235619367d5d346193437"
+        "sha256": "972444f3bda051c4aa57c1451bb4c3f5f504786173ddf57c95b812b1a10d815e"
       },
       "docs/architecture/component-ownership.md": {
         "exists": true,
@@ -1168,7 +1168,7 @@
         "path": "docs/architecture/bootstrap-adoption-architecture.md",
         "action": "replace",
         "status": "applied",
-        "expected_sha256": "6e1aed1cd5f29c63482d2103bad780cbf8e2414516f235619367d5d346193437"
+        "expected_sha256": "972444f3bda051c4aa57c1451bb4c3f5f504786173ddf57c95b812b1a10d815e"
       },
       {
         "path": "docs/architecture/canonical-contracts.md",
