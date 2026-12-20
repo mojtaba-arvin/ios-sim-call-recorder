@@ -103,6 +103,24 @@ def capture_diagnostics(
             cwd=compose_dir,
             timeout=per_command_timeout,
         ),
+        run_bounded(
+            "Simulator booted-device snapshot",
+            ["xcrun", "simctl", "list", "devices", "booted"],
+            cwd=compose_dir,
+            timeout=per_command_timeout,
+        ),
+        run_bounded(
+            "Simulator runtime inventory",
+            ["xcrun", "simctl", "list", "runtimes"],
+            cwd=compose_dir,
+            timeout=per_command_timeout,
+        ),
+        run_bounded(
+            "CoreAudio simulator migration logs",
+            ["log", "show", "--last", "10m", "--style", "compact", "--info", "--predicate", 'process == "com.apple.coreaudio.HAENDataMigrator"'],
+            cwd=compose_dir,
+            timeout=per_command_timeout,
+        ),
     ])
 
     compose_ids = run_bounded(
