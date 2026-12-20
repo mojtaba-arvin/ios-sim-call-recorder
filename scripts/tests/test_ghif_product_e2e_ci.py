@@ -72,6 +72,11 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertIn("run_ghif_product_backend.py prepare", workflow)
         self.assertIn("run_ghif_product_backend.py start", workflow)
         self.assertIn("capture_ghif_product_e2e_diagnostics.py", workflow)
+        self.assertIn("prepare_ghif_local_otp_fixture.py", workflow)
+        self.assertIn('GHIF_OTP_HTTP_TIMEOUT_SECONDS: "90"', workflow)
+        self.assertIn('GHIF_OTP_DOCKER_EXEC_TIMEOUT_SECONDS: "60"', workflow)
+        self.assertIn('GHIF_OTP_DOCKER_EXEC_ATTEMPTS: "3"', workflow)
+        self.assertIn("timeout-minutes: 8", workflow)
 
     def test_attested_voxpipe_image_loading_is_bounded_and_preserves_verification(self) -> None:
         workflow = (ROOT / ".github/workflows/ghif-product-e2e.yml").read_text(encoding="utf-8")

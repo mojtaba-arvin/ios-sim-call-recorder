@@ -440,68 +440,15 @@ jobs:
         run: bash scripts/ios/build_ghif_product_e2e.sh
 
       - name: Create a disposable real GHif OTP challenge
+        timeout-minutes: 8
         working-directory: ghif
         env:
           GHIF_LOCAL_PHONE: "+12025550123"
-        run: |
-          mkdir -p "$GITHUB_WORKSPACE/Apps/CallRecorderApp/UITests/Fixtures"
-          python3 - <<'PY'
-          import json
-          import os
-          import re
-          import subprocess
-          import urllib.error
-          import urllib.request
-          from pathlib import Path
-
-          payload = json.dumps({
-              "phone": os.environ["GHIF_LOCAL_PHONE"],
-              "region": "US",
-          }).encode("utf-8")
-          request = urllib.request.Request(
-              "http://127.0.0.1:8080/v1/auth/otp/challenges",
-              data=payload,
-              headers={"Content-Type": "application/json", "Accept": "application/json"},
-              method="POST",
-          )
-          local_http = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-          try:
-              with local_http.open(request, timeout=30) as response:
-                  challenge = json.loads(response.read())
-          except urllib.error.HTTPError as error:
-              raise SystemExit(f"Local GHif OTP challenge request returned HTTP {error.code}.") from None
-          except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as error:
-              raise SystemExit(f"Local GHif OTP challenge request failed: {type(error).__name__}.") from None
-
-          challenge_id = challenge.get("challenge_id")
-          if not isinstance(challenge_id, str) or not challenge_id:
-              raise SystemExit("Local GHif did not return a challenge identifier.")
-          try:
-              code = subprocess.run(
-                  [
-                      "docker", "compose", "--env-file", ".env.product.local",
-                      "-f", "compose.product.yaml", "exec", "-T",
-                      "ghif-api", "/ghif", "local-otp-read",
-                  ],
-                  check=True,
-                  capture_output=True,
-                  text=True,
-                  timeout=20,
-              ).stdout.strip()
-          except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
-              raise SystemExit(f"Local OTP reader failed: {type(error).__name__}.") from None
-          if not re.fullmatch(r"[0-9]{6}", code):
-              raise SystemExit("Local OTP reader did not return a six-digit code.")
-          fixture = {
-              "challenge_id": challenge_id,
-              "otp": code,
-              "phone": os.environ["GHIF_LOCAL_PHONE"],
-          }
-          path = Path(os.environ["GITHUB_WORKSPACE"]) / "Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json"
-          path.write_text(json.dumps(fixture), encoding="utf-8")
-          path.chmod(0o600)
-          PY
-
+          GHIF_OTP_HTTP_TIMEOUT_SECONDS: "90"
+          GHIF_OTP_DOCKER_EXEC_TIMEOUT_SECONDS: "60"
+          GHIF_OTP_DOCKER_EXEC_ATTEMPTS: "3"
+          GHIF_OTP_DOCKER_EXEC_RETRY_DELAY_SECONDS: "5"
+        run: python3 "$GITHUB_WORKSPACE/scripts/ios/prepare_ghif_local_otp_fixture.py"
       - name: Stage fresh OTP fixture in the built UI-test bundle
         run: |
           set -euo pipefail
