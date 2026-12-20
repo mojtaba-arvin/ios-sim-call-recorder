@@ -576,7 +576,7 @@
       },
       ".github/workflows/pending-actions.yml": {
         "owner": "bootstrap-managed",
-        "sha256": "8cbb0b7cc8639369abd503ca2f110b3321a78fb33cfa64de19b52760f75d510f",
+        "sha256": "4a2f94d2a6451d05df62222e21ed7e08c250ad624ea2e0b219bf8ad26750aecf",
         "source_path": ".github/workflows/pending-actions.yml"
       },
       "docs/architecture/canonical-contracts.md": {
@@ -618,7 +618,7 @@
   },
   "observed_state": {
     "status": "OBSERVED",
-    "observed_at": "2026-12-20T17:48:00Z",
+    "observed_at": "2026-12-20T17:52:00Z",
     "repository": {
       "default_branch": "main",
       "manifest_blob_sha": "a9f2e670afe7c5c0f6a2dc003c43517298329710",
@@ -945,7 +945,7 @@
       ".github/workflows/pending-actions.yml": {
         "exists": true,
         "readable": true,
-        "sha256": "8cbb0b7cc8639369abd503ca2f110b3321a78fb33cfa64de19b52760f75d510f"
+        "sha256": "4a2f94d2a6451d05df62222e21ed7e08c250ad624ea2e0b219bf8ad26750aecf"
       },
       "docs/architecture/canonical-contracts.md": {
         "exists": true,
@@ -1156,7 +1156,7 @@
         "path": ".github/workflows/pending-actions.yml",
         "action": "create",
         "status": "applied",
-        "expected_sha256": "8cbb0b7cc8639369abd503ca2f110b3321a78fb33cfa64de19b52760f75d510f"
+        "expected_sha256": "4a2f94d2a6451d05df62222e21ed7e08c250ad624ea2e0b219bf8ad26750aecf"
       },
       {
         "path": "docs/architecture/adoption-execution-contract.md",
