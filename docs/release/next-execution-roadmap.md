@@ -25,7 +25,7 @@ This section is the current execution snapshot. It supersedes the older dated sn
 
 ### Branch lifecycle snapshot
 
-The live branch inventory contains seven refs: protected `main`; active PR heads for #315, #318, #320 and this roadmap PR #321; and two superseded XCTest diagnostic branches. The useful diagnostic changes from the superseded branches are represented in current PR #318. GH-005 deletion requests #10309 and #10310 are queued with exact expected branch/default SHAs and owner authorization; no deletion is claimed until Gateway verifies dependencies and read-after-delete absence.
+The current observed branch inventory contains seven refs: protected `main`; active PR heads for #315, #318, #320 and this roadmap PR #321; and two superseded XCTest diagnostic branches. Reconcile this observation against the next complete paginated inventory before final cleanup. The useful diagnostic changes from the superseded branches are represented in current PR #318. GH-005 deletion requests #10309 and #10310 are queued with exact expected branch/default SHAs and owner authorization; no deletion is claimed until Gateway verifies dependencies and read-after-delete absence.
 
 The target Gateway App's last verified grants are `actions:write`, `contents:read` and `metadata:read`. GH-020 update-branch and GH-005 deletion require additional installation grants. GH-022 requalification request #10307 asks the Gateway to verify the combined `contents:write`, `pull_requests:write`, `administration:read`, `issues:read` and `actions:read` set. Do not substitute a PAT, direct ref mutation or force push for these guarded operations.
 
