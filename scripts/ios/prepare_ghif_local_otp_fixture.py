@@ -35,6 +35,8 @@ def request_challenge(
         method="POST",
     )
     client = opener or urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    if timeout_seconds < 1:
+        raise ValueError("timeout_seconds must be positive")
     started = time.monotonic()
     try:
         with client.open(request, timeout=timeout_seconds) as response:
@@ -43,6 +45,8 @@ def request_challenge(
         raise SystemExit(f"Local GHif OTP challenge request returned HTTP {error.code}.") from None
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as error:
         raise SystemExit(f"Local GHif OTP challenge request failed: {type(error).__name__}.") from None
+    if not isinstance(challenge, dict):
+        raise SystemExit("Local GHif returned an invalid OTP challenge response.")
     challenge_id = challenge.get("challenge_id")
     if not isinstance(challenge_id, str) or not challenge_id:
         raise SystemExit("Local GHif did not return a challenge identifier.")
@@ -111,9 +115,12 @@ def _integer_setting(name: str, default: int) -> int:
 
 def main() -> int:
     phone = os.environ.get("GHIF_LOCAL_PHONE", "")
-    workspace = Path(os.environ.get("GITHUB_WORKSPACE", ""))
-    if not phone or not workspace.is_dir():
+    workspace_value = os.environ.get("GITHUB_WORKSPACE")
+    if not phone or not workspace_value:
         raise SystemExit("GHIF_LOCAL_PHONE and GITHUB_WORKSPACE are required.")
+    workspace = Path(workspace_value)
+    if not workspace.is_dir():
+        raise SystemExit("GITHUB_WORKSPACE must be an existing directory.")
     challenge_id = request_challenge(
         phone,
         timeout_seconds=_integer_setting("GHIF_OTP_HTTP_TIMEOUT_SECONDS", 90),
