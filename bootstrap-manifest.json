@@ -108,7 +108,7 @@
         "docs/architecture/bootstrap-adoption-architecture.md": {
           "source_commit": "8d648c91cca290e0b238747093491fce6d87f764",
           "source_sha256": "e666e3a17542cf46cc4245d23f96c66cae023347ced26f63288538b658ea73dc",
-          "destination_sha256": "d0757ff532900493d228e255ef9bdb287afddbde6b5791af9b1f9e41d10e4a48",
+          "destination_sha256": "972444f3bda051c4aa57c1451bb4c3f5f504786173ddf57c95b812b1a10d815e",
           "destination_commit": "f74d80a694ba8db6762986c45db8ff9d64e77569",
           "reason": "The pinned upstream Markdown file lacked a final newline; the target's validate_docs.py requires one. The consumer copy was normalized without changing content or ownership.",
           "follow_up": "Apply the same newline correction upstream before a future Bootstrap source refresh."
@@ -488,7 +488,7 @@
       },
       "docs/architecture/bootstrap-adoption-architecture.md": {
         "owner": "bootstrap-managed",
-        "sha256": "d0757ff532900493d228e255ef9bdb287afddbde6b5791af9b1f9e41d10e4a48",
+        "sha256": "972444f3bda051c4aa57c1451bb4c3f5f504786173ddf57c95b812b1a10d815e",
         "source_path": "docs/architecture/bootstrap-adoption-architecture.md"
       },
       "docs/architecture/component-ownership.md": {
@@ -857,7 +857,7 @@
       "docs/architecture/bootstrap-adoption-architecture.md": {
         "exists": true,
         "readable": true,
-        "sha256": "d0757ff532900493d228e255ef9bdb287afddbde6b5791af9b1f9e41d10e4a48"
+        "sha256": "972444f3bda051c4aa57c1451bb4c3f5f504786173ddf57c95b812b1a10d815e"
       },
       "docs/architecture/component-ownership.md": {
         "exists": true,
