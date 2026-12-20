@@ -268,19 +268,67 @@ jobs:
           path: ${{ runner.temp }}/voxpipe-ci-images
 
       - name: Verify attestation, source revision and load VoxPipe images
+        timeout-minutes: 30
         env:
           GH_TOKEN: ${{ github.token }}
           VOXPIPE_SOURCE_SHA: ${{ env.VOXPIPE_SOURCE_SHA }}
         run: |
           set -euo pipefail
           bundle="$RUNNER_TEMP/voxpipe-ci-images/voxpipe-ci-image-bundle.tar.gz"
-          (cd "$RUNNER_TEMP/voxpipe-ci-images" && shasum -a 256 -c voxpipe-ci-image-bundle.tar.gz.sha256)
-          gh attestation verify "$bundle" --repo "$GITHUB_REPOSITORY" --source-digest "$GITHUB_SHA" --signer-workflow "github.com/$GITHUB_REPOSITORY/.github/workflows/ghif-product-e2e.yml"
-          tar -xzf "$bundle" -C "$RUNNER_TEMP/voxpipe-ci-images"
-          cd "$RUNNER_TEMP/voxpipe-ci-images/voxpipe-ci-image-bundle"
-          shasum -a 256 -c SHA256SUMS
-          docker load --input images.tar
-          python3 - "$RUNNER_TEMP/voxpipe-ci-images/voxpipe-ci-image-bundle/manifest.json" "$VOXPIPE_SOURCE_SHA" <<'PY'
+          extracted="$RUNNER_TEMP/voxpipe-ci-images/voxpipe-ci-image-bundle"
+          cleanup() {
+            status=$?
+            rm -rf "$extracted"
+            if [ "$status" -ne 0 ]; then
+              docker image rm \
+                "voxpipe-api:ci-$VOXPIPE_SOURCE_SHA" \
+                "voxpipe-worker:ci-$VOXPIPE_SOURCE_SHA" \
+                "voxpipe-postgres:ci-$VOXPIPE_SOURCE_SHA" \
+                "voxpipe-workflow-worker:ci-$VOXPIPE_SOURCE_SHA" >/dev/null 2>&1 || true
+            fi
+            exit "$status"
+          }
+          trap cleanup EXIT
+          run_bounded() {
+            limit="$1"
+            shift
+            python3 - "$limit" "$@" <<'PY'
+          import subprocess
+          import sys
+
+          timeout = int(sys.argv[1])
+          command = sys.argv[2:]
+          print(f"Starting bounded command (timeout={timeout}s): {command[0]}", flush=True)
+          try:
+              subprocess.run(command, check=True, timeout=timeout)
+          except subprocess.TimeoutExpired:
+              raise SystemExit(f"Command exceeded its {timeout}s bound: {command[0]}")
+          PY
+          }
+          stage_start=$SECONDS
+          echo "::group::Verify outer image-bundle checksum"
+          run_bounded 120 sh -c 'cd "$1" && shasum -a 256 -c voxpipe-ci-image-bundle.tar.gz.sha256' _ "$RUNNER_TEMP/voxpipe-ci-images"
+          echo "::notice::Bundle checksum verified in $((SECONDS-stage_start))s"
+          echo "::endgroup::"
+          stage_start=$SECONDS
+          echo "::group::Verify GitHub build provenance"
+          run_bounded 900 gh attestation verify "$bundle" --repo "$GITHUB_REPOSITORY" --source-digest "$GITHUB_SHA" --signer-workflow "github.com/$GITHUB_REPOSITORY/.github/workflows/ghif-product-e2e.yml"
+          echo "::notice::Build provenance verified in $((SECONDS-stage_start))s"
+          echo "::endgroup::"
+          stage_start=$SECONDS
+          echo "::group::Extract and verify image-bundle checksums"
+          run_bounded 300 tar -xzf "$bundle" -C "$RUNNER_TEMP/voxpipe-ci-images"
+          run_bounded 120 sh -c 'cd "$1" && shasum -a 256 -c SHA256SUMS' _ "$extracted"
+          echo "::notice::Archive extraction and inner checksums completed in $((SECONDS-stage_start))s"
+          echo "::endgroup::"
+          stage_start=$SECONDS
+          echo "::group::Load exact-source VoxPipe images"
+          run_bounded 900 docker load --input "$extracted/images.tar"
+          echo "::notice::Docker image load completed in $((SECONDS-stage_start))s"
+          echo "::endgroup::"
+          stage_start=$SECONDS
+          echo "::group::Verify image manifest, IDs and source labels"
+          python3 - "$extracted/manifest.json" "$VOXPIPE_SOURCE_SHA" <<'PY'
           import json
           import subprocess
           import sys
@@ -304,9 +352,14 @@ jobs:
           if not isinstance(entries, list) or {item.get("reference") for item in entries} != expected:
               raise SystemExit("VoxPipe image bundle does not contain the exact required image set")
           for item in entries:
-              inspected = json.loads(subprocess.check_output(
-                  ["docker", "image", "inspect", item["reference"]], text=True
-              ))[0]
+              try:
+                  result = subprocess.run(
+                      ["docker", "image", "inspect", item["reference"]],
+                      check=True, capture_output=True, text=True, timeout=60,
+                  )
+              except subprocess.TimeoutExpired:
+                  raise SystemExit(f"Image inspection timed out for {item['reference']}")
+              inspected = json.loads(result.stdout)[0]
               labels = inspected.get("Config", {}).get("Labels") or {}
               if inspected.get("Id") != item.get("image_id"):
                   raise SystemExit(f"loaded image ID mismatch for {item['reference']}")
@@ -315,11 +368,13 @@ jobs:
               if labels.get("org.opencontainers.image.revision") != source_sha:
                   raise SystemExit(f"loaded image revision mismatch for {item['reference']}")
           PY
+          echo "::notice::Image IDs and source labels verified in $((SECONDS-stage_start))s"
+          echo "::endgroup::"
           echo "VOXPIPE_API_IMAGE=voxpipe-api:ci-$VOXPIPE_SOURCE_SHA" >> "$GITHUB_ENV"
           echo "VOXPIPE_WORKER_IMAGE=voxpipe-worker:ci-$VOXPIPE_SOURCE_SHA" >> "$GITHUB_ENV"
           echo "VOXPIPE_POSTGRES_IMAGE=voxpipe-postgres:ci-$VOXPIPE_SOURCE_SHA" >> "$GITHUB_ENV"
           echo "VOXPIPE_WORKFLOW_WORKER_IMAGE=voxpipe-workflow-worker:ci-$VOXPIPE_SOURCE_SHA" >> "$GITHUB_ENV"
-          rm -rf "$RUNNER_TEMP/voxpipe-ci-images"
+          rm -rf "$extracted"
 
       - name: Bound MinIO readiness for attested prebuilt images
         env:
