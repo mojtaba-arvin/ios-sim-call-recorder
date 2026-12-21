@@ -12,7 +12,7 @@ from scripts.ios import prepare_ghif_local_otp_fixture as otp
 
 class LocalOTPFixtureTests(unittest.TestCase):
     def test_challenge_request_returns_id_without_retrying_non_idempotent_post(self) -> None:
-        response = Mock()
+        response = MagicMock()
         response.__enter__.return_value = response
         response.read.return_value = json.dumps({"challenge_id": "challenge-123"}).encode("utf-8")
         opener = Mock()
