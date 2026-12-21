@@ -71,5 +71,27 @@ class GhifProductE2ELogSanitizerTests(unittest.TestCase):
             self.assertNotIn(value, sanitized)
         self.assertIn("[REDACTED]", sanitized)
 
+    def test_redacts_runner_specific_paths_without_losing_service_context(self):
+        raw = (
+            "DockerRootDir=/Users/runner/Library/Containers/com.docker.docker/Data "
+            "temp=/private/var/folders/ab/cdef/T/session "
+            "cache=/var/folders/xy/1234/C "
+            "mount=/Volumes/RunnerDisk/work "
+            "service=ghif-api"
+        )
+
+        sanitized = sanitize_text(raw)
+
+        self.assertNotIn("/Users/runner", sanitized)
+        self.assertNotIn("/private/var/folders/ab", sanitized)
+        self.assertNotIn("/var/folders/xy", sanitized)
+        self.assertNotIn("/Volumes/RunnerDisk", sanitized)
+        self.assertIn("/Users/[REDACTED]", sanitized)
+        self.assertIn("/private/var/folders/[REDACTED]", sanitized)
+        self.assertIn("/var/folders/[REDACTED]", sanitized)
+        self.assertIn("/Volumes/[REDACTED]", sanitized)
+        self.assertIn("service=ghif-api", sanitized)
+
+
 if __name__ == "__main__":
     unittest.main()
