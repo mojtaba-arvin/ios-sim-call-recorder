@@ -16,7 +16,8 @@ final class GhifLocalProductE2ETests: XCTestCase {
     private func openGhifAccount(in app: XCUIApplication) {
         let settings = app.buttons["library.retentionSettingsButton"]
         XCTAssertTrue(settings.waitForExistence(timeout: 10), app.debugDescription)
-        settings.tap()
+        XCTAssertFalse(settings.frame.isEmpty, app.debugDescription)
+        settings.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
 
         let account = app.buttons["Ghif Account & Telemetry"]
         XCTAssertTrue(account.waitForExistence(timeout: 5), app.debugDescription)
