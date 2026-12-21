@@ -17,11 +17,26 @@ ERRORS: list[str] = []
 WRITE_PERMISSION_EXCEPTIONS = {
     ".github/workflows/deploy-staging.yml": {
         "id-token": "AWS deployment uses GitHub OIDC; no long-lived AWS credentials are stored."
+    },
+    ".github/workflows/bootstrap-cancel-closed-pr-runs.yml": {
+        "actions": "Cancels only workflow runs attached to the exact closed pull request after checking their pull request association."
+    },
+    ".github/workflows/pending-actions-manual.yml": {
+        "issues": "Publishes the machine-maintained bootstrap:state issue after a verified repository inventory."
+    },
+    ".github/workflows/pending-actions.yml": {
+        "issues": "Publishes the machine-maintained bootstrap:state issue after a verified repository inventory."
     }
 }
 NON_CANCELLABLE_WORKFLOWS = {
     ".github/workflows/deploy-staging.yml":
-        "Do not interrupt ordered database migrations or an ECS rollout."
+        "Do not interrupt ordered database migrations or an ECS rollout.",
+    ".github/workflows/bootstrap-cancel-closed-pr-runs.yml":
+        "Finish bounded cancellation of obsolete runs for the exact closed pull request.",
+    ".github/workflows/pending-actions-manual.yml":
+        "Finish the serialized manual pending-work snapshot to avoid partial publication.",
+    ".github/workflows/pending-actions.yml":
+        "Finish the serialized pending-work snapshot to avoid partial publication."
 }
 
 if not WORKFLOWS:
