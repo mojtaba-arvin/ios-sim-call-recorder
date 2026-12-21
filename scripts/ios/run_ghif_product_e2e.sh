@@ -19,8 +19,21 @@ RESULT_BUNDLE="${RESULT_BUNDLE:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/GhifIOSProductE2
 
 export SIMULATOR_NAME DERIVED_DATA_PATH RESULT_BUNDLE
 
-if ! curl --fail --silent --show-error "$GHIF_API_BASE_URL/readyz" >/dev/null; then
-  echo "GHif API is not ready." >&2
+LIVENESS_STATUS="000"
+READINESS_STATUS="000"
+for attempt in {1..10}; do
+  LIVENESS_STATUS="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 1 "$GHIF_API_BASE_URL/healthz" || true)"
+  READINESS_STATUS="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 1 "$GHIF_API_BASE_URL/readyz" || true)"
+  if [[ "$READINESS_STATUS" == "200" ]]; then
+    echo "GHif API readiness confirmed (attempt=$attempt, healthz_http=$LIVENESS_STATUS, readyz_http=$READINESS_STATUS)."
+    break
+  fi
+  if [[ "$attempt" -lt 10 ]]; then
+    sleep 1
+  fi
+done
+if [[ "$READINESS_STATUS" != "200" ]]; then
+  echo "GHif API readiness failed after 10 bounded attempts (healthz_http=$LIVENESS_STATUS, readyz_http=$READINESS_STATUS)." >&2
   exit 2
 fi
 if [[ ! -s Apps/CallRecorderApp/Resources/LiveE2E/ghif-local-sample.wav ]]; then
@@ -82,6 +95,9 @@ xcodebuild_status=$?
 set -e
 
 if [[ -d "$RESULT_BUNDLE" ]]; then
+  echo "=== XCTest result bundle metadata ==="
+  ls -ld "$RESULT_BUNDLE"
+  xcrun xcresulttool version || true
   echo "=== Sanitizable XCTest result details ==="
   TESTS_JSON="$(xcrun xcresulttool get test-results tests --path "$RESULT_BUNDLE" --format json 2>&1 || true)"
   printf '%s\n' "$TESTS_JSON"
