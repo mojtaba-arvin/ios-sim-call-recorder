@@ -1,48 +1,72 @@
-# Release Readiness Roadmap — Post PR #52
+# Release Readiness Roadmap — Live Reconciliation
 
 **Status date:** 2026-12-20  
-**Release status:** OFFLINE LOCAL COMPANION SOFTWARE BASELINE REMAINS SEPARATE; optional Ghif push-token integration is under exact-head validation in PR #315 and child CI/diagnostics PRs #318/#320. Product E2E has not passed the current integration head. Independent human security review #313 remains mandatory. Publisher-operated signing/export/installation, cloud/Twilio staging, market/carrier and native SIM/accessory research remain separate owner-controlled or deferred tracks; they do not block offline local-companion software.
+**Current protected main:** `2ddcd07968a6da584d52aaf15ac57a2e0de6bc2b` (PR #321 merge commit).  
+**Release status:** No public release is scheduled. The offline Local Companion software baseline remains separate from the optional Ghif integration lane. Current Product E2E has not passed on the active integration heads. PR #315 still requires an independent human security review under issue #313. Signing, marketplace publication, cloud/Twilio staging, market/carrier acceptance, accessory work and native SIM research remain separate owner-controlled or deferred tracks.
 
-## Live reconciliation — 2026-12-20
+## Live reconciliation — 2026-12-21
 
-This section is the current execution snapshot. It supersedes the older dated snapshots below and must be refreshed from live GitHub state after each integration merge or branch disposition.
+**Protected main:** `f15836c6b979fbc72270f29d753086ee2b3c006c` (PR #326 merged). **Release decision:** no public release is scheduled; no semantic-version product tag or GitHub Release is authorized by this work.
 
-### Verified mainline and active integration
+### Mainline, PRs and exact heads
 
-- Protected `main` is `899514075123acedf1e6ed32540853b5ccf30e70`.
-- Parent integration PR [#315](https://github.com/mojtaba-arvin/ios-sim-call-recorder/pull/315), `feat/issue-248-push-token-client-mainline`, is open at exact head `cda9c4f70f56751a40c256f03b839d25c01cb5d5`. Its full Release Preflight passed on that exact head. Product E2E [#50591806656](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/50591806656) failed during disposable GHif OTP challenge creation with `TimeoutError`; attestation, image load, backend preparation/readiness, real WAV generation and native Simulator build passed, but XCTest did not start. Sanitized artifact [#17365564387](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/50591806656/artifacts/17365564387) recorded Docker daemon command timeouts and high Simulator runtime volume utilization. These are diagnostic observations, not a proven single root cause.
-- CI hardening PR [#320](https://github.com/mojtaba-arvin/ios-sim-call-recorder/pull/320) is stacked on #315 at exact head `520cd495a9fdf5e77f69b4a4682355731c3b6de1`. It bounds attestation, extraction, Docker image load/inspection and failure cleanup, emits stage timings, and adds regression tests. First preflight [#50638846779](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/50638846779) used its prior head and exposed two stale guardrail assertions, now corrected. Product E2E [#50639225018](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/50639225018) is running on the corrected head; its Linux VoxPipe image-build and attestation job passed, and the Intel macOS job is queued. The first exact-head Release Preflight request #10303 entered manual review because duplicate queue markers conflicted; fresh single-event request #10319 is queued.
-- Diagnostics PR [#318](https://github.com/mojtaba-arvin/ios-sim-call-recorder/pull/318) is open at `8db3a46a5caac608d33f6f1e4fc9d212f7fe4b82`. It captures bounded Docker/service/host/Simulator/CoreAudio diagnostics and separates GHif health/readiness status. Previous preflight [#50593733009](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/50593733009) ran on stale commit `e55bc8008fbdd10d8b0ff91e0739f4b7353e4979` and failed in test fixtures before XCTest; current tests contain the fixture corrections. The first exact-head Preflight request #10304 entered manual review because duplicate queue markers conflicted; fresh single-event request #10320 is queued.
-- PR #318 is two commits behind its current parent base and must receive a normal GH-020 update before final validation. The first GH-020 request #10308 entered manual review because duplicate queue markers conflicted; fresh request #10335 uses expected current head `8db3a46a5caac608d33f6f1e4fc9d212f7fe4b82`. Merge #315 first; then recompute #318's diff against protected `main` and rerun required checks.
-- Independent human security review [#313](https://github.com/mojtaba-arvin/ios-sim-call-recorder/issues/313) remains outstanding for the high-risk push-token/session lifecycle in #315. Maintainer-assisted inspection, CI and automated tests are not substitutes for an independent human review.
+- **PR #315 — optional Ghif push-token client:** open parent PR, current head `a986fcee8edde495dbafe0e275fe722950bcc163`, 50 commits ahead and 2 behind protected main. PR #327's 15-test CI guardrail suite is now included in this parent branch. The prior exact-head Product E2E run #50715268277 failed before Docker setup because the OTP fixture test used `Mock` as a context manager (`AttributeError: __enter__`); both fixture tests now use `MagicMock`. No Release Preflight or Product E2E result exists on the current `a986fcee...` head. Independent security review #313 remains mandatory before merge.
+- **PR #318 — Docker/Simulator diagnostics:** open child PR at `8db3a46a5caac608d33f6f1e4fc9d212f7fe4b82`, stacked on PR #315. Its diagnostic scripts/tests are unique and must remain separate from the push-token implementation. Update it from the current parent only after the commit-identity authorization label and Gateway operation are available; no exact-current-head checks are recorded.
+- **PR #323 — Bootstrap template update:** open PR at `f7a1cae5c01323b3e7d1f15f563878a0137ea350`, 43 managed paths, 12 commits ahead and 2 behind main. The latest Release Preflight run #50718426968 completed overall `success`, but only `commit-message` ran; the other required contexts were skipped. Gateway update-branch request #10780 is pending; do not merge on skipped contexts.
+- **PR #327:** merged into PR #315's feature branch at `a986fcee8edde495dbafe0e275fe722950bcc163`; it is not yet on protected main. Its unique test module blob is `2725662eb50005c66c1ff495da198521de131a40`.
+- **PR #326:** merged into protected main at `f15836c6b979fbc72270f29d753086ee2b3c006c`; exact-head Release Preflight run #50715494706 passed all 11 jobs, including the eight required contexts. Its feature branch was automatically deleted.
+- **PR #320:** closed as superseded. The original 15-test suite that was missing from its parent was transferred byte-for-byte to PR #327 and is now on PR #315's branch. Its old `ci/issue-319-bound-voxpipe-image-loading` branch remains until the replacement content reaches main.
+- **Roadmap refresh:** this PR is a clean replacement based directly on current protected main; the older PR #324 branch is superseded and will be retained until this replacement merges.
 
-### Product and Ghif boundary
+### Product E2E: failure evidence and mitigation
 
-- The primary product remains the offline-first local audio-import/library companion: user-mediated import, app-private library, playback, export/share, delete, retention and recovery. It does not intercept Phone.app/SIM audio.
-- The optional Ghif mobile lane includes stable auth/session/device, telemetry sender/queue, opt-in lifecycle, upload/transcript UI and branded build configuration. The push-token API client in #315 adds registration/list/revocation and session-safe logout only; it does not obtain APNs/FCM tokens, request OS notification permission or prove provider push delivery.
-- Keep the Ghif lane optional. Offline import/library behavior must not require a Ghif account, network or backend availability.
-- Remote Vault #190, Twilio/AWS, market/carrier, native SIM and accessory work remain separate deferred tracks. No live PSTN, physical SIM-call capture, production push delivery, production telemetry activation or cloud deployment is claimed.
+- The previous exact-head run #50715268277 failed in the local GHif OTP fixture test before Docker setup. The failure was a test-double defect, not proof of a Docker daemon or provider outage: `Mock` lacked context-manager magic methods. The parent branch now uses `MagicMock` in both OTP fixture tests.
+- The 15-test guardrail suite from closed PR #320 is preserved on the parent branch in `scripts/tests/test_ghif_product_e2e_ci_guardrails.py`. It covers Linux Buildx image creation, provenance and source identity, bounded extraction/image loading, cleanup, Compose overlay behavior and prebuilt-image mode. The stale GHif source/image assertions were updated to the current pinned source and digests.
+- The workflow/OTP helper/OTP fixture-test blobs on the old CI branch now match the parent branch byte-for-byte; the old branch's only unique file is the test suite now present in the parent branch.
+- No fresh Release Preflight or Product E2E result exists on parent head `a986fcee...`. The parent branch is behind main and still needs the merged PR #326 workflow correction. Prior-head successes and failures are not current-head acceptance evidence.
 
-### Branch lifecycle snapshot
+### Branch lifecycle inventory
 
-The current observed branch inventory contains seven refs: protected `main`; active PR heads for #315, #318, #320 and this roadmap PR #321; and two superseded XCTest diagnostic branches. Reconcile this observation against the next complete paginated inventory before final cleanup. For every candidate deletion, resolve the exact ref directly and correlate open PR heads/bases, linked Issue work and active workflow runs; a short branch list alone is not deletion evidence. The useful diagnostic changes from the superseded branches are represented in current PR #318. GH-005 requests #10309/#10310 entered manual review because duplicate queue markers conflicted; fresh requests #10336/#10337 carry exact expected branch/default SHAs and owner authorization. No deletion is claimed until Gateway verifies dependencies and read-after-delete absence.
+The complete paginated branch inventory currently contains six refs:
 
-The target Gateway App's last verified grants are `actions:write`, `contents:read` and `metadata:read`. GH-020 update-branch and GH-005 deletion require additional installation grants. The first GH-022 request #10307 failed because its supplied Gateway Skill lock did not match the target's installed lock. Corrected qualification request #10333 uses the target's pinned Gateway ref/version. It asks Gateway to verify the combined `contents:write`, `pull_requests:write`, `administration:read`, `issues:read` and `actions:read` set. The earlier conflicted requests were not retried because Gateway returned `retry_authorized=false`. Do not substitute a PAT, direct ref mutation or force push for these guarded operations.
+| Branch | Current disposition |
+|---|---|
+| `main` | Protected default branch at `f15836c6...`. |
+| `feat/issue-248-push-token-client-mainline` | Active parent PR #315; retain until exact-head review and acceptance. |
+| `fix/issue-318-docker-daemon-boundary-diagnostics` | Active child PR #318; unique diagnostics work; retain. |
+| `chore/issue-322-template-update-8d648c91cca2` | Active Bootstrap PR #323; 43 managed paths; retain until updated, reviewed and merged. |
+| `ci/issue-319-bound-voxpipe-image-loading` | Closed PR #320 branch. Its unique 15-test suite is now preserved on PR #315's branch; delete only after PR #315 reaches main and GH-005 verifies replacement PR #315 plus exact current SHAs. |
+| `docs/issue-324-refresh-live-delivery-roadmap` | Superseded documentation branch; retain until this clean replacement roadmap PR merges, then use GH-005 with replacement evidence. |
+
+The temporary `test/issue-319-ghif-e2e-guardrail-regressions` branch was automatically deleted after PR #327 merged. The PR #326 fix branch was also automatically deleted after merge. The previously discussed obsolete XCResult diagnostic refs are absent from the complete paginated inventory; no deletion is pending for them. Do not delete any retained branch merely because its PR is old or its commit history diverged.
+
+### Gateway qualification and operation status
+
+- Target Gateway instance remains pinned to public `mojtaba-arvin/github-agent-gateway`, App ID `6081322`, ref `8aaf71fd9bdbef1464c23f9057afc19cbfd6e281`, skill `0.1.1-rc.1`.
+- GH-020 request #10780 (update PR #323) has preview run #50717723342, still `queued`. The previous PR #324 update request #10782 was cancelled when this clean replacement roadmap branch was created; no target mutation was applied.
+- GH-022 request #10787 (qualify `actions:write`) has preview run #50717878619, still `queued`. GH-022 request #10790 (qualify `actions:write` and `issues:write`) has preview run #50717942115, still `queued`.
+- Earlier GH-020 updates for PR #315 (#10541) and PR #318 (#10335) terminated with `COMMIT_IDENTITY_POLICY_REJECTED`: the target policy requires the `allow-automation-commits` PR label for the Gateway App author. That label does not yet exist in the target repository. The GH-022 `issues:write` qualification is needed before the label can be created through GH-006; `actions:write` is needed for exact-head workflow dispatch.
+- Gateway queue admission is tracked in Gateway issue #10110. The four current preview runs have no terminal results; scheduled Apply-queue run #50715978829 was cancelled with no jobs, while earlier run #50715113628 completed successfully. Do not duplicate or replay requests while their results are ambiguous.
+
+### Product boundary and deferred work
+
+- The primary iOS product remains the offline local audio import/library/playback/export/share companion. The optional Ghif client is separate; push-token registration does not itself acquire OS tokens, request notification permission, prove push delivery or make offline recording depend on network access.
+- The app-owned Twilio Conference is a separate optional VoIP path. It is not capture, merge or recording of an existing native Phone.app/SIM call.
+- Native SIM, carrier, Bluetooth/HFP and acoustic/accessory capture remain separate research/physical-device tracks. Simulator CI and API client tests do not establish hardware or carrier support.
+- No signed IPA, TestFlight, marketplace submission, live PSTN call, AWS deployment, legal approval or customer acceptance is claimed. No product release tag was created.
 
 ### Remaining execution order
 
-1. Complete corrected exact-head Product E2E and Release Preflight for PR #320; investigate GHif OTP timeout and Docker/Simulator responsiveness without weakening native acceptance gates.
-2. Complete exact-head Release Preflight and Product E2E for PR #318 after the normal base update; merge the parent #315 first, then recompute and revalidate the child.
-3. Obtain independent human review #313 and complete all current-head gates before merging #315 through the normal protected PR path.
-4. Complete GH-022 permission requalification and GH-005 deletion read-backs for superseded refs; leave no unneeded branches.
-5. Keep Remote Vault, Twilio/AWS, market/carrier, physical SIM and accessory work in their existing deferred issue lanes. These do not block the offline Local Companion.
+1. Restore Gateway queue admission and obtain the minimum `actions:write` and `issues:write` installation permissions; create the explicit `allow-automation-commits` label through GH-006, then update PR #315 and PR #318 from their current bases with exact-head guards.
+2. Run Release Preflight and Product E2E on the exact updated parent head. Obtain the independent human security review required by #313; merge PR #315 only after both review and all required checks pass.
+3. Rebase/update PR #318 against the accepted parent, verify diagnostics and exact-head checks, then merge it as a separate child change.
+4. Update PR #323 from current main, satisfy commit-identity/review requirements and all eight required contexts before merge.
+5. Merge this replacement roadmap PR only after all eight required contexts are present and successful on its exact head.
+6. After replacements reach protected main, submit GH-005 deletion requests for the superseded `ci/issue-319-bound-voxpipe-image-loading` and `docs/issue-324-refresh-live-delivery-roadmap` refs with exact SHA/reference evidence. Keep all active unique-work branches until their content is merged or deliberately rejected.
 
+## Historical snapshots
 
-### Roadmap PR validation note
-
-PR #321's first Release Preflight on `c9ae5e8a89a10b1c2c9083786033124a04ed73bd` completed successfully, but it was triggered by a pull-request edit event: change classification, commit identity, and repository-policy checks were skipped. The merge endpoint correctly rejected the PR because four of eight required status checks were still expected. Do not treat that run as full merge evidence; a full synchronize-event preflight on the final roadmap commit must supply the required contexts.
-
-**Historical baseline (2026-11-22):** `main` at `143b05017fb6eed610951c07e0e272f86d411835` after PR #59. The verified 2026-12-01 mainline snapshot below supersedes this historical record.
+`main` at `143b05017fb6eed610951c07e0e272f86d411835` after PR #59. The verified 2026-12-01 mainline snapshot below supersedes this historical record.
 
 ## Historical live reconciliation — 2026-12-14
 
