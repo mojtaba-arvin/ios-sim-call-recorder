@@ -145,9 +145,9 @@ def capture_diagnostics(
     )
     rows = _container_rows(snapshot)
     sections.append(
-        "=== GHif/VoxPipe container snapshot (IDs withheld) ===\\n"
-        + f"container_count={len(rows)}\\n"
-        + "\\n".join(f"name={name} service={service} project={project} status={status}" for _id, name, status, service, project in rows)
+        "=== GHif/VoxPipe container snapshot (IDs withheld) ===\n"
+        + f"container_count={len(rows)}\n"
+        + "\n".join(f"name={name} service={service} project={project} status={status}" for _id, name, status, service, project in rows)
     )
     container_ids = list(dict.fromkeys(row[0] for row in rows))
     if container_ids:
@@ -158,7 +158,7 @@ def capture_diagnostics(
             timeout=per_command_timeout,
         ))
     else:
-        sections.append("=== Docker container resource snapshot ===\\ncontainer=missing")
+        sections.append("=== Docker container resource snapshot ===\ncontainer=missing")
     if container_ids:
         sections.append(run_bounded(
             "Container lifecycle state",
