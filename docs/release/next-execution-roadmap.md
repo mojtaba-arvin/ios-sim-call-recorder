@@ -27,7 +27,7 @@
 
 ### Branch lifecycle inventory
 
-The complete paginated branch inventory currently contains six refs:
+The complete paginated branch inventory currently contains seven refs:
 
 | Branch | Current disposition |
 |---|---|
@@ -37,6 +37,7 @@ The complete paginated branch inventory currently contains six refs:
 | `chore/issue-322-template-update-8d648c91cca2` | Active Bootstrap PR #323; 43 managed paths; retain until updated, reviewed and merged. |
 | `ci/issue-319-bound-voxpipe-image-loading` | Closed PR #320 branch. Its unique 15-test suite is now preserved on PR #315's branch; delete only after PR #315 reaches main and GH-005 verifies replacement PR #315 plus exact current SHAs. |
 | `docs/issue-324-refresh-live-delivery-roadmap` | Superseded documentation branch; retain until this clean replacement roadmap PR merges, then use GH-005 with replacement evidence. |
+| `docs/issue-324-refresh-live-delivery-roadmap-20261221` | Active clean replacement PR #328, based directly on current protected main; retain until all eight required checks pass and it merges. |
 
 The temporary `test/issue-319-ghif-e2e-guardrail-regressions` branch was automatically deleted after PR #327 merged. The PR #326 fix branch was also automatically deleted after merge. The previously discussed obsolete XCResult diagnostic refs are absent from the complete paginated inventory; no deletion is pending for them. Do not delete any retained branch merely because its PR is old or its commit history diverged.
 
