@@ -8,6 +8,10 @@ permissions:
   actions: write
   pull-requests: read
 
+concurrency:
+  group: cancel-closed-pr-runs-${{ github.repository }}
+  cancel-in-progress: false
+
 jobs:
   cancel-closed-pr-runs:
     name: Cancel obsolete PR validation
