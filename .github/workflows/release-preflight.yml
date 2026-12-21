@@ -25,7 +25,6 @@ concurrency:
 
 jobs:
   classify:
-    if: github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.base != null
     name: classify-change-scope
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -76,7 +75,7 @@ jobs:
         run: python3 scripts/check_commit_message.py --check-pr
 
   commit-identity:
-    if: github.event_name == 'pull_request' && (github.event.action != 'edited' || github.event.changes.base != null)
+    if: github.event_name == 'pull_request'
     name: commit-identity
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -369,7 +368,7 @@ jobs:
 
   repository-policy:
     needs: [classify, commit-message, commit-identity]
-    if: always() && (github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.base != null)
+    if: always()
     name: repository-policy
     runs-on: ubuntu-latest
     timeout-minutes: 8
