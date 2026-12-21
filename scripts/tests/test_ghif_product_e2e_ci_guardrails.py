@@ -72,6 +72,12 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertIn("run_ghif_product_backend.py prepare", workflow)
         self.assertIn("run_ghif_product_backend.py start", workflow)
         self.assertIn("capture_ghif_product_e2e_diagnostics.py", workflow)
+        self.assertIn("--phase before-start", workflow)
+        self.assertIn("--phase before-otp", workflow)
+        self.assertIn("--phase after-otp", workflow)
+        self.assertIn("ghif-docker-before-start.log", workflow)
+        self.assertIn("ghif-docker-before-otp.log", workflow)
+        self.assertIn("ghif-docker-after-otp.log", workflow)
         self.assertIn("prepare_ghif_local_otp_fixture.py", workflow)
         self.assertIn('GHIF_OTP_HTTP_TIMEOUT_SECONDS: "90"', workflow)
         self.assertIn('GHIF_OTP_DOCKER_EXEC_TIMEOUT_SECONDS: "60"', workflow)
@@ -332,6 +338,23 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
                 os.chdir(old)
             self.assertNotIn("# CI BuildKit cache configuration", e2e.read_text(encoding="utf-8"))
             self.assertIn("180 seconds", (ghif / "compose.yaml").read_text(encoding="utf-8"))
+
+
+    def test_native_product_e2e_readiness_and_xcresult_metadata_are_reported(self) -> None:
+        script = (ROOT / "scripts/ios/run_ghif_product_e2e.sh").read_text(encoding="utf-8")
+        self.assertIn('for attempt in {1..10}; do', script)
+        self.assertIn('LIVENESS_STATUS="$(curl', script)
+        self.assertIn('"$GHIF_API_BASE_URL/healthz"', script)
+        self.assertIn('READINESS_STATUS="$(curl', script)
+        self.assertIn('"$GHIF_API_BASE_URL/readyz"', script)
+        self.assertIn('attempt=$attempt, healthz_http=$LIVENESS_STATUS', script)
+        self.assertIn('if [[ "$READINESS_STATUS" != "200" ]]; then', script)
+        self.assertIn('after 10 bounded attempts', script)
+        self.assertIn('if [[ -d "$RESULT_BUNDLE" ]]; then', script)
+        self.assertIn('ls -ld "$RESULT_BUNDLE"', script)
+        self.assertIn("xcrun xcresulttool version || true", script)
+        self.assertIn('xcodebuild_status=$?', script)
+        self.assertIn('if [[ "$xcodebuild_status" -ne 0 ]]; then', script)
 
 
 if __name__ == "__main__":
