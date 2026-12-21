@@ -92,7 +92,7 @@ def capture_diagnostics(
         ),
         run_bounded(
             "Docker daemon health and capacity",
-            ["docker", "info", "--format", "{{.ServerVersion}}|{{.OperatingSystem}}|{{.OSType}}|{{.Architecture}}|{{.NCPU}}|{{.MemTotal}}|{{.DockerRootDir}}"],
+            ["docker", "info", "--format", "{{.ServerVersion}}|{{.OperatingSystem}}|{{.OSType}}|{{.Architecture}}|{{.NCPU}}|{{.MemTotal}}"],
             cwd=compose_dir,
             timeout=per_command_timeout,
         ),
@@ -130,8 +130,8 @@ def capture_diagnostics(
     ])
 
     compose_ids = run_bounded(
-        "Docker Compose project container IDs",
-        [*_COMPOSE, "ps", "-a", "--format", "table {{.ID}}|{{.Name}}|{{.State}}|{{.Service}}"],
+        "Docker Compose project container snapshot",
+        [*_COMPOSE, "ps", "-a", "--format", "table {{.Name}}|{{.State}}|{{.Service}}"],
         cwd=compose_dir,
         timeout=per_command_timeout,
     )
@@ -139,19 +139,26 @@ def capture_diagnostics(
 
     snapshot = run_bounded(
         "Docker daemon container snapshot",
-        ["docker", "ps", "-a", "--no-trunc", "--filter", "label=com.docker.compose.service", "--format", _CONTAINER_FORMAT],
+        ["docker", "ps", "-a", "--no-trunc", "--filter", "label=com.docker.compose.project=ghif-product", "--filter", "label=com.docker.compose.service", "--format", _CONTAINER_FORMAT],
         cwd=compose_dir,
         timeout=per_command_timeout,
     )
     rows = _container_rows(snapshot)
-    sections.append(snapshot)
-    sections.append(run_bounded(
-        "Docker container resource snapshot",
-        ["docker", "stats", "--no-stream", "--format", "{{.Name}}|{{.CPUPerc}}|{{.MemUsage}}|{{.MemPerc}}"],
-        cwd=compose_dir,
-        timeout=per_command_timeout,
-    ))
+    sections.append(
+        "=== GHif/VoxPipe container snapshot (IDs withheld) ===\\n"
+        + f"container_count={len(rows)}\\n"
+        + "\\n".join(f"name={name} service={service} project={project} status={status}" for _id, name, status, service, project in rows)
+    )
     container_ids = list(dict.fromkeys(row[0] for row in rows))
+    if container_ids:
+        sections.append(run_bounded(
+            "Docker container resource snapshot",
+            ["docker", "stats", "--no-stream", "--format", "{{.Name}}|{{.CPUPerc}}|{{.MemUsage}}|{{.MemPerc}}", *container_ids],
+            cwd=compose_dir,
+            timeout=per_command_timeout,
+        ))
+    else:
+        sections.append("=== Docker container resource snapshot ===\\ncontainer=missing")
     if container_ids:
         sections.append(run_bounded(
             "Container lifecycle state",
@@ -176,14 +183,13 @@ def capture_diagnostics(
     sections.extend([
         run_bounded(
             "Recent Docker container lifecycle events",
-            ["docker", "events", "--since", "10m", "--until", event_until, "--filter", "type=container"],
+            ["docker", "events", "--since", "10m", "--until", event_until, "--filter", "type=container", "--filter", "label=com.docker.compose.project=ghif-product", "--format", "{{.Time}}|{{.Action}}|{{.Actor.Attributes.name}}|{{.Actor.Attributes.image}}"],
             cwd=compose_dir,
             timeout=per_command_timeout,
         ),
         run_bounded("Docker storage summary", ["docker", "system", "df"], cwd=compose_dir, timeout=per_command_timeout),
         run_bounded("Runner filesystem capacity", ["df", "-h"], cwd=compose_dir, timeout=per_command_timeout),
         run_bounded("Runner filesystem inode capacity", ["df", "-i"], cwd=compose_dir, timeout=per_command_timeout),
-        run_bounded("Runner mount inventory", ["mount"], cwd=compose_dir, timeout=per_command_timeout),
     ])
     return "\n\n".join(sections) + "\n"
 
