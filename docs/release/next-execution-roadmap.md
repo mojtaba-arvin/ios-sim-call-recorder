@@ -10,10 +10,11 @@
 
 ### Mainline, PRs and exact heads
 
-- **PR #315 — optional Ghif push-token client:** open parent PR, current head `a986fcee8edde495dbafe0e275fe722950bcc163`, 50 commits ahead and 2 behind protected main. PR #327's 15-test CI guardrail suite is now included in this parent branch. The prior exact-head Product E2E run #50715268277 failed before Docker setup because the OTP fixture test used `Mock` as a context manager (`AttributeError: __enter__`); both fixture tests now use `MagicMock`. No Release Preflight or Product E2E result exists on the current `a986fcee...` head. Independent security review #313 remains mandatory before merge.
-- **PR #318 — Docker/Simulator diagnostics:** open child PR at `8db3a46a5caac608d33f6f1e4fc9d212f7fe4b82`, stacked on PR #315. Its diagnostic scripts/tests are unique and must remain separate from the push-token implementation. Update it from the current parent only after the commit-identity authorization label and Gateway operation are available; no exact-current-head checks are recorded.
-- **PR #323 — Bootstrap template update:** open PR at `f7a1cae5c01323b3e7d1f15f563878a0137ea350`, 43 managed paths, 12 commits ahead and 2 behind main. The latest Release Preflight run #50718426968 completed overall `success`, but only `commit-message` ran; the other required contexts were skipped. Gateway update-branch request #10780 is pending; do not merge on skipped contexts.
-- **PR #327:** merged into PR #315's feature branch at `a986fcee8edde495dbafe0e275fe722950bcc163`; it is not yet on protected main. Its unique test module blob is `2725662eb50005c66c1ff495da198521de131a40`.
+- **PR #315 — optional Ghif push-token client:** open parent PR, current head `16d9b96b0e43679338134e1cdfe73661e93659ac`, 50 commits ahead and 2 behind protected main. PR #327's 15-test CI guardrail suite and PR #329's Docker/Simulator diagnostics are now included in this parent branch. The prior exact-head Product E2E run #50715268277 failed before Docker setup because the OTP fixture test used `Mock` as a context manager (`AttributeError: __enter__`); both fixture tests now use `MagicMock`. No Release Preflight or Product E2E result exists on the current `16d9b96...` head. Independent security review #313 remains mandatory before merge.
+- **PR #318 / PR #329 — Docker/Simulator diagnostics:** PR #318 is closed as superseded. Its unique work was transferred to clean child PR #329 and squash-merged into parent PR #315 at `16d9b96b0e43679338134e1cdfe73661e93659ac`. The parent now includes phased bounded diagnostics, project-scoped Docker collection, ID/path redaction, bounded readiness and XCTest result-bundle metadata. The old `fix/issue-318-docker-daemon-boundary-diagnostics` branch remains until this parent reaches protected main.
+- **PR #323 — Bootstrap template update:** open PR at `f7a1cae5c01323b3e7d1f15f563878a0137ea350`, 43 managed paths, 12 commits ahead and 2 behind main. The latest Release Preflight run #50718426968 completed overall `success`, but only `commit-message` ran; the other required contexts were skipped. Gateway update-branch request #10780 was cancelled before Apply because the required authorization label is missing; do not merge on skipped contexts.
+- **PR #327:** merged into PR #315's feature branch; its test suite remains in the current parent head `16d9b96b0e43679338134e1cdfe73661e93659ac`. It is not yet on protected main. Its unique test module blob is `2725662eb50005c66c1ff495da198521de131a40`.
+- **PR #329:** merged into the parent branch at `16d9b96b0e43679338134e1cdfe73661e93659ac`; its six diagnostic workflow/test paths are now part of PR #315, not protected main.
 - **PR #326:** merged into protected main at `f15836c6b979fbc72270f29d753086ee2b3c006c`; exact-head Release Preflight run #50715494706 passed all 11 jobs, including the eight required contexts. Its feature branch was automatically deleted.
 - **PR #320:** closed as superseded. The original 15-test suite that was missing from its parent was transferred byte-for-byte to PR #327 and is now on PR #315's branch. Its old `ci/issue-319-bound-voxpipe-image-loading` branch remains until the replacement content reaches main.
 - **Roadmap refresh:** this PR is a clean replacement based directly on current protected main; the older PR #324 branch is superseded and will be retained until this replacement merges.
@@ -23,7 +24,7 @@
 - The previous exact-head run #50715268277 failed in the local GHif OTP fixture test before Docker setup. The failure was a test-double defect, not proof of a Docker daemon or provider outage: `Mock` lacked context-manager magic methods. The parent branch now uses `MagicMock` in both OTP fixture tests.
 - The 15-test guardrail suite from closed PR #320 is preserved on the parent branch in `scripts/tests/test_ghif_product_e2e_ci_guardrails.py`. It covers Linux Buildx image creation, provenance and source identity, bounded extraction/image loading, cleanup, Compose overlay behavior and prebuilt-image mode. The stale GHif source/image assertions were updated to the current pinned source and digests.
 - The workflow/OTP helper/OTP fixture-test blobs on the old CI branch now match the parent branch byte-for-byte; the old branch's only unique file is the test suite now present in the parent branch.
-- No fresh Release Preflight or Product E2E result exists on parent head `a986fcee...`. The parent branch is behind main and still needs the merged PR #326 workflow correction. Prior-head successes and failures are not current-head acceptance evidence.
+- No fresh Release Preflight or Product E2E result exists on parent head `a986fcee...`. The parent branch is behind main and includes the PR #326 workflow correction only after a Gateway update from protected main. Prior-head successes and failures are not current-head acceptance evidence.
 
 ### Branch lifecycle inventory
 
@@ -33,18 +34,18 @@ The complete paginated branch inventory currently contains seven refs:
 |---|---|
 | `main` | Protected default branch at `f15836c6...`. |
 | `feat/issue-248-push-token-client-mainline` | Active parent PR #315; retain until exact-head review and acceptance. |
-| `fix/issue-318-docker-daemon-boundary-diagnostics` | Active child PR #318; unique diagnostics work; retain. |
+| `fix/issue-318-docker-daemon-boundary-diagnostics` | Closed PR #318 branch; its diagnostics are preserved in parent PR #315 via PR #329; delete only after parent reaches main and GH-005 verifies replacement PR #315. |
 | `chore/issue-322-template-update-8d648c91cca2` | Active Bootstrap PR #323; 43 managed paths; retain until updated, reviewed and merged. |
 | `ci/issue-319-bound-voxpipe-image-loading` | Closed PR #320 branch. Its unique 15-test suite is now preserved on PR #315's branch; delete only after PR #315 reaches main and GH-005 verifies replacement PR #315 plus exact current SHAs. |
 | `docs/issue-324-refresh-live-delivery-roadmap` | Superseded documentation branch; retain until this clean replacement roadmap PR merges, then use GH-005 with replacement evidence. |
 | `docs/issue-324-refresh-live-delivery-roadmap-20261221` | Active clean replacement PR #328, based directly on current protected main; retain until all eight required checks pass and it merges. |
 
-The temporary `test/issue-319-ghif-e2e-guardrail-regressions` branch was automatically deleted after PR #327 merged. The PR #326 fix branch was also automatically deleted after merge. The previously discussed obsolete XCResult diagnostic refs are absent from the complete paginated inventory; no deletion is pending for them. Do not delete any retained branch merely because its PR is old or its commit history diverged.
+The temporary `test/issue-319-ghif-e2e-guardrail-regressions` branch was automatically deleted after PR #327 merged. The temporary `fix/issue-318-docker-daemon-boundary-diagnostics-mainline` branch was automatically deleted after PR #329 merged. The PR #326 fix branch was also automatically deleted after merge. The previously discussed obsolete XCResult diagnostic refs are absent from the complete paginated inventory; no deletion is pending for them. Do not delete any retained branch merely because its PR is old or its commit history diverged.
 
 ### Gateway qualification and operation status
 
 - Target Gateway instance remains pinned to public `mojtaba-arvin/github-agent-gateway`, App ID `6081322`, ref `8aaf71fd9bdbef1464c23f9057afc19cbfd6e281`, skill `0.1.1-rc.1`.
-- GH-020 request #10780 (update PR #323) has preview run #50717723342, still `queued`. The previous PR #324 update request #10782 was cancelled when this clean replacement roadmap branch was created; no target mutation was applied.
+- GH-020 request #10780 (update PR #323) was cancelled before Apply because the required authorization label was missing; no target mutation was applied. The previous PR #324 update request #10782 was also cancelled when this clean replacement roadmap branch was created.
 - GH-022 request #10787 (qualify `actions:write`) has preview run #50717878619, still `queued`. GH-022 request #10790 (qualify `actions:write` and `issues:write`) has preview run #50717942115, still `queued`.
 - Earlier GH-020 updates for PR #315 (#10541) and PR #318 (#10335) terminated with `COMMIT_IDENTITY_POLICY_REJECTED`: the target policy requires the `allow-automation-commits` PR label for the Gateway App author. That label does not yet exist in the target repository. The GH-022 `issues:write` qualification is needed before the label can be created through GH-006; `actions:write` is needed for exact-head workflow dispatch.
 - Gateway queue admission is tracked in Gateway issue #10110. The four current preview runs have no terminal results; scheduled Apply-queue run #50715978829 was cancelled with no jobs, while earlier run #50715113628 completed successfully. Do not duplicate or replay requests while their results are ambiguous.
@@ -58,12 +59,12 @@ The temporary `test/issue-319-ghif-e2e-guardrail-regressions` branch was automat
 
 ### Remaining execution order
 
-1. Restore Gateway queue admission and obtain the minimum `actions:write` and `issues:write` installation permissions; create the explicit `allow-automation-commits` label through GH-006, then update PR #315 and PR #318 from their current bases with exact-head guards.
+1. Restore Gateway queue admission and obtain the minimum `actions:write` and `issues:write` installation permissions; create the explicit `allow-automation-commits` label through GH-006, then update PR #315 and PR #323 from their current bases with exact-head guards.
 2. Run Release Preflight and Product E2E on the exact updated parent head. Obtain the independent human security review required by #313; merge PR #315 only after both review and all required checks pass.
-3. Rebase/update PR #318 against the accepted parent, verify diagnostics and exact-head checks, then merge it as a separate child change.
+3. The diagnostics from PR #329 are already integrated into the parent branch; validate them with the parent's fresh exact-head Release Preflight and Product E2E runs. The old PR #318 branch is cleanup-only after the parent reaches main.
 4. Update PR #323 from current main, satisfy commit-identity/review requirements and all eight required contexts before merge.
 5. Merge this replacement roadmap PR only after all eight required contexts are present and successful on its exact head.
-6. After replacements reach protected main, submit GH-005 deletion requests for the superseded `ci/issue-319-bound-voxpipe-image-loading` and `docs/issue-324-refresh-live-delivery-roadmap` refs with exact SHA/reference evidence. Keep all active unique-work branches until their content is merged or deliberately rejected.
+6. After replacements reach protected main, submit GH-005 deletion requests for the superseded `ci/issue-319-bound-voxpipe-image-loading`, `fix/issue-318-docker-daemon-boundary-diagnostics`, and `docs/issue-324-refresh-live-delivery-roadmap` refs with exact SHA/reference evidence. Keep all active unique-work branches until their content is merged or deliberately rejected.
 
 ## Historical snapshots
 
