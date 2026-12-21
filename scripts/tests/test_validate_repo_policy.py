@@ -101,6 +101,22 @@ jobs:
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("cancel-in-progress must be true", result.stderr)
 
+    def test_accepts_pending_actions_issue_write_exception(self) -> None:
+        workflow = self.valid_workflow().replace(
+            "    runs-on: ubuntu-latest",
+            "    permissions:\n      issues: write\n    runs-on: ubuntu-latest",
+        ).replace("cancel-in-progress: true", "cancel-in-progress: false")
+        result = self.run_validator(workflow, filename="pending-actions.yml")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_accepts_closed_pr_actions_write_exception(self) -> None:
+        workflow = self.valid_workflow().replace(
+            "  contents: read",
+            "  contents: read\n  actions: write",
+        ).replace("cancel-in-progress: true", "cancel-in-progress: false")
+        result = self.run_validator(workflow, filename="bootstrap-cancel-closed-pr-runs.yml")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_rejects_unpinned_actions(self) -> None:
         workflow = self.valid_workflow().replace(
             f"actions/checkout@{VALID_ACTION_SHA}",
