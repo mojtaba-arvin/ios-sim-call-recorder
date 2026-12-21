@@ -488,7 +488,7 @@
       },
       "docs/architecture/bootstrap-adoption-architecture.md": {
         "owner": "bootstrap-managed",
-        "sha256": "88ec21847a304e02da8e0f2c35010675d49f6e1e02d17596dc5a6cc6837c58c8",
+        "sha256": "65999261ae98a10500252d5e7a80c79aa8fc5459a687bde977d8cec9647b05ee",
         "source_path": "docs/architecture/bootstrap-adoption-architecture.md"
       },
       "docs/architecture/component-ownership.md": {
@@ -864,7 +864,7 @@
       "docs/architecture/bootstrap-adoption-architecture.md": {
         "exists": true,
         "readable": true,
-        "sha256": "88ec21847a304e02da8e0f2c35010675d49f6e1e02d17596dc5a6cc6837c58c8"
+        "sha256": "65999261ae98a10500252d5e7a80c79aa8fc5459a687bde977d8cec9647b05ee"
       },
       "docs/architecture/component-ownership.md": {
         "exists": true,
