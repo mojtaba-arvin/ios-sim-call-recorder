@@ -47,6 +47,16 @@ class StableMatrixCheckTests(unittest.TestCase):
             "ios_ci",
         )
 
+    def test_classifier_and_required_policy_contexts_run_on_metadata_edits(self) -> None:
+        classify = job_block(self.workflow, "classify")
+        identity = job_block(self.workflow, "commit-identity")
+        policy = job_block(self.workflow, "repository-policy")
+        self.assertNotRegex(classify, r"(?m)^    if:")
+        self.assertIn("if: github.event_name == 'pull_request'", identity)
+        self.assertNotIn("github.event.action != 'edited'", identity)
+        self.assertIn("if: always()", policy)
+        self.assertNotIn("github.event.action != 'edited'", policy)
+
     def test_required_jobs_remain_fail_safe_on_workflow_changes(self) -> None:
         classifier = (ROOT / "scripts" / "classify_ci.py").read_text(encoding="utf-8")
         self.assertIn('path.startswith(".github/workflows/")', classifier)
