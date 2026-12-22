@@ -23,6 +23,13 @@ The auth/device/recording and telemetry API contracts are stable and version-pin
 - The installation ID is a random UUID persisted in Keychain. No IMEI, serial number, advertising ID, phone number, or other hardware identifier is read.
 - The HTTP transport uses HTTPS-only origins, an ephemeral non-caching/no-cookie session, and rejects redirects to prevent forwarding OTPs or tokens.
 
+## Upload resource and storage bounds
+
+- Upload-session metadata is validated before arithmetic or part requests. The iOS client accepts part sizes from 16 bytes through 16 MiB and at most 1,024 parts, even if a server response advertises larger values.
+- The 16 MiB part ceiling matches the request-body limit; the 1,024-part ceiling bounds request amplification for the 512 MiB maximum recording.
+- The Ghif retry directory and queued WAV copies use complete file protection and are excluded from device backups.
+- A failed file copy removes its partial destination; an interrupted upload retains only the protected retry copy and resumes from server-confirmed part receipts.
+
 ## Telemetry queue guarantees
 
 - Disabled unless the caller explicitly constructs it with `enabled: true`.
