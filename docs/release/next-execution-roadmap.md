@@ -29,6 +29,16 @@ The live branch inventory contains six refs:
 
 The merged PR #342 and superseded PR #323 source branches are absent. Issue #334 is a machine-maintained pending-work index, not project backlog.
 
+### Child-branch content preservation audit — 2026-12-22
+
+A read-only Git tree comparison was performed before any cleanup. The old child refs are still required by the parent PR #315 dependency, and their useful work has been transferred, but **the current blobs are not all byte-identical to their replacement trees**:
+
+- `fix/issue-318-docker-daemon-boundary-diagnostics` at `8638b8a0797bcac7f3fd0add0d909532ce621a3f`: its comparison with PR #329's merge tree `16d9b96b0e43679338134e1cdfe73661e93659ac` found three differing branch paths: `.github/workflows/ghif-product-e2e.yml`, `scripts/tests/test_ghif_e2e_log_sanitizer.py`, and `scripts/tests/test_ghif_product_e2e_ci.py`. The current parent PR #315 tree also contains later versions of these and four other changed paths.
+- `ci/issue-319-bound-voxpipe-image-loading` at `579bc3c8b5f7b5630295819afe4ee4903f80afcd`: its comparison with PR #327's merge tree `a986fcee8edde495dbafe0e275fe722950bcc163` found one differing branch path: `scripts/tests/test_ghif_product_e2e_ci.py`. The guardrail coverage was split into `scripts/tests/test_ghif_product_e2e_ci_guardrails.py` and reconciled to newer pins; the parent PR #315 tree contains later versions of the old path as well.
+
+These are superseded versions, not evidence that the branch work is missing. However, Gateway GH-005 replacement-PR proof is exact type/mode/blob-SHA equality, not semantic equivalence. After PR #315 reaches protected main, re-read both refs and compare every branch-specific path against the exact replacement tree. Do not claim deletion eligibility from the current parent PR alone. If GH-005 still finds unique blobs, preserve the refs until an explicit disposition is authorized; do not silently use DISCARD or archive them.
+
+
 
 ### Post-merge main validation and follow-up
 
