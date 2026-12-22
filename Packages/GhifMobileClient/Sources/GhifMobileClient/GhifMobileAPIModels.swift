@@ -240,7 +240,7 @@ struct GhifRecordingUploadRequest: Encodable, Sendable {
 enum GhifUploadLimits {
     static let minimumPartSizeBytes = 16
     static let maximumPartSizeBytes = 16 * 1024 * 1024
-    static let maximumPartCount = 8_192
+    static let maximumPartCount = 1_024
 }
 
 public struct GhifUploadSession: Decodable, Sendable {
