@@ -356,6 +356,13 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertIn('xcodebuild_status=$?', script)
         self.assertIn('if [[ "$xcodebuild_status" -ne 0 ]]; then', script)
 
+    def test_ghif_retry_uploads_are_complete_protected_and_excluded_from_backup(self) -> None:
+        source = (ROOT / "Apps/CallRecorderApp/Sources/GhifAccountSettingsView.swift").read_text(encoding="utf-8")
+        self.assertIn("try protectPendingUploadFile(uploadURL)", source)
+        self.assertIn("[.protectionKey: FileProtectionType.complete]", source)
+        self.assertIn("resourceValues.isExcludedFromBackup = true", source)
+        self.assertIn("try? FileManager.default.removeItem(at: queuedURL)", source)
+
 
 if __name__ == "__main__":
     unittest.main()
