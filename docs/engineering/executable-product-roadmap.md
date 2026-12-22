@@ -9,11 +9,13 @@
 
 ## Current delivery reconciliation — 2026-12-22
 
-**Protected `main`:** `4f165fc29b6153755cf59ae22c045415516036e0`. The current release/branch/PR inventory is maintained in [Next execution roadmap](../release/next-execution-roadmap.md); that document is the authoritative live status source and supersedes dated execution snapshots below.
+**Protected `main`:** `3a7c6ad9d96882c62619c0f1ad7f8c143f500b33`. The current release/branch/PR inventory is maintained in [Next execution roadmap](../release/next-execution-roadmap.md); that document is the authoritative live status source and supersedes dated execution snapshots below.
 
 - Bootstrap maintenance PR #333 is merged; Issue #332 is closed. No product release or release tag was created.
+- Gateway identity-policy PR #340 is merged at `3a7c6ad9d96882c62619c0f1ad7f8c143f500b33`; the strict Gateway branch-sync exception now matches GH-020's actor allowlist and label gate without allowing implementation commits.
+- Xcode cache correctness PR #338 passed all 11 required checks on its pre-sync head, including iPhone 16 and iPhone 16 Pro. It is one mainline commit behind after PR #340 and awaits Gateway synchronization plus fresh exact-head checks.
 - Optional Ghif push-token integration remains in PR #315 at `16d9b96b0e43679338134e1cdfe73661e93659ac`. It still requires exact-head Release Preflight/Product E2E and the independent human security review in Issue #313 before merge.
-- Bootstrap template adoption PR #323 remains open at `f7a1cae5c01323b3e7d1f15f563878a0137ea350`; its last preflight had skipped required contexts. Auto-merge is enabled but cannot complete before branch reconciliation and successful exact-head required checks.
+- Bootstrap template adoption PR #323 and Issue #322 are closed as superseded by the newer source baseline in PR #333. All 43 changed paths were compared: 33 are byte-identical to current main and 10 are older snapshots; no unique useful content remains. GH-005 retirement waits for the machine-managed Issue #334 to drop its stale ref/SHA mention.
 - The local companion remains an offline user-mediated import/library/playback/export product. Native SIM/carrier capture, physical-device acceptance, legal approval, signed distribution, live Twilio/PSTN and cloud deployment remain separate external/owner-controlled gates.
 - Do not infer hardware, carrier, provider, commercial or legal acceptance from source presence, unit tests, simulator builds or CI success.
 
