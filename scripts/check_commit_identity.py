@@ -138,9 +138,16 @@ def self_test():
         "Merge branch 'main' into feat/example",
         actor_id=GATEWAY_AUTOMATION_ID,
     )
-    gateway_pr = {"body": MARKER + "\n" + GATEWAY_BRANCH_UPDATE_MARKER, "labels": []}
+    gateway_pr = {"body": MARKER + "\\n" + GATEWAY_BRANCH_UPDATE_MARKER, "labels": [{"name": AUTO_LABEL}]}
     assert not validate(gateway_pr, [maintainer, gateway_merge])
-    assert validate({"body": MARKER, "labels": []}, [maintainer, gateway_merge])
+    assert validate(
+        {"body": MARKER + "\\n" + GATEWAY_BRANCH_UPDATE_MARKER, "labels": []},
+        [maintainer, gateway_merge],
+    )
+    assert validate(
+        {"body": MARKER, "labels": [{"name": AUTO_LABEL}]},
+        [maintainer, gateway_merge],
+    )
     wrong_gateway = item(
         "Mojtaba Repository Automation",
         "bot@users.noreply.github.com",
