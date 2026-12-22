@@ -904,6 +904,58 @@ final class GhifMobileAPIClientTests: XCTestCase {
         XCTAssertEqual(requests[0].headers["Authorization"], "Bearer access-token-old")
     }
 
+    func testRecordingUploadCreateRejectsUnboundedPartSizeBeforeArithmetic() async throws {
+        var body = try fixtureBody("recording-upload-create-response")
+        body["part_size"] = Int.max
+        body["expected_parts"] = 1
+        let transport = StubGhifTransport(responses: [
+            try fixtureResponse("recording-upload-create-response", bodyOverride: body)
+        ])
+        let api = try client(transport: transport, store: MemoryGhifCredentialStore(try credentials()))
+
+        do {
+            _ = try await api.createRecordingUpload(
+                expectedSize: 44,
+                expectedSha256: String(repeating: "a", count: 64),
+                durationMs: 1_200,
+                idempotencyKey: "ios-upload-oversized-part"
+            )
+            XCTFail("An unbounded part size must be rejected before arithmetic or upload.")
+        } catch {
+            XCTAssertEqual(error as? GhifMobileAPIError, .invalidResponse)
+        }
+
+        let requests = await transport.recordedRequests()
+        XCTAssertEqual(requests.count, 1)
+    }
+
+    func testRecordingUploadCreateRejectsExcessivePartCount() async throws {
+        let expectedSize = Int64(536_870_912)
+        var body = try fixtureBody("recording-upload-create-response")
+        body["expected_size"] = Int(expectedSize)
+        body["part_size"] = 16
+        body["expected_parts"] = 33_554_432
+        let transport = StubGhifTransport(responses: [
+            try fixtureResponse("recording-upload-create-response", bodyOverride: body)
+        ])
+        let api = try client(transport: transport, store: MemoryGhifCredentialStore(try credentials()))
+
+        do {
+            _ = try await api.createRecordingUpload(
+                expectedSize: expectedSize,
+                expectedSha256: String(repeating: "a", count: 64),
+                durationMs: 1_200,
+                idempotencyKey: "ios-upload-excessive-parts"
+            )
+            XCTFail("An excessive part count must be rejected before any part requests.")
+        } catch {
+            XCTAssertEqual(error as? GhifMobileAPIError, .invalidResponse)
+        }
+
+        let requests = await transport.recordedRequests()
+        XCTAssertEqual(requests.count, 1)
+    }
+
     func testRecordingPartUploadUsesBinaryBodyAndChecksumHeader() async throws {
         let transport = StubGhifTransport(
             responses: [try fixtureResponse("recording-upload-part-response")]
