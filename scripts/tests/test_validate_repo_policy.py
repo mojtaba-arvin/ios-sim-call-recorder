@@ -138,11 +138,8 @@ jobs:
             workflow = (
                 REPOSITORY_ROOT / ".github" / "workflows" / filename
             ).read_text(encoding="utf-8")
-            self.assertNotIn(
-                "\nconcurrency:\n  group: pending-actions-${{ github.repository }}\n  cancel-in-progress: true\n",
-                workflow,
-                filename,
-            )
+            workflow_header = workflow.split("\njobs:", 1)[0]
+            self.assertNotIn("\nconcurrency:", workflow_header, filename)
             self.assertIn(
                 "    concurrency:\n      group: pending-actions-${{ github.repository }}\n      queue: single\n      cancel-in-progress: false\n",
                 workflow,
