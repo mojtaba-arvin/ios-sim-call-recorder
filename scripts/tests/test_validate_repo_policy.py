@@ -103,9 +103,15 @@ jobs:
 
     def test_accepts_pending_actions_issue_write_exception(self) -> None:
         workflow = self.valid_workflow().replace(
+            "concurrency:\n  group: policy-fixture-${{ github.ref }}\n  cancel-in-progress: true\n\n",
+            "",
+        ).replace(
             "    runs-on: ubuntu-latest",
-            "    permissions:\n      issues: write\n    runs-on: ubuntu-latest",
-        ).replace("cancel-in-progress: true", "cancel-in-progress: false")
+            "    permissions:\n      issues: write\n"
+            "    concurrency:\n      group: pending-actions-${{ github.repository }}\n"
+            "      queue: single\n      cancel-in-progress: false\n"
+            "    runs-on: ubuntu-latest",
+        )
         result = self.run_validator(workflow, filename="pending-actions.yml")
         self.assertEqual(result.returncode, 0, result.stderr)
 
@@ -132,6 +138,19 @@ jobs:
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("missing timeout-minutes", result.stderr)
 
+
+    def test_pending_work_refreshes_use_only_the_job_level_serialization_queue(self) -> None:
+        for filename in ("pending-actions.yml", "pending-actions-manual.yml"):
+            workflow = (
+                REPOSITORY_ROOT / ".github" / "workflows" / filename
+            ).read_text(encoding="utf-8")
+            workflow_header = workflow.split("\njobs:", 1)[0]
+            self.assertNotIn("\nconcurrency:", workflow_header, filename)
+            self.assertIn(
+                "    concurrency:\n      group: pending-actions-${{ github.repository }}\n      queue: single\n      cancel-in-progress: false\n",
+                workflow,
+                filename,
+            )
 
     def test_release_preflight_exposes_gateway_run_correlation(self) -> None:
         workflow = (
