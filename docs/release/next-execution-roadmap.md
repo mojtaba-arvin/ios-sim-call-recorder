@@ -1,10 +1,49 @@
 # Release Readiness Roadmap — Live Reconciliation
 
-**Status date:** 2026-12-20  
+## Current live reconciliation — 2026-12-22
+
+**Protected `main`:** `4f165fc29b6153755cf59ae22c045415516036e0` (PR #333 merge commit). **Release decision:** no public product release is scheduled; no release tag or external product acceptance is authorized by this snapshot.
+
+### Mainline and active PRs
+
+- **PR #333 / Issue #332 — Bootstrap baseline:** merged to `main` at `4f165fc29b6153755cf59ae22c045415516036e0`. Issue #332 is closed and its source branch is absent. The merged change updates the repository's managed Bootstrap baseline and preserves repository-owned paths.
+- **PR #315 — optional Ghif push-token client:** open at exact head `16d9b96b0e43679338134e1cdfe73661e93659ac`; comparison with current `main` is 54 commits ahead and 5 behind. The parent contains the transferred CI guardrail and Docker/Simulator diagnostics changes from PRs #327/#329. No Release Preflight or Product E2E run exists on this exact head. Independent human security review #313 remains mandatory; no auto-merge is enabled for this high-risk PR.
+- **PR #323 — Bootstrap template adoption:** open at exact head `f7a1cae5c01323b3e7d1f15f563878a0137ea350`; comparison with current `main` is 12 commits ahead and 5 behind. Release Preflight #50720061088 completed overall success, but only `commit-message` passed; the other required contexts were skipped. Auto-merge is enabled, but the PR cannot merge until it is reconciled with current `main` and every required context passes on its exact final head.
+- PR #318 is closed as superseded; its useful diagnostics are preserved in parent PR #315 through PR #329. PR #320 is closed as superseded; its original guardrail suite and bounded image/OTP changes are preserved in PR #315. Keep both old source branches until the parent reaches protected `main`; then re-evaluate them with exact current SHAs through GH-005.
+- Issues #248, #299, #313, #319 and #322 remain open. Issue #334 is the machine-maintained Bootstrap pending-work index and is not project backlog.
+
+### Complete current branch inventory
+
+The live paginated branch inventory contains six refs:
+
+| Branch | Current disposition |
+|---|---|
+| `main` | Protected default branch at `4f165fc29b6153755cf59ae22c045415516036e0`. |
+| `feat/issue-248-push-token-client-mainline` | Active parent PR #315; preserve pending exact-head validation and independent human review. |
+| `fix/issue-318-docker-daemon-boundary-diagnostics` | Superseded child; useful changes are on PR #315; retain until parent merges. |
+| `ci/issue-319-bound-voxpipe-image-loading` | Superseded child; useful workflow/helper/test changes are on PR #315; retain until parent merges. |
+| `chore/issue-322-template-update-8d648c91cca2` | Active PR #323; preserve until update, exact-head checks and merge complete. |
+| `docs/issue-324-refresh-live-delivery-roadmap` | Superseded by merged replacement PR #328; exact branch SHA `f174eaa9a56b35cf7ec5865fced9952b98c062fb`; guarded GH-005 request #11844 is queued, not yet terminal. |
+
+The replacement roadmap branch for PR #328 and the PR #333 branch are absent after merge. No branch deletion is claimed from a queued Gateway request; confirm terminal GH-005 result and exact ref absence before recording completion.
+
+### Gateway qualification and operation status
+
+- The target's immutable Gateway lock/config resolves to public `mojtaba-arvin/github-agent-gateway`, App ID `6081322`, source ref `3a4c433942f0f35d253efb3114a7ec351d3f075b`, Skill version `0.2.0`.
+- GH-022 qualification for the GH-005 lifecycle permission set succeeded for this exact public target and actor. Verified scopes for that operation were `contents:write`, `administration:read`, `pull_requests:read`, `issues:read`, and `actions:read`.
+- GH-005 request #11844 is admitted/queued for the superseded #324 documentation branch. The operation has not yet returned a terminal result or read-after-delete confirmation.
+- GH-022 request #11847 is queued to qualify `pull_requests:write`, `issues:write`, and `actions:write` for PR branch synchronization, label administration where policy permits, and exact-head workflow dispatch. Do not duplicate queued requests or bypass the configured Gateway.
+- Earlier GH-020 requests #10972/#10973 failed under the previous Gateway revision because the old executor required an authorization label. The current target policy in `COMMIT_IDENTITY.md` permits Gateway branch synchronization only with the exact Gateway App identity and the `<!-- allow-gateway-branch-update -->` PR marker; it does not permit the App to author implementation commits. Revalidate under the current pinned Gateway before any retry.
+
+### Product and external acceptance boundary
+
+The shipped local companion remains an offline import/library/playback/export product. It does not intercept Phone.app audio or establish native SIM/carrier recording. The optional Ghif integration does not make offline use depend on accounts or network access. Physical-device/carrier/accessory evidence, independent legal review, paid-pilot validation, live Twilio/PSTN, AWS staging, signing and marketplace distribution remain separate owner-controlled or external acceptance tracks. Simulator CI and API tests do not satisfy those gates.
+
+**Status date:** 2026-12-22  
 **Current protected main:** `2ddcd07968a6da584d52aaf15ac57a2e0de6bc2b` (PR #321 merge commit).  
 **Release status:** No public release is scheduled. The offline Local Companion software baseline remains separate from the optional Ghif integration lane. Current Product E2E has not passed on the active integration heads. PR #315 still requires an independent human security review under issue #313. Signing, marketplace publication, cloud/Twilio staging, market/carrier acceptance, accessory work and native SIM research remain separate owner-controlled or deferred tracks.
 
-## Live reconciliation — 2026-12-21
+## Historical live reconciliation — 2026-12-21
 
 **Protected main:** `f15836c6b979fbc72270f29d753086ee2b3c006c` (PR #326 merged). **Release decision:** no public release is scheduled; no semantic-version product tag or GitHub Release is authorized by this work.
 
