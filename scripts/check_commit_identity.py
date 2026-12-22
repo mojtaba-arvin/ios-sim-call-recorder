@@ -11,7 +11,7 @@ NAME = "Mojtaba Arvin"
 EMAIL = "m.arvin@live.com"
 MARKER = "<!-- maintainer-directed-ai-work -->"
 AUTO_LABEL = "allow-automation-commits"
-AUTO_LOGINS = {"github-actions[bot]", "dependabot[bot]"}
+AUTO_LOGINS = {"github-actions[bot]", "dependabot[bot]", "mojtaba-repository-automation[bot]"}
 GATEWAY_AUTOMATION_LOGIN = "mojtaba-repository-automation[bot]"
 GATEWAY_AUTOMATION_ID = 365439602
 GATEWAY_BRANCH_UPDATE_MARKER = "<!-- allow-gateway-branch-update -->"
@@ -53,8 +53,12 @@ def validate(pr, commits):
                 and GATEWAY_BRANCH_UPDATE_MARKER in (pr.get("body") or "")
                 and message.startswith("Merge branch '")
                 and " into " in message
+                and allow_auto
             )
-            allowed = (allow_auto and login in AUTO_LOGINS and typ == "Bot") or gateway_branch_update
+            if login == GATEWAY_AUTOMATION_LOGIN:
+                allowed = gateway_branch_update
+            else:
+                allowed = allow_auto and login in AUTO_LOGINS and typ == "Bot"
             if not allowed:
                 errors.append(f"{sha}: bot/agent author rejected: {name!r} <{email}> login={login!r}")
         if login == "mojtaba-arvin":
@@ -134,9 +138,16 @@ def self_test():
         "Merge branch 'main' into feat/example",
         actor_id=GATEWAY_AUTOMATION_ID,
     )
-    gateway_pr = {"body": MARKER + "\n" + GATEWAY_BRANCH_UPDATE_MARKER, "labels": []}
+    gateway_pr = {"body": MARKER + "\n" + GATEWAY_BRANCH_UPDATE_MARKER, "labels": [{"name": AUTO_LABEL}]}
     assert not validate(gateway_pr, [maintainer, gateway_merge])
-    assert validate({"body": MARKER, "labels": []}, [maintainer, gateway_merge])
+    assert validate(
+        {"body": MARKER + "\n" + GATEWAY_BRANCH_UPDATE_MARKER, "labels": []},
+        [maintainer, gateway_merge],
+    )
+    assert validate(
+        {"body": MARKER, "labels": [{"name": AUTO_LABEL}]},
+        [maintainer, gateway_merge],
+    )
     wrong_gateway = item(
         "Mojtaba Repository Automation",
         "bot@users.noreply.github.com",
