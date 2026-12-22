@@ -376,7 +376,7 @@ public actor GhifMobileAPIClient {
         data: Data,
         sha256: String
     ) async throws -> GhifUploadPartReceipt {
-        guard partNumber > 0, !data.isEmpty, data.count <= 16 * 1024 * 1024,
+        guard partNumber > 0, !data.isEmpty, data.count <= GhifUploadLimits.maximumPartSizeBytes,
               sha256.range(of: #"^[a-f0-9]{64}$"#, options: .regularExpression) != nil else {
             throw GhifMobileAPIModelError.invalidUploadMetadata
         }
