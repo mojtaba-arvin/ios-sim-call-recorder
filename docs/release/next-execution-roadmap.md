@@ -6,6 +6,8 @@
 
 ### Mainline and active PRs
 
+- **PR #340 — Gateway commit-identity contract:** open governance fix. It adds the Gateway App to the statically inspectable allowlist while keeping the target validator's strict actor-ID, merge-subject, PR-marker and authorization-label checks. Auto Merge is enabled; exact-head validation is pending.
+
 - **PR #336 — live roadmap reconciliation:** open documentation-only PR based directly on current main; updates both roadmap documents and keeps historical snapshots. Release Preflight is being run on the latest exact head; Auto Merge is enabled but no merge is claimed.
 - **PR #338 — Xcode cache correctness:** open CI fix for the post-merge iPhone 16 failure described below. It invalidates the restored Clang module cache before XCTest and scopes the DerivedData key by simulator/architecture; exact-head validation is pending.
 
@@ -17,7 +19,7 @@
 
 ### Complete current branch inventory
 
-The live paginated branch inventory contains seven refs:
+The live paginated branch inventory contains eight refs:
 
 | Branch | Current disposition |
 |---|---|
@@ -42,7 +44,7 @@ The replacement roadmap branch for PR #328 and the PR #333 branch are absent aft
 - GH-022 qualification for the GH-005 lifecycle permission set succeeded for this exact public target and actor. Verified scopes for that operation were `contents:write`, `administration:read`, `pull_requests:read`, `issues:read`, and `actions:read`.
 - GH-005 request #11852 is admitted/queued for the superseded #324 documentation branch; no deletion is claimed until a terminal result and read-after-delete check. The operation has not yet returned a terminal result or read-after-delete confirmation.
 - GH-022 request #11847 succeeded and verified `pull_requests:write`, `issues:write`, and `actions:write` for PR branch synchronization and exact-head workflow dispatch. Do not duplicate queued requests or bypass the configured Gateway.
-- Earlier GH-020 requests #10972/#10973 failed under the previous Gateway revision because the old executor required an authorization label. The current target policy in `COMMIT_IDENTITY.md` permits Gateway branch synchronization only with the exact Gateway App identity and the `<!-- allow-gateway-branch-update -->` PR marker; it does not permit the App to author implementation commits. Fresh current-version GH-020 requests #11854 (PR #315) and #11855 (PR #323) are queued against their exact current heads; no branch update is claimed until Gateway returns a terminal success and the new PR heads are read back.
+- Earlier GH-020 requests #10972/#10973 failed under the previous Gateway revision because the old executor required an authorization label. The current target policy in `COMMIT_IDENTITY.md` permits Gateway branch synchronization only with the exact Gateway App identity and the `<!-- allow-gateway-branch-update -->` PR marker; it does not permit the App to author implementation commits. GH-020 request #11854 (PR #315) failed with `COMMIT_IDENTITY_POLICY_REJECTED`: Gateway's static policy parser requires the exact App login in `AUTO_LOGINS` and the `allow-automation-commits` label, while the target validator previously exposed only its separate marker-based Gateway exception. PR #340 aligns the contracts without allowing implementation commits. Request #11855 (PR #323) remains queued and is expected to encounter the same preflight until PR #340 merges and the label is created through GH-006. No branch update is claimed; current PR heads remain unchanged.
 
 ### Product and external acceptance boundary
 
