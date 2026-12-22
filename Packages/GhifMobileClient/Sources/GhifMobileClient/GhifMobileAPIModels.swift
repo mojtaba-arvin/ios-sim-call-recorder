@@ -235,6 +235,14 @@ struct GhifRecordingUploadRequest: Encodable, Sendable {
     }
 }
 
+/// Client-side bounds keep a malformed upload session from allocating an
+/// unbounded part buffer or issuing millions of part requests.
+enum GhifUploadLimits {
+    static let minimumPartSizeBytes = 16
+    static let maximumPartSizeBytes = 16 * 1024 * 1024
+    static let maximumPartCount = 8_192
+}
+
 public struct GhifUploadSession: Decodable, Sendable {
     public let id: UUID
     public let recordingID: UUID
@@ -278,18 +286,23 @@ public struct GhifUploadSession: Decodable, Sendable {
         expiresAt = try container.decode(Date.self, forKey: .expiresAt)
         createdAt = try container.decode(Date.self, forKey: .createdAt)
 
-        let expectedPartCount = expectedSize > 0 && partSize > 0
-            ? Int((expectedSize + Int64(partSize) - 1) / Int64(partSize))
-            : 0
         guard status == "created" || status == "open" || status == "uploading" ||
               status == "finalizing" || status == "completed" || status == "cancelled" ||
               status == "expired" || status == "failed",
               contentType == "audio/wav",
               (Int64(16)...Int64(536_870_912)).contains(expectedSize),
-              partSize >= 16,
-              expectedParts == expectedPartCount,
+              (GhifUploadLimits.minimumPartSizeBytes...GhifUploadLimits.maximumPartSizeBytes).contains(partSize),
+              (1...GhifUploadLimits.maximumPartCount).contains(expectedParts),
               expectedSha256.range(of: #"^[a-f0-9]{64}$"#, options: .regularExpression) != nil,
               expiresAt > createdAt else {
+            throw GhifMobileAPIModelError.invalidUploadMetadata
+        }
+
+        // Bound partSize before converting to Int64 or adding it to expectedSize.
+        let expectedPartCount = Int(
+            (expectedSize + Int64(partSize) - 1) / Int64(partSize)
+        )
+        guard expectedParts == expectedPartCount else {
             throw GhifMobileAPIModelError.invalidUploadMetadata
         }
     }
