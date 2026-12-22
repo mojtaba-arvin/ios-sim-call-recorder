@@ -6,6 +6,9 @@
 
 ### Mainline and active PRs
 
+- **PR #336 — live roadmap reconciliation:** open documentation-only PR based directly on current main; updates both roadmap documents and keeps historical snapshots. Release Preflight is being run on the latest exact head; Auto Merge is enabled but no merge is claimed.
+- **PR #338 — Xcode cache correctness:** open CI fix for the post-merge iPhone 16 failure described below. It invalidates the restored Clang module cache before XCTest and scopes the DerivedData key by simulator/architecture; exact-head validation is pending.
+
 - **PR #333 / Issue #332 — Bootstrap baseline:** merged to `main` at `4f165fc29b6153755cf59ae22c045415516036e0`. Issue #332 is closed and its source branch is absent. The merged change updates the repository's managed Bootstrap baseline and preserves repository-owned paths.
 - **PR #315 — optional Ghif push-token client:** open at exact head `16d9b96b0e43679338134e1cdfe73661e93659ac`; comparison with current `main` is 54 commits ahead and 5 behind. The parent contains the transferred CI guardrail and Docker/Simulator diagnostics changes from PRs #327/#329. No Release Preflight or Product E2E run exists on this exact head. Independent human security review #313 remains mandatory; no auto-merge is enabled for this high-risk PR.
 - **PR #323 — Bootstrap template adoption:** open at exact head `f7a1cae5c01323b3e7d1f15f563878a0137ea350`; comparison with current `main` is 12 commits ahead and 5 behind. Release Preflight #50720061088 completed overall success, but only `commit-message` passed; the other required contexts were skipped. Auto-merge is enabled, but the PR cannot merge until it is reconciled with current `main` and every required context passes on its exact final head.
@@ -14,7 +17,7 @@
 
 ### Complete current branch inventory
 
-The live paginated branch inventory contains six refs:
+The live paginated branch inventory contains eight refs:
 
 | Branch | Current disposition |
 |---|---|
@@ -26,6 +29,12 @@ The live paginated branch inventory contains six refs:
 | `docs/issue-324-refresh-live-delivery-roadmap` | Superseded by merged replacement PR #328; exact branch SHA `f174eaa9a56b35cf7ec5865fced9952b98c062fb`; guarded GH-005 request #11852 is queued, not yet terminal. The earlier request #11844 failed its dependency preflight because the open project-tracking Issue still mentioned the ref; that reference was removed and the failed request was closed before a fresh exact-SHA request was submitted. |
 
 The replacement roadmap branch for PR #328 and the PR #333 branch are absent after merge. No branch deletion is claimed from a queued Gateway request; confirm terminal GH-005 result and exact ref absence before recording completion.
+
+### Post-merge main validation and follow-up
+
+- Post-merge Release Preflight #50966675722 on main `4f165fc29b6153755cf59ae22c045415516036e0` failed only on the iPhone 16 XCTest leg. iPhone 16 Pro and the other nine job/matrix legs passed.
+- The iPhone 16 failure is an Xcode 16.4 stale Clang module-cache error: `ptrcheck.h` changed after cached `ptrcheck-276KPV1TTK0XM.pcm` was built, then `DarwinFoundation` could not compile. This is not an XCTest assertion failure. PR #338 adds cache invalidation and a destination/architecture-aware cache key; exact-head validation is pending.
+- Pending-work index refresh run #50966675772 also failed. Its job exposed no steps or log URL; a single-job retry failed the same way with no step/log metadata. Root cause is not established, so this remains an Actions job-startup failure rather than a proven script defect.
 
 ### Gateway qualification and operation status
 
