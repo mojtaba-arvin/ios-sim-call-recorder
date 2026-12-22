@@ -2,38 +2,33 @@
 
 ## Current live reconciliation — 2026-12-22
 
-**Protected `main`:** `3a7c6ad9d96882c62619c0f1ad7f8c143f500b33` (PR #333 merge commit). **Release decision:** no public product release is scheduled; no release tag or external product acceptance is authorized by this snapshot.
+**Protected `main`:** `c51223046e66c0b420d69025f07108e070325a0d`. **Release decision:** no public product release is scheduled; no release tag or external product acceptance is authorized. This section is authoritative; historical execution records below are retained for audit only.
 
 ### Mainline and active PRs
 
-- **PR #340 — Gateway commit-identity contract:** merged at `3a7c6ad9d96882c62619c0f1ad7f8c143f500b33`; all 11 required checks passed. The target validator now exposes the Gateway App to the static allowlist while retaining strict actor-ID, merge-subject, PR-marker and authorization-label checks.
-
-- **PR #336 — live roadmap reconciliation:** open documentation-only PR based directly on current main; updates both roadmap documents and keeps historical snapshots. Release Preflight is being run on the latest exact head; Auto Merge is enabled but no merge is claimed.
-- **PR #338 — Xcode cache correctness:** open draft CI fix for the post-merge iPhone 16 failure described below. Its pre-sync head passed all 11 required checks, including iPhone 16 and iPhone 16 Pro. After PR #340 merged, it is one mainline commit behind; Gateway branch sync and a fresh exact-head preflight remain required before merge.
-- **PR #342 / Issue #341 — pending-work refresh concurrency:** open fix with Auto Merge enabled. It removes workflow-level `cancel-in-progress: true` from the event/manual refresh workflows while retaining the job-level repository-scoped `queue: single` writer lock. First preflight #50974554473 exposed the policy validator still requiring workflow-level concurrency; the validator was updated. Rerun #50975393522 then exposed a unit-test fixture still modeling the old workflow-level lock; the fixture was corrected on head `7d011d9eaccd5e7c680c33d4c234ab849b9037f4`, and the latest Release Preflight #50977020818 is pending.
-
-- **PR #333 / Issue #332 — Bootstrap baseline:** merged before the current mainline at `4f165fc29b6153755cf59ae22c045415516036e0`; subsequent PR #340 advanced main to `3a7c6ad9d96882c62619c0f1ad7f8c143f500b33`. Issue #332 is closed and its source branch is absent.
-- **PR #315 — optional Ghif push-token client:** open at exact head `16d9b96b0e43679338134e1cdfe73661e93659ac`; comparison with current `main` is 54 commits ahead and 5 behind. The parent contains the transferred CI guardrail and Docker/Simulator diagnostics changes from PRs #327/#329. No Release Preflight or Product E2E run exists on this exact head. Independent human security review #313 remains mandatory; no auto-merge is enabled for this high-risk PR.
-- **PR #323 / Issue #322 — Bootstrap template adoption:** closed as superseded by PR #333 and current main. Source `8d648c91cca2` is an ancestor of newer Bootstrap source `d6a3224b288fbc5ee1afef74d691b22894589c59`. Of its 43 changed paths, 33 are byte-identical to current main and 10 are older snapshots, including the Gateway lock, pending-work workflows, manifest and architecture/issue-decision docs. No unique useful content remains; GH-005 deletion awaits the machine-managed Issue #334 refresh.
-- PR #318 is closed as superseded; its useful diagnostics are preserved in parent PR #315 through PR #329. PR #320 is closed as superseded; its original guardrail suite and bounded image/OTP changes are preserved in PR #315. Keep both old source branches until the parent reaches protected `main`; then re-evaluate them with exact current SHAs through GH-005.
-- Issues #248, #299, #313, #319 and #341 remain open. Issue #322 is closed as superseded. Issue #334 is the machine-maintained Bootstrap pending-work index and is not project backlog.
+- **PR #340 — Gateway commit-identity contract:** merged at `3a7c6ad9d96882c62619c0f1ad7f8c143f500b33`. The target validator exposes the Gateway App to the static allowlist while retaining strict actor-ID, merge-subject, PR-marker and authorization-label checks.
+- **PR #342 / Issue #341 — pending-work refresh concurrency:** merged at `c51223046e66c0b420d69025f07108e070325a0d`. Exact-head Release Preflight #50977020818 passed; Issue #341 is closed and its branch is absent. The first serialized post-merge refresh #50979831519 succeeded, and Issue #334 was regenerated at `2026-12-22T05:19:22.483755Z`; it no longer references Issue #341 or branch #322.
+- **PR #338 — Xcode cache correctness:** open draft at branch `fix/issue-337-xcode-module-cache-invalidation`, head `b570106516c1be807897d0baf1eaa9f830e93294`, two commits behind main. Its 11-check pre-sync result is not final evidence. It requires Gateway branch synchronization and fresh exact-head Release Preflight.
+- **PR #336 — live roadmap reconciliation:** open documentation PR at branch `docs/issue-335-refresh-current-delivery-state`. This branch refreshes both roadmap documents and is two commits behind main; it requires Gateway synchronization and exact-head documentation/policy validation before merge.
+- **PR #315 — optional Ghif push-token client:** open high-risk parent at head `4b4d3d230bc966164e375d1b299d7fbbfacd1403`, 62 commits ahead and 7 behind main. It includes the CI guardrail and Docker/Simulator diagnostics work from PRs #327/#329, protected and backup-excluded retry WAV storage, partial-copy cleanup, upload part bounds (16 B–16 MiB, maximum 1,024 parts), regression tests and updated package documentation. It must be synchronized after PRs #338/#336, with conflicts reconciled in `.github/workflows/release-preflight.yml`, `scripts/validate_repo_policy.py`, `scripts/tests/test_validate_repo_policy.py` and the executable roadmap. Then run exact-head Release Preflight and Product E2E. Independent human security review #313 remains a hard merge gate; no auto-merge is enabled.
+- **PR #323 / Issue #322 — Bootstrap template adoption:** closed as superseded by PR #333. GH-005 request #11922 deleted the old branch; DELETE returned HTTP 204 and read-after-delete returned HTTP 404. Seven non-identical path versions were recovered from the closed PR head and compared with current main. They are superseded by the current v0.2.0 Gateway bundle, repository-owned pending-work workflow/script, refreshed v0.2.11 manifest and newer architecture/security documents. No implementation needs to be cherry-picked; the original snapshot remains accessible from PR #323.
+- **PR #318 and PR #319 child branches:** retain until their useful changes are safely on protected main through parent PR #315. Do not delete them early.
 
 ### Complete current branch inventory
 
-The live paginated branch inventory contains eight refs (including the superseded template branch pending state-index cleanup and the pending-refresh concurrency fix):
+The live branch inventory contains six refs:
 
 | Branch | Current disposition |
 |---|---|
-| `main` | Protected default branch at `3a7c6ad9d96882c62619c0f1ad7f8c143f500b33`. |
-| `feat/issue-248-push-token-client-mainline` | Active parent PR #315; preserve pending exact-head validation and independent human review. |
-| `fix/issue-318-docker-daemon-boundary-diagnostics` | Superseded child; useful changes are on PR #315; retain until parent merges. |
-| `ci/issue-319-bound-voxpipe-image-loading` | Superseded child; useful workflow/helper/test changes are on PR #315; retain until parent merges. |
-| `docs/issue-335-refresh-current-delivery-state` | Active documentation PR #336; draft pending final sync and exact-head validation. |
-| `fix/issue-337-xcode-module-cache-invalidation` | Active CI fix PR #338; draft pending Gateway sync and fresh exact-head validation. |
-| `fix/issue-341-serialize-pending-work-refreshes` | Active PR #342; removes workflow-level cancellation that can preempt the job-level single-writer queue. |
-| `chore/issue-322-template-update-8d648c91cca2` | PR #323 / Issue #322 closed as superseded; no unique content remains. GH-005 deletion is blocked until Issue #334 no longer references this exact ref/SHA. |
+| `main` | Protected default branch at `c51223046e66c0b420d69025f07108e070325a0d`. |
+| `feat/issue-248-push-token-client-mainline` | Active parent PR #315; pending mainline synchronization, exact-head CI/Product E2E and independent human review. |
+| `fix/issue-318-docker-daemon-boundary-diagnostics` | Superseded child; useful changes are in PR #315; retain until parent merges. |
+| `ci/issue-319-bound-voxpipe-image-loading` | Superseded child; useful changes are in PR #315; retain until parent merges. |
+| `docs/issue-335-refresh-current-delivery-state` | Active documentation PR #336; pending Gateway sync and exact-head validation. |
+| `fix/issue-337-xcode-module-cache-invalidation` | Active CI fix PR #338; pending Gateway sync and exact-head validation. |
 
-The replacement roadmap branch for PR #328, the superseded PR #324 documentation branch, and the PR #333 branch are absent after merge. GH-005 request #11852 for PR #324 completed successfully: expected SHA matched, DELETE returned HTTP 204 and read-after-delete returned HTTP 404. The superseded PR #323 branch remains only because machine-managed Issue #334 still references it; do not edit that index manually.
+The merged PR #342 and superseded PR #323 source branches are absent. Issue #334 is a machine-maintained pending-work index, not project backlog.
+
 
 ### Post-merge main validation and follow-up
 
@@ -44,11 +39,13 @@ The replacement roadmap branch for PR #328, the superseded PR #324 documentation
 
 ### Gateway qualification and operation status
 
-- The target's immutable Gateway lock/config resolves to public `mojtaba-arvin/github-agent-gateway`, App ID `6081322`, source ref `3a4c433942f0f35d253efb3114a7ec351d3f075b`, Skill version `0.2.0`.
-- GH-022 qualification for the GH-005 lifecycle permission set succeeded for this exact public target and actor. Verified scopes for that operation were `contents:write`, `administration:read`, `pull_requests:read`, `issues:read`, and `actions:read`.
-- GH-005 request #11852 for the superseded #324 documentation branch completed successfully: expected SHA matched, DELETE returned HTTP 204 and read-after-delete returned HTTP 404.
-- GH-022 request #11847 succeeded and verified `pull_requests:write`, `issues:write`, and `actions:write` for PR branch synchronization and exact-head workflow dispatch. Do not duplicate queued requests or bypass the configured Gateway.
-- Earlier GH-020 requests #10972/#10973 failed under the previous Gateway revision because the old executor required an authorization label. The current target policy in `COMMIT_IDENTITY.md` permits Gateway branch synchronization only with the exact Gateway App identity and the `<!-- allow-gateway-branch-update -->` PR marker; it does not permit the App to author implementation commits. GH-020 request #11854 (PR #315) failed with `COMMIT_IDENTITY_POLICY_REJECTED`: Gateway's static policy parser requires the exact App login in `AUTO_LOGINS` and the `allow-automation-commits` label, while the target validator previously exposed only its separate marker-based Gateway exception. PR #340 is now merged and the target policy is aligned. Both failed requests (#11854/#11855) were closed after terminal results; PR #323 is superseded and closed. GH-006 request #11888 failed safely with HTTP 422 because its label description exceeded GitHub's 100-character limit; no label mutation occurred. Replacement request #11906 was rejected because its request ID already existed elsewhere; unique request #11925 uses a short description and is awaiting Gateway admission. PR #338 already carries the branch-sync marker. After label creation, submit a fresh exact-head GH-020 request for PR #338, then reconcile PR #315 after the cache fix merges. No branch update is claimed until each request returns terminal success and the new head is read back.
+- The target's immutable Gateway lock/config resolves to public `mojtaba-arvin/github-agent-gateway`, App ID `6081322`, pinned source ref `3a4c433942f0f35d253efb3114a7ec351d3f075b`, Skill version `0.2.0`. The current Gateway runtime has advanced; every operation below is tracked by its own request ID and exact target evidence.
+- GH-022 request #11900 completed successfully for target write scopes used by the prior lifecycle operations and was acknowledged. A second GH-022 request #11928 is qualifying `actions:write` for exact-head workflow dispatch; its preview succeeded and the Apply run is queued. Do not claim that scope is qualified until the terminal result is recorded.
+- GH-006 request #11925 is creating the `allow-automation-commits` label needed by the target's branch-sync policy. Its earlier preview was cancelled during a Gateway runtime rollout; the request remains in lease recovery and the label has not been confirmed present. Do not submit GH-020 branch updates until the label exists and current qualification is terminal.
+- GH-005 request #11922 completed for superseded branch #322: DELETE returned HTTP 204 and read-after-delete returned HTTP 404. Its seven unique path versions were audited post-deletion and found superseded; see the audit comment on closed PR #323. GH-005 request #11852 for the earlier superseded #324 documentation branch also completed successfully.
+- Earlier GH-020 requests #10972/#10973 and #11854/#11855 failed under prior Gateway revisions/policy alignment. PR #340 aligned the target's static actor allowlist with the Gateway App while retaining the PR marker and authorization-label requirements. PR #338 already carries the branch-sync marker; PR #336 and PR #315 also require the exact marker and label. No branch update is claimed until each Gateway request returns terminal success and the new head is read back.
+- After GH-006 and GH-022 are terminal, synchronize PR #338 first, validate and merge it; then synchronize/validate PR #336; finally reconcile PR #315 against the resulting mainline and run its exact-head Release Preflight/Product E2E. Preserve PR #318/#319 child branches until PR #315 merges.
+
 
 ### Product and external acceptance boundary
 
