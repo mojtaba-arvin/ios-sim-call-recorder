@@ -12,6 +12,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: pending-actions-${{ github.repository }}
+  cancel-in-progress: true
+
 jobs:
   refresh:
     name: Rebuild current pending work
