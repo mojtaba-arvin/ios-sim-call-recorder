@@ -139,12 +139,12 @@ jobs:
                 REPOSITORY_ROOT / ".github" / "workflows" / filename
             ).read_text(encoding="utf-8")
             self.assertNotIn(
-                "\\nconcurrency:\\n  group: pending-actions-${{ github.repository }}\\n  cancel-in-progress: true\\n",
+                "\nconcurrency:\n  group: pending-actions-${{ github.repository }}\n  cancel-in-progress: true\n",
                 workflow,
                 filename,
             )
             self.assertIn(
-                "    concurrency:\\n      group: pending-actions-${{ github.repository }}\\n      queue: single\\n      cancel-in-progress: false\\n",
+                "    concurrency:\n      group: pending-actions-${{ github.repository }}\n      queue: single\n      cancel-in-progress: false\n",
                 workflow,
                 filename,
             )
