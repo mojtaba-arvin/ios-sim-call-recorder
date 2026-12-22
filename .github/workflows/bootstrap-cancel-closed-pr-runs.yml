@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: cancel-closed-pr-runs-${{ github.repository }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   cancel-closed-pr-runs:
