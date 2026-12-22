@@ -17,7 +17,7 @@
 
 ### Complete current branch inventory
 
-The live paginated branch inventory contains eight refs:
+The live paginated branch inventory contains seven refs:
 
 | Branch | Current disposition |
 |---|---|
