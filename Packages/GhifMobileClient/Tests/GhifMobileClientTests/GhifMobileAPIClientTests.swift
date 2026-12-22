@@ -933,8 +933,8 @@ final class GhifMobileAPIClientTests: XCTestCase {
         let expectedSize = Int64(536_870_912)
         var body = try fixtureBody("recording-upload-create-response")
         body["expected_size"] = Int(expectedSize)
-        body["part_size"] = 16
-        body["expected_parts"] = 33_554_432
+        body["part_size"] = 524_287
+        body["expected_parts"] = 1_025
         let transport = StubGhifTransport(responses: [
             try fixtureResponse("recording-upload-create-response", bodyOverride: body)
         ])
