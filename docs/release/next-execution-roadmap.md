@@ -34,6 +34,7 @@ The replacement roadmap branch for PR #328 and the PR #333 branch are absent aft
 
 ### Post-merge main validation and follow-up
 
+- After PR #340 merged, main `3a7c6ad9d96882c62619c0f1ad7f8c143f500b33` completed Release Preflight run #50971245835 successfully. It was policy-only: the two PR-only identity/message checks and both XCTest suites were correctly skipped, so this is not new simulator-test evidence.
 - Post-merge Release Preflight #50966675722 on main `4f165fc29b6153755cf59ae22c045415516036e0` failed only on the iPhone 16 XCTest leg. iPhone 16 Pro and the other nine job/matrix legs passed.
 - The iPhone 16 failure is an Xcode 16.4 stale Clang module-cache error: `ptrcheck.h` changed after cached `ptrcheck-276KPV1TTK0XM.pcm` was built, then `DarwinFoundation` could not compile. This is not an XCTest assertion failure. PR #338 adds cache invalidation and a destination/architecture-aware cache key; exact-head validation is pending.
 - Pending-work index refresh run #50966675772 also failed. Its job exposed no steps or log URL; a single-job retry failed the same way with no step/log metadata. Root cause is not established, so this remains an Actions job-startup failure rather than a proven script defect.
