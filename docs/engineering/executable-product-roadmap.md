@@ -1,11 +1,21 @@
 # Executable Product Roadmap
 
-**Snapshot:** 2026-12-01  
+**Snapshot:** 2026-12-22  
 **Purpose:** turn the repository's research and implementation into a sequenced, evidence-gated delivery plan. This is a living execution document, not a claim that hardware, carrier or production work has passed.
 
 > **Execution update (2026-11-22):** PR #54 is merged as `dac0d409388af1623bbebd51306537ad0f842d56`; its Release Preflight passed all nine matrix-expanded checks on final PR head `7938c89c7053eee2ec0cc9b799f36b489aa9b00f` (Run `44995777499`). PR #58 was squash-merged as `81b5d8c2cdfc947c2f3e2116831f519ab9035d6f`; its final head `6766e6113fa7a26aa47a12406e491a1aa7388341` passed all eight Release Preflight checks and the unique Backend Compose lifecycle check (Runs `45000340766` and `45000340755`). The harness is merged, but no live PSTN call was performed. PR #57 is merged as `fe9748b08c63a3170d33910666fb350b2e1fd6e5`; its final head `3edb5b6410ba716f02a54628911d7e6d6b2b531b` passed all eight Release Preflight checks and the unique Backend Compose lifecycle check (Runs `44998126275` and `44998126244`). The updated CI runs the two iOS simulator build/test jobs in parallel and makes duplicate standalone workflows manual-only. These CI results do not establish live Twilio, physical SIM/carrier, AWS staging, legal or App Store acceptance. PR #53 is closed but not merged; its former branch is no longer present in the live branch inventory. The detailed blockers and acceptance criteria are tracked in [Next execution roadmap](../release/next-execution-roadmap.md).
 
 > **Latest mainline check (2026-11-22):** PR #59 is merged at `143b05017fb6eed610951c07e0e272f86d411835`. Its pre-merge Release Preflight passed all eight checks (Run `45003000666`), but the merged SHA has no post-merge run because the workflow's push filter omitted `main`. PR #60 proposes adding `main` to that push filter; it remains unmerged pending CI. Release remains blocked by live provider, physical-device, cloud, legal and governance acceptance.
+
+## Current delivery reconciliation — 2026-12-22
+
+**Protected `main`:** `4f165fc29b6153755cf59ae22c045415516036e0`. The current release/branch/PR inventory is maintained in [Next execution roadmap](../release/next-execution-roadmap.md); that document is the authoritative live status source and supersedes dated execution snapshots below.
+
+- Bootstrap maintenance PR #333 is merged; Issue #332 is closed. No product release or release tag was created.
+- Optional Ghif push-token integration remains in PR #315 at `16d9b96b0e43679338134e1cdfe73661e93659ac`. It still requires exact-head Release Preflight/Product E2E and the independent human security review in Issue #313 before merge.
+- Bootstrap template adoption PR #323 remains open at `f7a1cae5c01323b3e7d1f15f563878a0137ea350`; its last preflight had skipped required contexts. Auto-merge is enabled but cannot complete before branch reconciliation and successful exact-head required checks.
+- The local companion remains an offline user-mediated import/library/playback/export product. Native SIM/carrier capture, physical-device acceptance, legal approval, signed distribution, live Twilio/PSTN and cloud deployment remain separate external/owner-controlled gates.
+- Do not infer hardware, carrier, provider, commercial or legal acceptance from source presence, unit tests, simulator builds or CI success.
 
 ## Product boundary and release definition
 
