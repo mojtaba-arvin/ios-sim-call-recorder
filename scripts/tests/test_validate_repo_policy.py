@@ -133,6 +133,22 @@ jobs:
         self.assertIn("missing timeout-minutes", result.stderr)
 
 
+    def test_pending_work_refreshes_use_only_the_job_level_serialization_queue(self) -> None:
+        for filename in ("pending-actions.yml", "pending-actions-manual.yml"):
+            workflow = (
+                REPOSITORY_ROOT / ".github" / "workflows" / filename
+            ).read_text(encoding="utf-8")
+            self.assertNotIn(
+                "\\nconcurrency:\\n  group: pending-actions-${{ github.repository }}\\n  cancel-in-progress: true\\n",
+                workflow,
+                filename,
+            )
+            self.assertIn(
+                "    concurrency:\\n      group: pending-actions-${{ github.repository }}\\n      queue: single\\n      cancel-in-progress: false\\n",
+                workflow,
+                filename,
+            )
+
     def test_release_preflight_exposes_gateway_run_correlation(self) -> None:
         workflow = (
             REPOSITORY_ROOT / ".github" / "workflows" / "release-preflight.yml"
