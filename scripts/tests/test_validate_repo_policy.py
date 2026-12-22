@@ -103,9 +103,15 @@ jobs:
 
     def test_accepts_pending_actions_issue_write_exception(self) -> None:
         workflow = self.valid_workflow().replace(
+            "concurrency:\n  group: policy-fixture-${{ github.ref }}\n  cancel-in-progress: true\n\n",
+            "",
+        ).replace(
             "    runs-on: ubuntu-latest",
-            "    permissions:\n      issues: write\n    runs-on: ubuntu-latest",
-        ).replace("cancel-in-progress: true", "cancel-in-progress: false")
+            "    permissions:\n      issues: write\n"
+            "    concurrency:\n      group: pending-actions-${{ github.repository }}\n"
+            "      queue: single\n      cancel-in-progress: false\n"
+            "    runs-on: ubuntu-latest",
+        )
         result = self.run_validator(workflow, filename="pending-actions.yml")
         self.assertEqual(result.returncode, 0, result.stderr)
 
