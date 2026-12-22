@@ -19,7 +19,7 @@
 
 ### Complete current branch inventory
 
-The live paginated branch inventory contains seven refs:
+The live paginated branch inventory contains seven refs (including the superseded template branch pending state-index cleanup):
 
 | Branch | Current disposition |
 |---|---|
