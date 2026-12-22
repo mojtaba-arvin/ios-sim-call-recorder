@@ -23,7 +23,7 @@ The live paginated branch inventory contains six refs:
 | `fix/issue-318-docker-daemon-boundary-diagnostics` | Superseded child; useful changes are on PR #315; retain until parent merges. |
 | `ci/issue-319-bound-voxpipe-image-loading` | Superseded child; useful workflow/helper/test changes are on PR #315; retain until parent merges. |
 | `chore/issue-322-template-update-8d648c91cca2` | Active PR #323; preserve until update, exact-head checks and merge complete. |
-| `docs/issue-324-refresh-live-delivery-roadmap` | Superseded by merged replacement PR #328; exact branch SHA `f174eaa9a56b35cf7ec5865fced9952b98c062fb`; guarded GH-005 request #11844 is queued, not yet terminal. |
+| `docs/issue-324-refresh-live-delivery-roadmap` | Superseded by merged replacement PR #328; exact branch SHA `f174eaa9a56b35cf7ec5865fced9952b98c062fb`; guarded GH-005 request #11852 is queued, not yet terminal. The earlier request #11844 failed its dependency preflight because the open project-tracking Issue still mentioned the ref; that reference was removed and the failed request was closed before a fresh exact-SHA request was submitted. |
 
 The replacement roadmap branch for PR #328 and the PR #333 branch are absent after merge. No branch deletion is claimed from a queued Gateway request; confirm terminal GH-005 result and exact ref absence before recording completion.
 
@@ -31,9 +31,9 @@ The replacement roadmap branch for PR #328 and the PR #333 branch are absent aft
 
 - The target's immutable Gateway lock/config resolves to public `mojtaba-arvin/github-agent-gateway`, App ID `6081322`, source ref `3a4c433942f0f35d253efb3114a7ec351d3f075b`, Skill version `0.2.0`.
 - GH-022 qualification for the GH-005 lifecycle permission set succeeded for this exact public target and actor. Verified scopes for that operation were `contents:write`, `administration:read`, `pull_requests:read`, `issues:read`, and `actions:read`.
-- GH-005 request #11844 is admitted/queued for the superseded #324 documentation branch. The operation has not yet returned a terminal result or read-after-delete confirmation.
-- GH-022 request #11847 is queued to qualify `pull_requests:write`, `issues:write`, and `actions:write` for PR branch synchronization, label administration where policy permits, and exact-head workflow dispatch. Do not duplicate queued requests or bypass the configured Gateway.
-- Earlier GH-020 requests #10972/#10973 failed under the previous Gateway revision because the old executor required an authorization label. The current target policy in `COMMIT_IDENTITY.md` permits Gateway branch synchronization only with the exact Gateway App identity and the `<!-- allow-gateway-branch-update -->` PR marker; it does not permit the App to author implementation commits. Revalidate under the current pinned Gateway before any retry.
+- GH-005 request #11852 is admitted/queued for the superseded #324 documentation branch; no deletion is claimed until a terminal result and read-after-delete check. The operation has not yet returned a terminal result or read-after-delete confirmation.
+- GH-022 request #11847 succeeded and verified `pull_requests:write`, `issues:write`, and `actions:write` for PR branch synchronization and exact-head workflow dispatch. Do not duplicate queued requests or bypass the configured Gateway.
+- Earlier GH-020 requests #10972/#10973 failed under the previous Gateway revision because the old executor required an authorization label. The current target policy in `COMMIT_IDENTITY.md` permits Gateway branch synchronization only with the exact Gateway App identity and the `<!-- allow-gateway-branch-update -->` PR marker; it does not permit the App to author implementation commits. Fresh current-version GH-020 requests #11854 (PR #315) and #11855 (PR #323) are queued against their exact current heads; no branch update is claimed until Gateway returns a terminal success and the new PR heads are read back.
 
 ### Product and external acceptance boundary
 
