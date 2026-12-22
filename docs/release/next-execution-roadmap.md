@@ -10,16 +10,17 @@
 
 - **PR #336 — live roadmap reconciliation:** open documentation-only PR based directly on current main; updates both roadmap documents and keeps historical snapshots. Release Preflight is being run on the latest exact head; Auto Merge is enabled but no merge is claimed.
 - **PR #338 — Xcode cache correctness:** open draft CI fix for the post-merge iPhone 16 failure described below. Its pre-sync head passed all 11 required checks, including iPhone 16 and iPhone 16 Pro. After PR #340 merged, it is one mainline commit behind; Gateway branch sync and a fresh exact-head preflight remain required before merge.
+- **PR #342 / Issue #341 — pending-work refresh concurrency:** open fix with Auto Merge enabled. It removes workflow-level `cancel-in-progress: true` from the event/manual refresh workflows while retaining the job-level repository-scoped `queue: single` writer lock. Release Preflight is queued; merge only after the new regression test and required contexts pass.
 
 - **PR #333 / Issue #332 — Bootstrap baseline:** merged before the current mainline at `4f165fc29b6153755cf59ae22c045415516036e0`; subsequent PR #340 advanced main to `3a7c6ad9d96882c62619c0f1ad7f8c143f500b33`. Issue #332 is closed and its source branch is absent.
 - **PR #315 — optional Ghif push-token client:** open at exact head `16d9b96b0e43679338134e1cdfe73661e93659ac`; comparison with current `main` is 54 commits ahead and 5 behind. The parent contains the transferred CI guardrail and Docker/Simulator diagnostics changes from PRs #327/#329. No Release Preflight or Product E2E run exists on this exact head. Independent human security review #313 remains mandatory; no auto-merge is enabled for this high-risk PR.
 - **PR #323 / Issue #322 — Bootstrap template adoption:** closed as superseded by PR #333 and current main. Source `8d648c91cca2` is an ancestor of newer Bootstrap source `d6a3224b288fbc5ee1afef74d691b22894589c59`. Of its 43 changed paths, 33 are byte-identical to current main and 10 are older snapshots, including the Gateway lock, pending-work workflows, manifest and architecture/issue-decision docs. No unique useful content remains; GH-005 deletion awaits the machine-managed Issue #334 refresh.
 - PR #318 is closed as superseded; its useful diagnostics are preserved in parent PR #315 through PR #329. PR #320 is closed as superseded; its original guardrail suite and bounded image/OTP changes are preserved in PR #315. Keep both old source branches until the parent reaches protected `main`; then re-evaluate them with exact current SHAs through GH-005.
-- Issues #248, #299, #313 and #319 remain open. Issue #322 is closed as superseded. Issue #334 is the machine-maintained Bootstrap pending-work index and is not project backlog.
+- Issues #248, #299, #313, #319 and #341 remain open. Issue #322 is closed as superseded. Issue #334 is the machine-maintained Bootstrap pending-work index and is not project backlog.
 
 ### Complete current branch inventory
 
-The live paginated branch inventory contains seven refs (including the superseded template branch pending state-index cleanup):
+The live paginated branch inventory contains eight refs (including the superseded template branch pending state-index cleanup and the pending-refresh concurrency fix):
 
 | Branch | Current disposition |
 |---|---|
@@ -29,6 +30,7 @@ The live paginated branch inventory contains seven refs (including the supersede
 | `ci/issue-319-bound-voxpipe-image-loading` | Superseded child; useful workflow/helper/test changes are on PR #315; retain until parent merges. |
 | `docs/issue-335-refresh-current-delivery-state` | Active documentation PR #336; draft pending final sync and exact-head validation. |
 | `fix/issue-337-xcode-module-cache-invalidation` | Active CI fix PR #338; draft pending Gateway sync and fresh exact-head validation. |
+| `fix/issue-341-serialize-pending-work-refreshes` | Active PR #342; removes workflow-level cancellation that can preempt the job-level single-writer queue. |
 | `chore/issue-322-template-update-8d648c91cca2` | PR #323 / Issue #322 closed as superseded; no unique content remains. GH-005 deletion is blocked until Issue #334 no longer references this exact ref/SHA. |
 
 The replacement roadmap branch for PR #328, the superseded PR #324 documentation branch, and the PR #333 branch are absent after merge. GH-005 request #11852 for PR #324 completed successfully: expected SHA matched, DELETE returned HTTP 204 and read-after-delete returned HTTP 404. The superseded PR #323 branch remains only because machine-managed Issue #334 still references it; do not edit that index manually.
@@ -38,7 +40,7 @@ The replacement roadmap branch for PR #328, the superseded PR #324 documentation
 - After PR #340 merged, main `3a7c6ad9d96882c62619c0f1ad7f8c143f500b33` completed Release Preflight run #50971245835 successfully. It was policy-only: the two PR-only identity/message checks and both XCTest suites were correctly skipped, so this is not new simulator-test evidence.
 - Post-merge Release Preflight #50966675722 on main `4f165fc29b6153755cf59ae22c045415516036e0` failed only on the iPhone 16 XCTest leg. iPhone 16 Pro and the other nine job/matrix legs passed.
 - The iPhone 16 failure is an Xcode 16.4 stale Clang module-cache error: `ptrcheck.h` changed after cached `ptrcheck-276KPV1TTK0XM.pcm` was built, then `DarwinFoundation` could not compile. This is not an XCTest assertion failure. PR #338 adds cache invalidation and a destination/architecture-aware cache key; all 11 checks passed on its pre-sync head, but it must be updated to current main and revalidated.
-- Pending-work index refresh run #50966675772 also failed. Its job exposed no steps or log URL; a single-job retry failed the same way with no step/log metadata. Root cause is not established. Corrected manual refresh request #11876 is queued through Gateway; it injects the workflow's `request_id` input instead of supplying that reserved input directly.
+- Pending-work index refresh run #50966675772, the corrected manual dispatch run #50973894937, and branch-create run #50974223577 all failed before creating job steps or log output. The shared workflow-level `cancel-in-progress: true` group can preempt active refreshes; PR #342 removes that race while retaining the job-level queue. Manual refresh request #11876 was dispatched through Gateway; retry it after PR #342 merges to rebuild Issue #334.
 
 ### Gateway qualification and operation status
 
