@@ -557,19 +557,13 @@
         "source_path": ".agents/skills/versioning-and-release-engineering/references/versioning-policy.md"
       },
       ".github/workflows/bootstrap-cancel-closed-pr-runs.yml": {
-        "owner": "bootstrap-managed",
-        "sha256": "237ee28f2bdcb281743c462bf3dac445e91727d436bfa67aa6ee42767056f1ef",
-        "source_path": ".github/workflows/bootstrap-cancel-closed-pr-runs.yml"
+        "owner": "repository-owned"
       },
       ".github/workflows/pending-actions-manual.yml": {
-        "owner": "bootstrap-managed",
-        "sha256": "3cf835708dbf0749c25e311bf7b8fd758c1ee6e4a408a13f7b42aa2b680a0539",
-        "source_path": ".github/workflows/pending-actions-manual.yml"
+        "owner": "repository-owned"
       },
       ".github/workflows/pending-actions.yml": {
-        "owner": "bootstrap-managed",
-        "sha256": "d11dfd9bcf334c2b912d6e3e4f16c6664f70ee3ddd280bf30521a6bafc282b28",
-        "source_path": ".github/workflows/pending-actions.yml"
+        "owner": "repository-owned"
       },
       "bootstrap-manifest.schema.json": {
         "owner": "bootstrap-managed",
