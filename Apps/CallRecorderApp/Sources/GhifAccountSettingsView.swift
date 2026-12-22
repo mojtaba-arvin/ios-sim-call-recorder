@@ -177,9 +177,16 @@ struct GhifAccountSettingsView: View {
             let sourceHash = try GhifMobileAPIClient.sha256(of: sourceURL)
             let queuedURL = directory.appendingPathComponent(sourceHash + ".wav")
             if copyToQueue && !FileManager.default.fileExists(atPath: queuedURL.path) {
-                try FileManager.default.copyItem(at: sourceURL, to: queuedURL)
+                do {
+                    try FileManager.default.copyItem(at: sourceURL, to: queuedURL)
+                } catch {
+                    // copyItem may leave a partial destination; never resume it as a valid upload.
+                    try? FileManager.default.removeItem(at: queuedURL)
+                    throw error
+                }
             }
             let uploadURL = copyToQueue ? queuedURL : sourceURL
+            try protectPendingUploadFile(uploadURL)
             let keyName = idempotencyKeyPrefix + sourceHash
             let idempotencyKey = UserDefaults.standard.string(forKey: keyName) ?? UUID().uuidString.lowercased()
             UserDefaults.standard.set(idempotencyKey, forKey: keyName)
@@ -254,7 +261,24 @@ struct GhifAccountSettingsView: View {
         }
         let directory = support.appendingPathComponent("GhifUploads", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes(
+            [.protectionKey: FileProtectionType.complete],
+            ofItemAtPath: directory.path
+        )
+        var resourceValues = URLResourceValues()
+        resourceValues.isExcludedFromBackup = true
+        try directory.setResourceValues(resourceValues)
         return directory
+    }
+
+    private func protectPendingUploadFile(_ url: URL) throws {
+        try FileManager.default.setAttributes(
+            [.protectionKey: FileProtectionType.complete],
+            ofItemAtPath: url.path
+        )
+        var resourceValues = URLResourceValues()
+        resourceValues.isExcludedFromBackup = true
+        try url.setResourceValues(resourceValues)
     }
 
     private func loadPendingUploadReference() {
