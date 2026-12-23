@@ -154,7 +154,7 @@ jobs:
   swift-core:
     needs: classify
     name: swift-core
-    runs-on: macos-15
+    runs-on: ${{ needs.classify.outputs.swift_ci == 'true' && 'macos-15' || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - name: Skip Swift core tests when unrelated
