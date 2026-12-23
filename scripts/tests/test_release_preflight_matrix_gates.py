@@ -57,6 +57,19 @@ class StableMatrixCheckTests(unittest.TestCase):
         self.assertIn("if: always()", policy)
         self.assertNotIn("github.event.action != 'edited'", policy)
 
+
+    def test_xctest_cache_discards_stale_module_cache_before_build(self) -> None:
+        block = job_block(self.workflow, "xctest")
+        restore = block.index("name: Restore Xcode DerivedData")
+        invalidate = block.index("name: Discard stale Clang module cache")
+        run_tests = block.index("name: Run XCTest on simulator")
+        self.assertLess(restore, invalidate)
+        self.assertLess(invalidate, run_tests)
+        self.assertIn('rm -rf "$RUNNER_TEMP/DerivedData/ModuleCache.noindex"', block)
+        self.assertIn("deriveddata-v2", block)
+        self.assertIn("${{ matrix.device }}", block)
+        self.assertIn("arm64", block)
+
     def test_required_jobs_remain_fail_safe_on_workflow_changes(self) -> None:
         classifier = (ROOT / "scripts" / "classify_ci.py").read_text(encoding="utf-8")
         self.assertIn('path.startswith(".github/workflows/")', classifier)
