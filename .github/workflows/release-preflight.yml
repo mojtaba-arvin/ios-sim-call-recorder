@@ -25,7 +25,6 @@ concurrency:
 
 jobs:
   classify:
-    if: github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.base != null
     name: classify-change-scope
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -76,7 +75,7 @@ jobs:
         run: python3 scripts/check_commit_message.py --check-pr
 
   commit-identity:
-    if: github.event_name == 'pull_request' && (github.event.action != 'edited' || github.event.changes.base != null)
+    if: github.event_name == 'pull_request'
     name: commit-identity
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -229,7 +228,7 @@ jobs:
         uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
         with:
           path: ${{ runner.temp }}/DerivedData
-          key: macos-15-${{ env.ImageVersion }}-deriveddata-${{ steps.xcode-version.outputs.version }}-${{ hashFiles('project.yml', 'project.ghif.yml', 'Packages/**/Package.swift', 'Packages/**/*.swift', 'Apps/**/*.swift') }}
+          key: macos-15-${{ env.ImageVersion }}-deriveddata-v2-${{ steps.xcode-version.outputs.version }}-${{ matrix.device }}-arm64-${{ hashFiles('project.yml', 'project.ghif.yml', 'Packages/**/Package.swift', 'Packages/**/*.swift', 'Apps/**/*.swift') }}
       - name: Discard SDK-sensitive compiler module caches
         if: needs.classify.outputs.ios_ci == 'true'
         shell: bash
@@ -376,7 +375,7 @@ jobs:
 
   repository-policy:
     needs: [classify, commit-message, commit-identity]
-    if: always() && (github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.base != null)
+    if: always()
     name: repository-policy
     runs-on: ubuntu-latest
     timeout-minutes: 8

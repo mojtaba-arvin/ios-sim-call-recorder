@@ -17,6 +17,15 @@ ERRORS: list[str] = []
 WRITE_PERMISSION_EXCEPTIONS = {
     ".github/workflows/deploy-staging.yml": {
         "id-token": "AWS deployment uses GitHub OIDC; no long-lived AWS credentials are stored."
+    },
+    ".github/workflows/bootstrap-cancel-closed-pr-runs.yml": {
+        "actions": "Cancels only workflow runs attached to the exact closed pull request after checking their pull request association."
+    },
+    ".github/workflows/pending-actions-manual.yml": {
+        "issues": "Publishes the machine-maintained bootstrap:state issue after a verified repository inventory."
+    },
+    ".github/workflows/pending-actions.yml": {
+        "issues": "Publishes the machine-maintained bootstrap:state issue after a verified repository inventory."
     }
 }
 JOB_WRITE_PERMISSION_EXCEPTIONS = {
@@ -29,7 +38,17 @@ JOB_WRITE_PERMISSION_EXCEPTIONS = {
 }
 NON_CANCELLABLE_WORKFLOWS = {
     ".github/workflows/deploy-staging.yml":
-        "Do not interrupt ordered database migrations or an ECS rollout."
+        "Do not interrupt ordered database migrations or an ECS rollout.",
+    ".github/workflows/bootstrap-cancel-closed-pr-runs.yml":
+        "Finish bounded cancellation of obsolete runs for the exact closed pull request.",
+    ".github/workflows/pending-actions-manual.yml":
+        "Finish the serialized manual pending-work snapshot to avoid partial publication.",
+    ".github/workflows/pending-actions.yml":
+        "Finish the serialized pending-work snapshot to avoid partial publication."
+}
+JOB_LEVEL_QUEUE_WORKFLOWS = {
+    ".github/workflows/pending-actions-manual.yml",
+    ".github/workflows/pending-actions.yml",
 }
 
 if not WORKFLOWS:
@@ -123,14 +142,29 @@ for path in WORKFLOWS:
     if re.search(r"(?m)^\s*pull_request_target\s*:", text):
         ERRORS.append(f"{rel}: pull_request_target requires a separately reviewed threat model")
 
-    if not re.search(r"(?m)^concurrency:\s*$", text):
-        ERRORS.append(f"{rel}: workflow-level concurrency group is required")
+    if str(rel) in JOB_LEVEL_QUEUE_WORKFLOWS:
+        # These two workflows share a single job-level writer queue. A
+        # workflow-level cancel-in-progress group would cancel an active
+        # refresh from the other workflow before the job queue can protect it.
+        if re.search(r"(?m)^concurrency:\s*$", text):
+            ERRORS.append(f"{rel}: workflow-level concurrency is forbidden; use the refresh job queue")
+        if not re.search(r"(?m)^    concurrency:\s*$", text):
+            ERRORS.append(f"{rel}: refresh job-level concurrency group is required")
+        if not re.search(r"(?m)^      group: pending-actions-\$\{\{ github\.repository \}\}\s*$", text):
+            ERRORS.append(f"{rel}: refresh job must use the repository-scoped pending-actions concurrency group")
+        if not re.search(r"(?m)^      queue: single\s*$", text):
+            ERRORS.append(f"{rel}: refresh job must preserve queue: single semantics")
+        if not re.search(r"(?m)^      cancel-in-progress:\s*false\s*$", text):
+            ERRORS.append(f"{rel}: refresh job must not cancel an active writer")
+    else:
+        if not re.search(r"(?m)^concurrency:\s*$", text):
+            ERRORS.append(f"{rel}: workflow-level concurrency group is required")
 
-    if not re.search(r"(?m)^\s*cancel-in-progress:\s*true\s*$", text):
-        explicit_false = re.search(r"(?m)^\s*cancel-in-progress:\s*false\s*$", text)
-        exception = NON_CANCELLABLE_WORKFLOWS.get(str(rel))
-        if not (explicit_false and exception):
-            ERRORS.append(f"{rel}: cancel-in-progress must be true unless a named non-cancellable workflow exception applies")
+        if not re.search(r"(?m)^  cancel-in-progress:\s*true\s*$", text):
+            explicit_false = re.search(r"(?m)^  cancel-in-progress:\s*false\s*$", text)
+            exception = NON_CANCELLABLE_WORKFLOWS.get(str(rel))
+            if not (explicit_false and exception):
+                ERRORS.append(f"{rel}: cancel-in-progress must be true unless a named non-cancellable workflow exception applies")
 
     uses = re.findall(r"(?m)^\s*uses:\s*([^\s#]+)", text)
     for action in uses:
