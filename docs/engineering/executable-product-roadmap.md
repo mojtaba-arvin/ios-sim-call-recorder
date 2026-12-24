@@ -11,7 +11,7 @@
 
 ### Complete branch inventory and lifecycle
 
-The complete live branch search contains exactly five refs:
+The complete live branch search, immediately before this documentation branch was created, contained exactly five refs. The temporary branch `docs/issue-347-refresh-live-branch-reconciliation` is this documentation-only task and is expected to be removed automatically after its PR merges:
 
 | Branch | Head SHA | PR / Issue | Disposition |
 |---|---|---|---|
