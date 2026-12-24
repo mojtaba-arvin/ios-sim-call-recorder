@@ -11,7 +11,7 @@
 
 ### Complete live branch inventory
 
-The live inventory contains exactly five refs (the branch search's terminal pagination page is empty):
+At baseline capture, immediately before this documentation branch was created, the complete live inventory contained five refs. The temporary branch `docs/issue-347-refresh-live-branch-reconciliation` is this documentation-only task and is expected to be automatically removed after its PR merges:
 
 | Branch | SHA | Relationship | Lifecycle |
 |---|---|---|---|
