@@ -259,7 +259,7 @@ struct GhifAccountSettingsView: View {
         ).first else {
             throw GhifMobileAPIError.invalidResponse
         }
-        let directory = support.appendingPathComponent("GhifUploads", isDirectory: true)
+        var directory = support.appendingPathComponent("GhifUploads", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try FileManager.default.setAttributes(
             [.protectionKey: FileProtectionType.complete],
@@ -278,7 +278,8 @@ struct GhifAccountSettingsView: View {
         )
         var resourceValues = URLResourceValues()
         resourceValues.isExcludedFromBackup = true
-        try url.setResourceValues(resourceValues)
+        var mutableURL = url
+        try mutableURL.setResourceValues(resourceValues)
     }
 
     private func loadPendingUploadReference() {
