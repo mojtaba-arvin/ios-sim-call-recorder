@@ -1,30 +1,43 @@
 # Executable Product Roadmap
 
-## Current live reconciliation — 2026-12-23
+## Current live reconciliation — 2026-12-25
 
-**Protected `main`:** `223a0eeb595306ac9d087be4a787a307bf983a38`. No public product release is scheduled; no semantic release tag or external product acceptance is authorized by this reconciliation. This section supersedes earlier status snapshots; historical sections remain audit evidence.
+**Protected `main`:** `a04140cf5ce517fe36bea08ebd327efa64a9e420`. The current main push-triggered Release Preflight [#51417349092](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/51417349092) completed successfully. No public product release, semantic release tag, or external product acceptance is authorized by this reconciliation. This section supersedes the 2026-12-23 live snapshot; older entries remain historical audit evidence.
 
 ### Active PRs and exact evidence
 
-- **PR #346 — Swift Core runner selection:** head `dcb8da0ffff2d32c7a1ad478c701b5f143bb7a9a`, based on current main with zero commits behind. Squash Auto Merge is enabled. Release Preflight run [#51387944174](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/51387944174) attempt 1 completed with `swift-core` and `xctest (iPhone 16)` cancelled before execution; the other required jobs passed, including repository-policy and `xctest (iPhone 16 Pro)`. A failed-jobs rerun is attempt 2 and remains queued for those two jobs. This is runner-capacity evidence, not a test assertion failure or a pass. Do not close Issue #346 or merge until all required checks pass on this exact head and post-merge main is read back.
-- **PR #336 — roadmap reconciliation:** Gateway GH-020 request #14041 / Apply run [#51414260633](https://github.com/mojtaba-arvin/github-agent-gateway/actions/runs/51414260633) synchronized the branch through the registered Gateway operation. Terminal result reports `status=ok`, `verified=true`, new head `b2369664e30b6603ed0055e10edb014ca7ed1b26`, base `223a0eeb595306ac9d087be4a787a307bf983a38`, and `behind_by=0`. The branch remains a documentation-only PR; this update refreshes both roadmap documents against the 2026-12-23 live inventory. Keep it draft until exact-head documentation and repository-policy checks pass.
-- **PR #315 — optional Ghif push-token integration:** current head `4b4d3d230bc966164e375d1b299d7fbbfacd1403`, 62 commits ahead and 9 behind main. No Release Preflight or Product E2E result exists on this exact head. Issue #313 records zero submitted reviews and zero review threads; a genuine independent human security review remains mandatory. Do not merge or enable Auto Merge until safe synchronization, exact-head Release Preflight, full Product E2E, and that independent review all pass.
+- **PR #315 — optional Ghif push-token integration:** head `4b4d3d230bc966164e375d1b299d7fbbfacd1403`; protected main is 10 commits ahead of its recorded base and the PR branch is 62 commits ahead of main. GitHub currently reports `mergeable=false`; the PR's base SHA is stale. No Release Preflight or Product E2E workflow run is recorded on this exact head. Issue #313 and the live review API both show zero submitted reviews and zero review threads. This is a high-risk credential/session/device-token privacy change: a genuine review by a different authorized human remains mandatory. Do not merge or enable Auto Merge until safe synchronization, exact-head Release Preflight, full Product E2E, and that review all pass.
+- **PR #346 — Swift Core runner selection:** head `dcb8da0ffff2d32c7a1ad478c701b5f143bb7a9a`. Release Preflight [#51387944174](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/51387944174) completed successfully on this exact head; all 11 jobs passed, including `swift-core`, both iPhone Simulator XCTest destinations, repository policy, PostgreSQL 16/17, Terraform, audio analyzer, commit identity and commit message. The branch is now one commit behind current main. It overlaps with PR #315 in `.github/workflows/release-preflight.yml` and `scripts/tests/test_release_preflight_matrix_gates.py`; preserve the documented merge order and reconcile those paths after #315 is integrated. The green run does not override the merge-order dependency.
 
 ### Complete branch inventory and lifecycle
 
-The live inventory contains six refs: protected `main`; active PR #315 branch `feat/issue-248-push-token-client-mainline` at `4b4d3d230bc966164e375d1b299d7fbbfacd1403`; synchronized documentation PR #336 branch `docs/issue-335-refresh-current-delivery-state` at `b2369664e30b6603ed0055e10edb014ca7ed1b26`; CI PR #346 branch `fix/issue-346-swift-core-skip-runner` at `dcb8da0ffff2d32c7a1ad478c701b5f143bb7a9a`; and preserved child refs `fix/issue-318-docker-daemon-boundary-diagnostics` at `8638b8a0797bcac7f3fd0add0d909532ce621a3f` and `ci/issue-319-bound-voxpipe-image-loading` at `579bc3c8b5f7b5630295819afe4ee4903f80afcd`.
+The complete live branch search contains exactly five refs:
 
-- PR #318 is closed as superseded by parent PR #315, but its branch remains preserved until the parent is integrated. Its diagnostic changes were transferred into the parent through PR #329; compare/tree evidence is not permission to delete before the parent merge.
-- Issue #319 remains open. Its child branch contains 11 path states that differ from the parent branch and must be reviewed against merged main after PR #315 integrates. Do not delete it based on age, closure of related PR #320, or ahead/behind counts.
-- No current non-default branch is a safe terminal deletion candidate. After parent integration, compare every child-branch changed path by type, mode and blob SHA, then use GH-005 with exact SHA and replacement-PR evidence. Never use DISCARD or archive without a separately evidenced disposition.
+| Branch | Head SHA | PR / Issue | Disposition |
+|---|---|---|---|
+| `main` | `a04140cf5ce517fe36bea08ebd327efa64a9e420` | Default | Protected; unchanged. |
+| `feat/issue-248-push-token-client-mainline` | `4b4d3d230bc966164e375d1b299d7fbbfacd1403` | PR #315 / Issue #248 | Active parent; repair/synchronize, run exact-head gates, obtain independent review. |
+| `fix/issue-318-docker-daemon-boundary-diagnostics` | `8638b8a0797bcac7f3fd0add0d909532ce621a3f` | PR #318 closed as superseded | Preserve until parent #315 reaches main; then verify exact path/type/mode/blob-SHA preservation before GH-005. |
+| `ci/issue-319-bound-voxpipe-image-loading` | `579bc3c8b5f7b5630295819afe4ee4903f80afcd` | Issue #319 open | Preserve; 11 path states differ from the parent branch and require post-integration comparison. |
+| `fix/issue-346-swift-core-skip-runner` | `dcb8da0ffff2d32c7a1ad478c701b5f143bb7a9a` | PR #346 / Issue #346 | Active CI PR; exact-head checks green, but behind main and ordered after parent #315. |
 
-### CI and product boundary
+There are two open PRs (#315 and #346). PR #336 has merged; its documentation branch is absent. The branch inventory was read through its terminal pagination cursor; the follow-up page was empty. No branch is currently a safe deletion candidate. In particular, closure of PR #318 or successful CI on #346 does not authorize deleting either child branch or merging the overlapping CI change out of order.
 
-- Mainline Release Preflight [#51338513656](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/51338513656) on `223a0eeb595306ac9d087be4a787a307bf983a38` did not pass: Swift Core and one iPhone 16 simulator job were cancelled before execution; the iPhone 16 Pro suite and the other completed jobs passed. PR #346 addresses the Swift Core no-op runner path without changing required-check names or Swift test commands.
-- The local companion remains an offline, user-mediated audio-file import/library/playback/export product. It does not intercept Phone.app audio and does not claim native SIM/carrier call capture.
-- Physical-device, carrier/accessory, legal, signing, TestFlight, marketplace, live Twilio/PSTN, AWS deployment and customer acceptance remain separate external/owner-controlled gates. CI, simulator and source presence do not satisfy them.
-- Remote Vault remains optional and deferred until the independent contract has a stable immutable v1 release and exact-version conformance. The Ghif-connected integration must not make offline use depend on accounts or network access.
+- **PR #318:** its diagnostic work was transferred into parent PR #315 through PR #329. Keep the original branch until the replacement content is on protected main and Gateway GH-005 independently verifies preservation.
+- **Issue #319:** keep the branch until parent integration; review its 11 non-identical paths against merged main before any delete request.
+- **Issue #334:** this is the machine-maintained `bootstrap:state` index, not project backlog. Do not edit or close it.
 
+### Remaining work and product boundaries
+
+- #248/#299/#313 remain the parent integration, Product E2E, and independent security-review gates. The Product E2E must reach the native Simulator assertions, GHif-only WAV upload, transcript projection, app-restart restoration, sanitized evidence and cleanup on the final exact PR head.
+- No additional READY local-companion software slice is identified in umbrella #200. Do not invent work merely to consume deferred Issues.
+- #190 Remote Vault remains optional until stable immutable contract v1 and exact-version conformance.
+- #3/#18/#20 and downstream native SIM/accessory research require authorized physical-device signal-path evidence; simulator tests do not establish carrier or physical capture.
+- #48/#127 require selected-market, lawful-basis and customer-validation inputs.
+- #121/#122/#123/#149/#150 remain owner-controlled live provider/AWS operations; do not spend funds, use production credentials or claim operational acceptance without explicit prerequisites.
+- Signing, TestFlight, SibApp/Sibche, legal approval, customer acceptance and public product release remain separate owner-controlled gates. The app remains an offline audio-file import/library/playback/export companion and does not claim Phone.app/SIM call-audio interception.
+
+**Next execution order:** unblock and synchronize PR #315 without rewriting shared history; run its exact-head Release Preflight and full Product E2E; obtain the independent human security review in #313; only then integrate the parent, reconcile PR #346 and review child branches #318/#319 for preservation and guarded cleanup. Continue independent owner-input tracks only when their actual prerequisites become available.
 
 **Snapshot:** 2026-12-22  
 **Purpose:** turn the repository's research and implementation into a sequenced, evidence-gated delivery plan. This is a living execution document, not a claim that hardware, carrier or production work has passed.
