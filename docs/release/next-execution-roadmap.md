@@ -1,15 +1,15 @@
 # Release Readiness Roadmap — Live Reconciliation
 
-## Current live reconciliation — 2026-12-25 (updated after mainline reconciliation)
+## Current live reconciliation — 2026-12-25 (post-reconciliation snapshot)
 
 **Protected `main`:** `a04140cf5ce517fe36bea08ebd327efa64a9e420`. Main push Release Preflight [#51417349092](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/51417349092) passed. This is the current live delivery/branch source; earlier snapshots below are historical only.
 
 ### Live PRs
 
-- **PR #349 / Issue #248 — current parent candidate:** head `4f673fa9937a0787a66ee772d93d5aa0ee352ef9`, 65 ahead / 0 behind. It preserves original PR #315 head `4b4d3d230bc966164e375d1b299d7fbbfacd1403` and protected main `a04140cf5ce517fe36bea08ebd327efa64a9e420` as the two parents of merge commit `0ca3646bdc2307da6a577eb6414d51d1c2d4e895`. All 35 branch-changed paths were carried forward; five overlapping paths were reconciled. The first exact-head run exposed two defects, both corrected on current head: stale metadata-edit concurrency expectation and runner path redaction with incorrectly escaped whitespace classes. Release Preflight #51669720460/#51669961652 are queued and Product E2E #51669718051 is building the pinned VoxPipe bundle. No terminal acceptance evidence yet. Auto Merge remains disabled pending independent human review.
+- **PR #349 / Issue #248 — current parent candidate:** head `95e8be51f5771087fdbef306db3028b0e68c628c`, 67 ahead / 0 behind. It preserves original PR #315 head `4b4d3d230bc966164e375d1b299d7fbbfacd1403` and protected main `a04140cf5ce517fe36bea08ebd327efa64a9e420` as the two parents of merge commit `0ca3646bdc2307da6a577eb6414d51d1c2d4e895`. All 35 branch-changed paths were carried forward; five overlapping paths were reconciled. The combined GHif CI suite has 22 tests (15 from #319, six OTP fixture tests, one unique #318 readiness/XCTest-result test). Release Preflight #51670561713 has repository-policy, commit identity/message, PostgreSQL 16/17, Terraform and audio analyzer passed; iPhone 16 XCTest is running, iPhone 16 Pro XCTest and Swift Core are queued. Product E2E #51670521051 has API, worker and PostgreSQL images built; workflow-worker build is running, then packaging/attestation/upload and native Simulator/product assertions. No terminal acceptance yet. Auto Merge remains disabled pending independent human review.
 - **PR #315 — original parent PR:** still open and unchanged for audit; mergeable=false against current main. It is superseded as the active validation target by #349. Close it only after #349 merges and content is proven preserved on main.
-- **PR #346 — Swift Core runner fix:** exact-head Release Preflight #51387944174 passed all 11 jobs. The branch is one commit behind current main and overlaps with #349's workflow/matrix files; reconcile and rerun after #349 merges.
-- **PR #348 — roadmap refresh:** docs-only PR with Auto Merge enabled. Release Preflight #51668714074 has all checks passed except Swift Core, which remains queued. Its temporary branch should auto-delete after merge.
+- **PR #346 — Swift Core runner fix:** Draft to enforce parent-first merge order. Exact-head Release Preflight #51387944174 passed all 11 jobs. The intended scope is only conditional Swift Core runner selection and its regression test; its concurrency-group change and cache-step revert are out of scope. Reconcile from the resulting main after #349 merges.
+- **PR #348 — roadmap refresh:** docs-only PR with Auto Merge enabled. Its current Release Preflight is waiting on Swift Core; all other checks have passed. Its temporary branch should auto-delete after merge.
 
 ### Complete live branch inventory
 
@@ -18,28 +18,28 @@ The complete branch search contains exactly seven refs; the terminal pagination 
 | Branch | SHA | Relationship | Lifecycle |
 |---|---|---|---|
 | `main` | `a04140cf5ce517fe36bea08ebd327efa64a9e420` | Protected default | Preserve. |
-| `feat/issue-248-push-token-client-mainline` | `4b4d3d230bc966164e375d1b299d7fbbfacd1403` | Original PR #315 | Preserve until #349 accepted; then prove transfer and delete via GH-005. |
-| `feat/issue-248-push-token-client-mainline-reconciled` | `4f673fa9937a0787a66ee772d93d5aa0ee352ef9` | Current PR #349 | Active parent; exact-head gates and independent review. |
+| `feat/issue-248-push-token-client-mainline` | `4b4d3d230bc966164e375d1b299d7fbbfacd1403` | Original PR #315 | Preserve until #349 accepted; then prove transfer and archive any non-identical blobs if GH-005 requires before delete. |
+| `feat/issue-248-push-token-client-mainline-reconciled` | `95e8be51f5771087fdbef306db3028b0e68c628c` | Current PR #349 | Active parent; exact-head gates and independent review. |
 | `fix/issue-318-docker-daemon-boundary-diagnostics` | `8638b8a0797bcac7f3fd0add0d909532ce621a3f` | Closed/superseded PR #318 | Preserve until #349 merges and GH-005 proves replacement preservation. |
-| `ci/issue-319-bound-voxpipe-image-loading` | `579bc3c8b5f7b5630295819afe4ee4903f80afcd` | Open Issue #319 | Preserve; compare its 11 differing paths with final merged #349 before deletion. |
-| `fix/issue-346-swift-core-skip-runner` | `dcb8da0ffff2d32c7a1ad478c701b5f143bb7a9a` | PR #346 | Preserve; reconcile and merge after #349. |
-| `docs/issue-347-refresh-live-branch-reconciliation` | this PR's current head (PR #348; intentionally not pinned in its self-updating snapshot) | PR #348 | Temporary docs-only branch; auto-delete after merge. |
+| `ci/issue-319-bound-voxpipe-image-loading` | `579bc3c8b5f7b5630295819afe4ee4903f80afcd` | Open Issue #319 | Preserve; 15 guardrail tests transferred; workflow diagnostic removals intentionally rejected. |
+| `fix/issue-346-swift-core-skip-runner` | `dcb8da0ffff2d32c7a1ad478c701b5f143bb7a9a` | Draft PR #346 | Preserve; reconcile only intended runner/test after #349. |
+| `docs/issue-347-refresh-live-branch-reconciliation` | this PR's current head (PR #348; intentionally not pinned) | PR #348 | Temporary docs-only branch; auto-delete after merge. |
 
 Four PRs are open (#315, #346, #348, #349). PR #336 is merged and its branch absent. No feature/CI branch is currently safe to delete.
 
 ### Branch preservation rules
 
-1. **#315/#349:** #349 is the active parent candidate. Preserve #315 exactly until #349 is merged; then close #315 as superseded, verify all branch-specific paths by type/mode/blob SHA on main, and delete with Gateway GH-005 exact-SHA and read-after-delete checks.
-2. **#318:** diagnostic work was transferred through PR #329 into original #315. Keep the branch until #349 is merged and exact preservation is proven.
-3. **#319:** its 11 path states differ from the original parent branch; explicitly reconcile against merged #349 before deletion.
-4. **#346:** merge after #349 only; reconcile the shared Release Preflight workflow and matrix tests and rerun required checks.
+1. **#315/#349:** #349 is the active parent candidate. Preserve #315 exactly until #349 is merged; then close #315 as superseded, verify all branch-specific paths by type/mode/blob SHA on main, archive any non-identical source tree if GH-005 requires, and delete with read-after-delete checks.
+2. **#318:** diagnostics scripts/tests and UI test are byte-identical; the unique readiness/XCTest-result test is now in #349. Keep the branch until parent merge and exact preservation proof.
+3. **#319:** OTP helper/fixture are byte-identical; all 15 child tests are in #349. Its removal of Docker diagnostics is intentionally not ported. Keep until parent merge, then close Issue #319 and delete via GH-005.
+4. **#346:** keep Draft; after #349 merges, port only the conditional runner and stable-check test, preserving concurrency and cache behavior.
 5. **#348:** let the docs PR auto-merge and verify its temporary branch is deleted.
 6. **#334:** machine-maintained Bootstrap state index, never backlog or stale work.
 
 ### Remaining delivery gates
 
 1. **Parent integration:** #349 exact-head Release Preflight and Product E2E #299. The E2E must pass native Simulator assertions, OTP, WAV upload, transcript projection, app-restart restoration, sanitized evidence and cleanup.
-2. **Independent security review:** #313; review must be by a different authorized human on current PR #349 head `4f673fa9937a0787a66ee772d93d5aa0ee352ef9`. Issue #313 currently has zero submitted reviews and zero review threads; CODEOWNERS names only the maintainer. CI or self-review cannot substitute.
+2. **Independent security review:** #313; review must be by a different authorized human on current PR #349 head `95e8be51f5771087fdbef306db3028b0e68c628c`. Issue #313 currently has zero submitted reviews and zero review threads; CODEOWNERS names only the maintainer. CI or self-review cannot substitute.
 3. **CI runner fix:** #346; integrate after #349 and rerun on the reconciled final head.
 4. **No other READY local-companion software slice:** umbrella #200 remains a coordination index; do not create speculative implementation work.
 5. **Remote Vault #190:** deferred until stable immutable contract v1 and exact-version conformance.
