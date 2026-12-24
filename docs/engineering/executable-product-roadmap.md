@@ -23,7 +23,7 @@ The complete live search contains exactly seven refs (the terminal pagination pa
 | `fix/issue-318-docker-daemon-boundary-diagnostics` | `8638b8a0797bcac7f3fd0add0d909532ce621a3f` | Closed/superseded PR #318 | Preserve until #349 reaches main; then compare path/type/mode/blob SHA before deletion. |
 | `ci/issue-319-bound-voxpipe-image-loading` | `579bc3c8b5f7b5630295819afe4ee4903f80afcd` | Open Issue #319 | Preserve; 11 path states differ from the original parent branch and need comparison with merged #349 before deletion. |
 | `fix/issue-346-swift-core-skip-runner` | `dcb8da0ffff2d32c7a1ad478c701b5f143bb7a9a` | PR #346 / Issue #346 | Preserve; reconcile after #349 and then merge after final checks. |
-| `docs/issue-347-refresh-live-branch-reconciliation` | `f485213e888d93d94d00ca540be143d32eec785e` | PR #348 / Issue #347 | Temporary docs-only branch; auto-delete after merge. |
+| `docs/issue-347-refresh-live-branch-reconciliation` | this PR's current head (PR #348; intentionally not pinned in its self-updating snapshot) | PR #348 / Issue #347 | Temporary docs-only branch; auto-delete after merge. |
 
 There are four open PRs (#315, #346, #348, #349). PR #336 has merged and its branch is absent. No feature/CI branch is currently a safe deletion candidate. A closed/superseded PR or green CI run alone is not deletion/merge authorization.
 
