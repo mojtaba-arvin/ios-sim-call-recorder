@@ -289,7 +289,8 @@ class GhifBuildConfigurationTests(unittest.TestCase):
             workflow,
         )
         self.assertIn("cancel-in-progress: true", workflow)
-        self.assertIn("github.event.action != 'edited'", workflow)
+        self.assertIn("types: [opened, synchronize, reopened, ready_for_review, edited]", workflow)
+        self.assertNotIn("github.event.action != 'edited'", workflow)
 
 
     def test_standalone_workflows_disable_optional_ghif_spec_include(self) -> None:
