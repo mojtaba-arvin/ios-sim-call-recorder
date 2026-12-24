@@ -49,10 +49,10 @@ def sanitize_text(content: str, fixture: dict[str, Any] | None = None) -> str:
         "[REDACTED_JWT]",
         content,
     )
-    content = re.sub(r"(?<![A-Za-z0-9._-])/Users/[^/\\s]+(?:/[^\\s]*)?", "/Users/[REDACTED]", content)
-    content = re.sub(r"(?<![A-Za-z0-9._-])/private/var/folders/[^/\\s]+(?:/[^\\s]*)?", "/private/var/folders/[REDACTED]", content)
-    content = re.sub(r"(?<![A-Za-z0-9._-])/var/folders/[^/\\s]+(?:/[^\\s]*)?", "/var/folders/[REDACTED]", content)
-    content = re.sub(r"(?<![A-Za-z0-9._-])/Volumes/[^/\\s]+(?:/[^\\s]*)?", "/Volumes/[REDACTED]", content)
+    content = re.sub(r"(?<![A-Za-z0-9._-])/Users/[^/\s]+(?:/[^\s]*)?", "/Users/[REDACTED]", content)
+    content = re.sub(r"(?<![A-Za-z0-9._-])/private/var/folders/[^/\s]+(?:/[^\s]*)?", "/private/var/folders/[REDACTED]", content)
+    content = re.sub(r"(?<![A-Za-z0-9._-])/var/folders/[^/\s]+(?:/[^\s]*)?", "/var/folders/[REDACTED]", content)
+    content = re.sub(r"(?<![A-Za-z0-9._-])/Volumes/[^/\s]+(?:/[^\s]*)?", "/Volumes/[REDACTED]", content)
     return content
 
 
