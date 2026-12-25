@@ -11,7 +11,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Callable
 
-from prepare_ghif_local_otp_fixture import read_local_otp, request_challenge, write_fixture
+try:
+    from .prepare_ghif_local_otp_fixture import read_local_otp, request_challenge, write_fixture
+except ImportError:  # Direct script execution from scripts/ios.
+    from prepare_ghif_local_otp_fixture import read_local_otp, request_challenge, write_fixture
 
 
 ROOT = Path(__file__).resolve().parents[2]

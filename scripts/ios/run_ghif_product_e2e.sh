@@ -60,7 +60,7 @@ import sys
 from pathlib import Path
 
 path = Path(sys.argv[1])
-path.write_text(json.dumps({"url": sys.argv[2], "token": sys.argv[3]}) + "\\n", encoding="utf-8")
+path.write_text(json.dumps({"url": sys.argv[2], "token": sys.argv[3]}) + "\n", encoding="utf-8")
 path.chmod(0o600)
 PY
 
