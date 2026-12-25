@@ -20,21 +20,32 @@ RESULT_BUNDLE="${RESULT_BUNDLE:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/GhifIOSProductE2
 
 export SIMULATOR_NAME DERIVED_DATA_PATH RESULT_BUNDLE
 
+READINESS_TIMEOUT_SECONDS="${GHIF_API_READINESS_TIMEOUT_SECONDS:-180}"
+if ! [[ "$READINESS_TIMEOUT_SECONDS" =~ ^[0-9]+$ ]] || (( READINESS_TIMEOUT_SECONDS < 30 || READINESS_TIMEOUT_SECONDS > 600 )); then
+  echo "GHIF_API_READINESS_TIMEOUT_SECONDS must be an integer between 30 and 600." >&2
+  exit 2
+fi
+
 LIVENESS_STATUS="000"
 READINESS_STATUS="000"
-for attempt in {1..10}; do
-  LIVENESS_STATUS="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 1 "$GHIF_API_BASE_URL/healthz" || true)"
-  READINESS_STATUS="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 1 "$GHIF_API_BASE_URL/readyz" || true)"
-  if [[ "$READINESS_STATUS" == "200" ]]; then
-    echo "GHif API readiness confirmed (attempt=$attempt, healthz_http=$LIVENESS_STATUS, readyz_http=$READINESS_STATUS)."
-    break
+READINESS_STARTED="$SECONDS"
+READINESS_ATTEMPT=0
+while (( SECONDS - READINESS_STARTED < READINESS_TIMEOUT_SECONDS )); do
+  READINESS_ATTEMPT=$((READINESS_ATTEMPT + 1))
+  LIVENESS_STATUS="$(curl --silent --output /dev/null --write-out '%{http_code}' --connect-timeout 2 --max-time 5 "$GHIF_API_BASE_URL/healthz" || true)"
+  if [[ "$LIVENESS_STATUS" == "200" ]]; then
+    READINESS_STATUS="$(curl --silent --output /dev/null --write-out '%{http_code}' --connect-timeout 2 --max-time 18 "$GHIF_API_BASE_URL/readyz" || true)"
+    if [[ "$READINESS_STATUS" == "200" ]]; then
+      READINESS_ELAPSED=$((SECONDS - READINESS_STARTED))
+      echo "GHif API readiness confirmed (attempt=$READINESS_ATTEMPT, elapsed_seconds=$READINESS_ELAPSED, healthz_http=$LIVENESS_STATUS, readyz_http=$READINESS_STATUS)."
+      break
+    fi
   fi
-  if [[ "$attempt" -lt 10 ]]; then
-    sleep 1
-  fi
+  sleep 2
 done
+READINESS_ELAPSED=$((SECONDS - READINESS_STARTED))
 if [[ "$READINESS_STATUS" != "200" ]]; then
-  echo "GHif API readiness failed after 10 bounded attempts (healthz_http=$LIVENESS_STATUS, readyz_http=$READINESS_STATUS)." >&2
+  echo "GHif API readiness failed after ${READINESS_ELAPSED}s and ${READINESS_ATTEMPT} bounded attempts (timeout=${READINESS_TIMEOUT_SECONDS}s, healthz_http=$LIVENESS_STATUS, readyz_http=$READINESS_STATUS)." >&2
   exit 2
 fi
 if [[ ! -s Apps/CallRecorderApp/Resources/LiveE2E/ghif-local-sample.wav ]]; then
