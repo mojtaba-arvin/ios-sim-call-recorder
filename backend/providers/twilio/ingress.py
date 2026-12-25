@@ -7,6 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from bridge_core.ports import SignedWebhookRequest
 from bridge_core.webhooks import InvalidWebhookSignature, UnknownSession
+from providers.twilio.events import ProviderAccountScopeMismatch
 
 LOGGER = logging.getLogger("twilio.webhook")
 LOGGER.setLevel(logging.INFO)
@@ -124,6 +125,9 @@ class TwilioWebhookASGI:
             return
         except UnknownSession:
             await self.respond(send, 404, outcome="unknown_session")
+            return
+        except ProviderAccountScopeMismatch:
+            await self.respond(send, 403, outcome="account_scope_rejected")
             return
         except (ValueError, KeyError):
             await self.respond(send, 400, outcome="invalid_event")
