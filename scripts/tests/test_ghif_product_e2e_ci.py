@@ -351,7 +351,7 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
 
     def test_ui_test_target_allows_only_local_networking_for_the_otp_bridge(self) -> None:
         project = (ROOT / "project.yml").read_text(encoding="utf-8")
-        target = project.split("  CallRecorderAppUITests:", 1)[1].split("\\nschemes:", 1)[0]
+        target = project.split("  CallRecorderAppUITests:", 1)[1].split("\nschemes:", 1)[0]
         self.assertIn("NSAllowsLocalNetworking: true", target)
         self.assertNotIn("NSAllowsArbitraryLoads: true", target)
 
