@@ -402,6 +402,15 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertIn('BRIDGE_HOST="127.0.0.1"', script)
         self.assertIn("trap cleanup_otp_bridge EXIT", script)
 
+    def test_live_otp_ui_test_is_skipped_only_outside_dedicated_product_e2e(self) -> None:
+        ui_test = (ROOT / "Apps/CallRecorderApp/UITests/GhifLocalProductE2ETests.swift").read_text(encoding="utf-8")
+        runner = (ROOT / "scripts/ios/run_ghif_product_e2e.sh").read_text(encoding="utf-8")
+        preflight = (ROOT / ".github/workflows/release-preflight.yml").read_text(encoding="utf-8")
+        self.assertIn('ProcessInfo.processInfo.environment["GHIF_LOCAL_PRODUCT_E2E_REQUIRED"] == "1"', ui_test)
+        self.assertIn("throw XCTSkip(", ui_test)
+        self.assertIn("GHIF_LOCAL_PRODUCT_E2E_REQUIRED=1 xcodebuild", runner)
+        self.assertNotIn("GHIF_LOCAL_PRODUCT_E2E_REQUIRED", preflight)
+
     def test_ghif_retry_uploads_are_complete_protected_and_excluded_from_backup(self) -> None:
         source = (ROOT / "Apps/CallRecorderApp/Sources/GhifAccountSettingsView.swift").read_text(encoding="utf-8")
         self.assertIn("try protectPendingUploadFile(uploadURL)", source)
