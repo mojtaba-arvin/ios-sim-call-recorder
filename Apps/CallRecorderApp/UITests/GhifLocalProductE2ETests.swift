@@ -23,11 +23,14 @@ final class GhifLocalProductE2ETests: XCTestCase {
             forResource: "ghif-local-otp-bridge",
             withExtension: "json"
         ) else {
-            throw NSError(
-                domain: "GhifLocalProductE2E",
-                code: 1,
-                userInfo: [NSLocalizedDescriptionKey: "The just-in-time local OTP bridge configuration is missing."]
-            )
+            if ProcessInfo.processInfo.environment["GHIF_LOCAL_PRODUCT_E2E_REQUIRED"] == "1" {
+                throw NSError(
+                    domain: "GhifLocalProductE2E",
+                    code: 1,
+                    userInfo: [NSLocalizedDescriptionKey: "The just-in-time local OTP bridge configuration is missing."]
+                )
+            }
+            throw XCTSkip("The live Ghif OTP flow runs only in the dedicated Product E2E workflow.")
         }
         let config = try JSONDecoder().decode(
             GhifLocalOTPBridgeConfiguration.self,
