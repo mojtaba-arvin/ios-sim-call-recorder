@@ -132,6 +132,15 @@ jobs:
         result = self.run_validator(workflow, filename="branch-name-enforcement.yml")
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_branch_name_contents_exception_does_not_apply_to_other_workflows(self) -> None:
+        workflow = self.valid_workflow().replace(
+            "    runs-on: ubuntu-latest",
+            "    permissions:\\n      contents: write\\n    runs-on: ubuntu-latest",
+        )
+        result = self.run_validator(workflow, filename="other.yml")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("write permission (contents)", result.stderr)
+
     def test_rejects_unpinned_actions(self) -> None:
         workflow = self.valid_workflow().replace(
             f"actions/checkout@{VALID_ACTION_SHA}",
