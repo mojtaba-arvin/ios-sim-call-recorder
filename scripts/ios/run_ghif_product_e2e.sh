@@ -20,21 +20,32 @@ RESULT_BUNDLE="${RESULT_BUNDLE:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/GhifIOSProductE2
 
 export SIMULATOR_NAME DERIVED_DATA_PATH RESULT_BUNDLE
 
+READINESS_TIMEOUT_SECONDS="${GHIF_API_READINESS_TIMEOUT_SECONDS:-300}"
+if ! [[ "$READINESS_TIMEOUT_SECONDS" =~ ^[0-9]+$ ]] || (( READINESS_TIMEOUT_SECONDS < 30 || READINESS_TIMEOUT_SECONDS > 900 )); then
+  echo "GHIF_API_READINESS_TIMEOUT_SECONDS must be an integer between 30 and 900." >&2
+  exit 2
+fi
+
 LIVENESS_STATUS="000"
 READINESS_STATUS="000"
-for attempt in {1..10}; do
-  LIVENESS_STATUS="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 1 "$GHIF_API_BASE_URL/healthz" || true)"
-  READINESS_STATUS="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 1 "$GHIF_API_BASE_URL/readyz" || true)"
-  if [[ "$READINESS_STATUS" == "200" ]]; then
-    echo "GHif API readiness confirmed (attempt=$attempt, healthz_http=$LIVENESS_STATUS, readyz_http=$READINESS_STATUS)."
-    break
+READINESS_STARTED="$SECONDS"
+READINESS_ATTEMPT=0
+while (( SECONDS - READINESS_STARTED < READINESS_TIMEOUT_SECONDS )); do
+  READINESS_ATTEMPT=$((READINESS_ATTEMPT + 1))
+  LIVENESS_STATUS="$(curl --silent --output /dev/null --write-out '%{http_code}' --connect-timeout 2 --max-time 5 "$GHIF_API_BASE_URL/healthz" || true)"
+  if [[ "$LIVENESS_STATUS" == "200" ]]; then
+    READINESS_STATUS="$(curl --silent --output /dev/null --write-out '%{http_code}' --connect-timeout 2 --max-time 18 "$GHIF_API_BASE_URL/readyz" || true)"
+    if [[ "$READINESS_STATUS" == "200" ]]; then
+      READINESS_ELAPSED=$((SECONDS - READINESS_STARTED))
+      echo "GHif API readiness confirmed (attempt=$READINESS_ATTEMPT, elapsed_seconds=$READINESS_ELAPSED, healthz_http=$LIVENESS_STATUS, readyz_http=$READINESS_STATUS)."
+      break
+    fi
   fi
-  if [[ "$attempt" -lt 10 ]]; then
-    sleep 1
-  fi
+  sleep 2
 done
+READINESS_ELAPSED=$((SECONDS - READINESS_STARTED))
 if [[ "$READINESS_STATUS" != "200" ]]; then
-  echo "GHif API readiness failed after 10 bounded attempts (healthz_http=$LIVENESS_STATUS, readyz_http=$READINESS_STATUS)." >&2
+  echo "GHif API readiness failed after ${READINESS_ELAPSED}s and ${READINESS_ATTEMPT} bounded attempts (timeout=${READINESS_TIMEOUT_SECONDS}s, healthz_http=$LIVENESS_STATUS, readyz_http=$READINESS_STATUS)." >&2
   exit 2
 fi
 if [[ ! -s Apps/CallRecorderApp/Resources/LiveE2E/ghif-local-sample.wav ]]; then
@@ -74,7 +85,7 @@ GHIF_OTP_HTTP_TIMEOUT_SECONDS="${GHIF_OTP_HTTP_TIMEOUT_SECONDS:-90}" \
 GHIF_OTP_DOCKER_EXEC_TIMEOUT_SECONDS="${GHIF_OTP_DOCKER_EXEC_TIMEOUT_SECONDS:-60}" \
 GHIF_OTP_DOCKER_EXEC_ATTEMPTS="${GHIF_OTP_DOCKER_EXEC_ATTEMPTS:-2}" \
 GHIF_OTP_DOCKER_EXEC_RETRY_DELAY_SECONDS="${GHIF_OTP_DOCKER_EXEC_RETRY_DELAY_SECONDS:-2}" \
-  python3 scripts/ios/ghif_local_otp_bridge.py > "$BRIDGE_LOG" 2>&1 &
+  python3 -u scripts/ios/ghif_local_otp_bridge.py > "$BRIDGE_LOG" 2>&1 &
 BRIDGE_PID=$!
 cleanup_otp_bridge() {
   if [[ -n "${BRIDGE_PID:-}" ]]; then
@@ -82,18 +93,37 @@ cleanup_otp_bridge() {
     wait "$BRIDGE_PID" 2>/dev/null || true
   fi
 }
+report_otp_bridge_startup_failure() {
+  local reason="$1"
+  echo "$reason" >&2
+  if [[ -s "$BRIDGE_LOG" ]]; then
+    echo "OTP bridge startup diagnostics follow; the workflow sanitizes this output before upload." >&2
+    cat "$BRIDGE_LOG" >&2
+  else
+    echo "OTP bridge process emitted no startup diagnostics." >&2
+  fi
+}
 trap cleanup_otp_bridge EXIT
 
 BRIDGE_HEALTH_STATUS="000"
-for attempt in {1..10}; do
+for attempt in {1..30}; do
   BRIDGE_HEALTH_STATUS="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 1 "http://$BRIDGE_HOST:$BRIDGE_PORT/healthz" || true)"
   if [[ "$BRIDGE_HEALTH_STATUS" == "200" ]]; then
+    echo "Loopback-only GHif OTP fixture bridge readiness confirmed (attempt=$attempt)."
     break
   fi
-  sleep 1
+  if ! kill -0 "$BRIDGE_PID" 2>/dev/null; then
+    BRIDGE_EXIT_STATUS=0
+    wait "$BRIDGE_PID" || BRIDGE_EXIT_STATUS=$?
+    report_otp_bridge_startup_failure "The GHif OTP fixture bridge exited during startup (exit_status=$BRIDGE_EXIT_STATUS)."
+    exit 2
+  fi
+  if [[ "$attempt" -lt 30 ]]; then
+    sleep 1
+  fi
 done
 if [[ "$BRIDGE_HEALTH_STATUS" != "200" ]]; then
-  echo "The loopback-only GHif OTP fixture bridge did not become ready." >&2
+  report_otp_bridge_startup_failure "The loopback-only GHif OTP fixture bridge did not become ready after 30 bounded attempts (last_http_status=$BRIDGE_HEALTH_STATUS)."
   exit 2
 fi
 
