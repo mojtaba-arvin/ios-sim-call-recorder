@@ -27,6 +27,24 @@ class TerraformPlanOnlyScriptTests(unittest.TestCase):
         self.assertTrue(commands)
         self.assertFalse(any(re.search(r"\b(apply|destroy)\b", line) for line in commands))
 
+    def test_provider_account_scope_and_recording_metrics_are_wired(self) -> None:
+        main = (ROOT / "infra" / "aws" / "main.tf").read_text(encoding="utf-8")
+        for resource in (
+            'aws_cloudwatch_log_metric_filter" "webhook_account_scope_rejected',
+            'aws_cloudwatch_log_metric_filter" "recording_ingestion_rejected_api',
+            'aws_cloudwatch_log_metric_filter" "recording_ingestion_rejected_retention',
+            'aws_cloudwatch_log_metric_filter" "recording_ingestion_retries_api',
+            'aws_cloudwatch_log_metric_filter" "recording_ingestion_retries_retention',
+            'aws_cloudwatch_metric_alarm" "webhook_account_scope_rejected',
+            'aws_cloudwatch_metric_alarm" "recording_ingestion_rejected',
+            'aws_cloudwatch_metric_alarm" "recording_ingestion_retries',
+        ):
+            self.assertIn(resource, main)
+        self.assertIn('"WebhookAccountScopeRejected"', main)
+        self.assertIn('"RecordingIngestionRejected"', main)
+        self.assertIn('"RecordingIngestionRetries"', main)
+        self.assertIn('title  = "Recording and retention outcomes"', main)
+
     def test_initialization_disables_remote_backend(self) -> None:
         script = SCRIPT.read_text(encoding="utf-8")
         self.assertIn("init -backend=false -input=false", script)

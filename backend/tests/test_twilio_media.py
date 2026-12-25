@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from providers.twilio.media import (
     MediaRejected, TwilioRecordingMediaIngestor, _TwilioS3RedirectHandler,
+    _emit_recording_ingestion_rejected, _emit_recording_ingestion_retry_scheduled,
 )
 
 from providers.twilio.media import analyze_dual_channel_wav
@@ -109,6 +110,23 @@ class DownloadRequestTests(unittest.TestCase):
                 self.make_ingestor(max_bytes=1024)._download("RE" + "b" * 32)
         self.assertEqual(caught.exception.code, "media_size_exceeded")
         self.assertEqual(caught.exception.byte_count, 1025)
+
+
+class RecordingIngestionTelemetryTests(unittest.TestCase):
+    def test_rejection_metric_logs_only_a_bounded_stable_category(self):
+        with self.assertLogs("providers.twilio.media", level="WARNING") as captured:
+            _emit_recording_ingestion_rejected("media_size_exceeded")
+            _emit_recording_ingestion_rejected("RE" + "a" * 32)
+        self.assertIn("recording_ingestion_rejected error_code=media_size_exceeded", captured.output[0])
+        self.assertIn("recording_ingestion_error_code_invalid", captured.output[1])
+        self.assertNotIn("RE" + "a" * 32, "\\n".join(captured.output))
+
+    def test_retry_metric_logs_exception_type_without_provider_error_text(self):
+        with self.assertLogs("providers.twilio.media", level="WARNING") as captured:
+            _emit_recording_ingestion_retry_scheduled(RuntimeError("private media URL and credential"))
+        self.assertIn("recording_ingestion_retry_scheduled error_type=RuntimeError", captured.output[0])
+        self.assertNotIn("private media URL", captured.output[0])
+        self.assertNotIn("credential", captured.output[0])
 
 
 class DualChannelAnalysisTests(unittest.TestCase):
