@@ -59,8 +59,9 @@ boundary and is not governed by these tenant API buckets.
 
 The ASGI factory is asgi:create_app. With TWILIO_ENABLED=false it exposes only the session API. Enabling Twilio requires all of the following to be injected from a secret manager:
 
-- TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN.
-- TWILIO_PROVIDER_ACCOUNT_ID and TWILIO_FROM_NUMBER.
+- `TWILIO_ACCOUNT_SID`, `TWILIO_PROVIDER_ACCOUNT_ID` and `TWILIO_FROM_NUMBER`.
+- `TWILIO_API_KEY` and `TWILIO_API_SECRET` for all Twilio REST requests in the API, outbox worker and retention worker. REST authentication must never use an Account Auth Token.
+- `TWILIO_AUTH_TOKENS_JSON` for webhook signature validation: a JSON array containing one active Auth Token or at most two during the bounded rotation overlap. `TWILIO_AUTH_TOKEN` is a legacy single-token compatibility input for local development only; the ECS task definitions do not inject it.
 - TWILIO_PUBLIC_ORIGIN (canonical public HTTPS origin).
 - TWILIO_CONSENT_POLICY_VERSION and TWILIO_CONSENT_DISCLOSURE (exact counsel-approved text).
 - PARTICIPANT_ADDRESS_KEY_HEX (32 random bytes encoded as 64 hex characters).
@@ -68,6 +69,8 @@ The ASGI factory is asgi:create_app. With TWILIO_ENABLED=false it exposes only t
 - BRIDGE_API_TOKEN_HASHES and DATABASE_URL (or split DATABASE_HOST/PORT/NAME/USER/PASSWORD settings).
 
 The standalone worker entry point is python worker_main.py. The retention service entry point is python retention_main.py. Compose exposes these only through its opt-in provider profile. Never use a personal production Twilio account for development.
+
+Credential ownership, 90-day rotation policy, bounded token overlap, emergency revocation, rollback and sanitized evidence are documented in [Twilio credential rotation](../docs/operations/twilio-credential-rotation.md).
 
 ## Live-account acceptance
 
