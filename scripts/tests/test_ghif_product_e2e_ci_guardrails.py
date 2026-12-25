@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import plistlib
 import re
 import runpy
 import subprocess
@@ -98,6 +99,11 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
             "path: Apps/CallRecorderApp/Resources/LiveE2E", 1
         )[1].split(chr(10), 2)[1]
         self.assertIn("optional: true", live_e2e_entry)
+        self.assertIn("path: Apps/CallRecorderApp/UITests/Info.plist", project)
+        info_plist = ROOT / "Apps/CallRecorderApp/UITests/Info.plist"
+        self.assertTrue(info_plist.is_file())
+        with info_plist.open("rb") as handle:
+            plistlib.load(handle)
         self.assertNotIn("Apps/CallRecorderApp/Resources/ghif-local-sample.wav", project)
         self.assertIn('timeout-minutes: 8', workflow)
 
