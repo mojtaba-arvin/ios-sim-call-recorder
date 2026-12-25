@@ -96,7 +96,7 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         project = (ROOT / "project.yml").read_text(encoding="utf-8")
         live_e2e_entry = project.split(
             "path: Apps/CallRecorderApp/Resources/LiveE2E", 1
-        )[1].split("\\n", 2)[1]
+        )[1].split(chr(10), 2)[1]
         self.assertIn("optional: true", live_e2e_entry)
         self.assertNotIn("Apps/CallRecorderApp/Resources/ghif-local-sample.wav", project)
         self.assertIn('timeout-minutes: 8', workflow)
