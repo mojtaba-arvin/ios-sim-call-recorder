@@ -123,6 +123,15 @@ jobs:
         result = self.run_validator(workflow, filename="bootstrap-cancel-closed-pr-runs.yml")
         self.assertEqual(result.returncode, 0, result.stderr)
 
+
+    def test_accepts_branch_name_enforcement_contents_write_exception(self) -> None:
+        workflow = self.valid_workflow().replace(
+            "    runs-on: ubuntu-latest",
+            "    permissions:\n      contents: write\n    runs-on: ubuntu-latest",
+        )
+        result = self.run_validator(workflow, filename="branch-name-enforcement.yml")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_rejects_unpinned_actions(self) -> None:
         workflow = self.valid_workflow().replace(
             f"actions/checkout@{VALID_ACTION_SHA}",
