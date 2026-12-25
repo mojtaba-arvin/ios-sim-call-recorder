@@ -13,6 +13,7 @@ from unittest.mock import Mock, patch
 from scripts.ios import prepare_ghif_product_backend as prepare
 from scripts.ios import run_ghif_product_backend as backend
 from scripts.ios import start_ghif_product_backend as starter
+from scripts.ios import ghif_local_otp_bridge as otp_bridge
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -78,11 +79,21 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertIn("ghif-docker-before-start.log", workflow)
         self.assertIn("ghif-docker-before-otp.log", workflow)
         self.assertIn("ghif-docker-after-otp.log", workflow)
-        self.assertIn("prepare_ghif_local_otp_fixture.py", workflow)
-        self.assertIn('GHIF_OTP_HTTP_TIMEOUT_SECONDS: "90"', workflow)
-        self.assertIn('GHIF_OTP_DOCKER_EXEC_TIMEOUT_SECONDS: "60"', workflow)
-        self.assertIn('GHIF_OTP_DOCKER_EXEC_ATTEMPTS: "3"', workflow)
-        self.assertIn("timeout-minutes: 8", workflow)
+        run_script = (ROOT / "scripts/ios/run_ghif_product_e2e.sh").read_text(encoding="utf-8")
+        bridge_script = (ROOT / "scripts/ios/ghif_local_otp_bridge.py").read_text(encoding="utf-8")
+        self.assertIn("ghif_local_otp_bridge.py", run_script)
+        self.assertIn("GHIF_LOCAL_OTP_BRIDGE_TOKEN", run_script)
+        self.assertIn("ghif-local-otp-bridge.json", run_script)
+        self.assertIn("GHIF_LOCAL_PHONE", run_script)
+        self.assertIn("hmac.compare_digest", bridge_script)
+        self.assertIn("request_challenge", bridge_script)
+        self.assertIn("read_local_otp", bridge_script)
+        self.assertIn("write_fixture", bridge_script)
+        self.assertNotIn("Create a disposable real GHif OTP challenge", workflow)
+        self.assertNotIn("Stage fresh OTP fixture in the built UI-test bundle", workflow)
+        self.assertIn("Capture Docker Desktop state after OTP-backed E2E", workflow)
+        self.assertIn("ghif-local-otp-bridge.log", workflow)
+        self.assertIn('timeout-minutes: 8', workflow)
 
     def test_attested_voxpipe_image_loading_is_bounded_and_preserves_verification(self) -> None:
         workflow = (ROOT / ".github/workflows/ghif-product-e2e.yml").read_text(encoding="utf-8")
@@ -340,6 +351,25 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
             self.assertIn("180 seconds", (ghif / "compose.yaml").read_text(encoding="utf-8"))
 
 
+    def test_otp_bridge_is_loopback_only_and_issues_one_fixture_on_demand(self) -> None:
+        self.assertEqual(otp_bridge.validate_host("127.0.0.1"), "127.0.0.1")
+        with self.assertRaises(SystemExit):
+            otp_bridge.validate_host("0.0.0.0")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            ghif_dir = root / "ghif"
+            ghif_dir.mkdir()
+            fixture_path = root / "fixture.json"
+            with patch.object(otp_bridge, "request_challenge", return_value="challenge-123") as request:
+                with patch.object(otp_bridge, "read_local_otp", return_value="123456") as read:
+                    with patch.object(otp_bridge, "write_fixture") as write:
+                        fixture = otp_bridge.issue_fixture("+12025550123", ghif_dir, fixture_path)
+            self.assertEqual(fixture["challenge_id"], "challenge-123")
+            self.assertEqual(fixture["otp"], "123456")
+            request.assert_called_once_with("+12025550123", timeout_seconds=90)
+            read.assert_called_once_with(cwd=ghif_dir, timeout_seconds=60, attempts=2, retry_delay_seconds=2)
+            write.assert_called_once_with(fixture_path, "challenge-123", "123456", "+12025550123")
+
     def test_native_product_e2e_readiness_and_xcresult_metadata_are_reported(self) -> None:
         script = (ROOT / "scripts/ios/run_ghif_product_e2e.sh").read_text(encoding="utf-8")
         self.assertIn('for attempt in {1..10}; do', script)
@@ -355,6 +385,10 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertIn("xcrun xcresulttool version || true", script)
         self.assertIn('xcodebuild_status=$?', script)
         self.assertIn('if [[ "$xcodebuild_status" -ne 0 ]]; then', script)
+        self.assertIn("ghif-local-otp-bridge.json", script)
+        self.assertIn("ghif_local_otp_bridge.py", script)
+        self.assertIn('BRIDGE_HOST="127.0.0.1"', script)
+        self.assertIn("trap cleanup_otp_bridge EXIT", script)
 
     def test_ghif_retry_uploads_are_complete_protected_and_excluded_from_backup(self) -> None:
         source = (ROOT / "Apps/CallRecorderApp/Sources/GhifAccountSettingsView.swift").read_text(encoding="utf-8")

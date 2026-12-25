@@ -20,6 +20,7 @@ on:
       - "Packages/GhifMobileClient/Sources/**"
       - "project.yml"
       - "scripts/ios/**"
+      - "scripts/tests/test_ghif_product_e2e_ci*.py"
 
 permissions:
   contents: read
