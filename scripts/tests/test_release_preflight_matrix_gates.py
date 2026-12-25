@@ -76,5 +76,14 @@ class StableMatrixCheckTests(unittest.TestCase):
         self.assertIn('path=="scripts/classify_ci.py"', classifier)
 
 
+    def test_swift_core_uses_conditional_runner_and_keeps_stable_check_name(self) -> None:
+        block = job_block(self.workflow, "swift-core")
+        self.assertIn("name: swift-core", block)
+        self.assertNotRegex(block, r"(?m)^    if:")
+        self.assertIn("runs-on: ${{ needs.classify.outputs.swift_ci == 'true' && 'macos-15' || 'ubuntu-latest' }}", block)
+        self.assertIn("if: needs.classify.outputs.swift_ci != 'true'", block)
+        self.assertIn("if: needs.classify.outputs.swift_ci == 'true'", block)
+
+
 if __name__ == "__main__":
     unittest.main()
