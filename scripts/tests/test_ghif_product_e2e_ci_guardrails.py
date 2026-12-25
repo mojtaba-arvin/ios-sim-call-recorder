@@ -94,10 +94,10 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertIn("Capture Docker Desktop state after OTP-backed E2E", workflow)
         self.assertIn("ghif-local-otp-bridge.log", workflow)
         project = (ROOT / "project.yml").read_text(encoding="utf-8")
-        self.assertRegex(
-            project,
-            r"path: Apps/CallRecorderApp/Resources/LiveE2E\\n\\s+optional: true",
-        )
+        live_e2e_entry = project.split(
+            "path: Apps/CallRecorderApp/Resources/LiveE2E", 1
+        )[1].split("\\n", 2)[1]
+        self.assertIn("optional: true", live_e2e_entry)
         self.assertNotIn("Apps/CallRecorderApp/Resources/ghif-local-sample.wav", project)
         self.assertIn('timeout-minutes: 8', workflow)
 
