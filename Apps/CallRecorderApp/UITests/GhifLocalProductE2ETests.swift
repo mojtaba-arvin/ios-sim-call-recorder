@@ -1,11 +1,11 @@
 import XCTest
 
-private struct GhifLocalOTPBridgeConfiguration: Decodable {
+private struct GhifLocalOTPBridgeConfiguration: Decodable, Sendable {
     let url: String
     let token: String
 }
 
-private struct GhifLocalAuthFixture: Decodable {
+private struct GhifLocalAuthFixture: Decodable, Sendable {
     let challengeID: String
     let otp: String
     let phone: String
@@ -70,6 +70,7 @@ final class GhifLocalProductE2ETests: XCTestCase {
         return fixture
     }
 
+    @MainActor
     private func openGhifAccount(in app: XCUIApplication) {
         let settings = app.buttons["library.retentionSettingsButton"]
         XCTAssertTrue(settings.waitForExistence(timeout: 10), app.debugDescription)
@@ -82,9 +83,14 @@ final class GhifLocalProductE2ETests: XCTestCase {
     }
 
     func testNativeSimulatorUploadsRealVoxPipeAudioAndRestoresTranscriptAfterRestart() async throws {
-        // The real five-minute GHif OTP is created only after XCTest has started.
+        // Fetch the short-lived fixture off the UI actor; XCTest UI work is isolated below.
         let fixture = try await loadLocalAuthFixture()
+        try await runProductFlow(with: fixture)
+    }
 
+    @MainActor
+    private func runProductFlow(with fixture: GhifLocalAuthFixture) throws {
+        // The real five-minute GHif OTP is created only after XCTest has started.
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing", "--ghif-live-product-e2e"]
         app.launchEnvironment["GHIF_LOCAL_CHALLENGE_ID"] = fixture.challengeID
