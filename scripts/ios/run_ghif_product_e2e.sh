@@ -117,7 +117,7 @@ fi
 rm -rf "$RESULT_BUNDLE"
 mkdir -p "$(dirname "$RESULT_BUNDLE")"
 set +e
-xcodebuild -quiet \
+GHIF_LOCAL_PRODUCT_E2E_REQUIRED=1 xcodebuild -quiet \
   -project CallRecorder.xcodeproj \
   -scheme Ghif \
   -configuration "Ghif Debug" \
