@@ -170,6 +170,7 @@ targets:
     dependencies:
       - target: CallRecorderApp
     info:
+      path: Apps/CallRecorderApp/UITests/Info.plist
       properties:
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
