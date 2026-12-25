@@ -357,8 +357,8 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
 
     def test_native_product_e2e_readiness_and_xcresult_metadata_are_reported(self) -> None:
         script = (ROOT / "scripts/ios/run_ghif_product_e2e.sh").read_text(encoding="utf-8")
-        self.assertIn('GHIF_API_READINESS_TIMEOUT_SECONDS:-180', script)
-        self.assertIn('READINESS_TIMEOUT_SECONDS < 30 || READINESS_TIMEOUT_SECONDS > 600', script)
+        self.assertIn('GHIF_API_READINESS_TIMEOUT_SECONDS:-300', script)
+        self.assertIn('READINESS_TIMEOUT_SECONDS < 30 || READINESS_TIMEOUT_SECONDS > 900', script)
         self.assertIn('while (( SECONDS - READINESS_STARTED < READINESS_TIMEOUT_SECONDS )); do', script)
         self.assertIn('--connect-timeout 2 --max-time 5', script)
         self.assertIn('--connect-timeout 2 --max-time 18', script)
