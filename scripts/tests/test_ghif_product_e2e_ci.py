@@ -417,6 +417,13 @@ class LocalOTPFixtureTests(unittest.TestCase):
             otp.read_local_otp(Path("/tmp/ghif"), run=runner, sleep=Mock())
         runner.assert_called_once()
 
+    def test_bridge_rejects_non_loopback_bind_addresses(self) -> None:
+        self.assertEqual(bridge.validate_host("127.0.0.1"), "127.0.0.1")
+        with self.assertRaises(SystemExit):
+            bridge.validate_host("0.0.0.0")
+        with self.assertRaises(SystemExit):
+            bridge.validate_host("::")
+
     def test_bridge_issues_fixture_on_demand_and_persists_it_privately(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

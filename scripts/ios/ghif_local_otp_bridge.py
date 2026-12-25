@@ -32,6 +32,12 @@ def setting(name: str, default: int, minimum: int = 1, maximum: int = 600) -> in
     return value
 
 
+def validate_host(host: str) -> str:
+    if host != "127.0.0.1":
+        raise SystemExit("GHif OTP bridge must bind exclusively to 127.0.0.1.")
+    return host
+
+
 def issue_fixture(
     phone: str,
     ghif_dir: Path,
@@ -140,9 +146,7 @@ class OTPBridgeServer(ThreadingHTTPServer):
 
 
 def main() -> int:
-    host = os.environ.get("GHIF_LOCAL_OTP_BRIDGE_HOST", "127.0.0.1")
-    if host != "127.0.0.1":
-        raise SystemExit("GHif OTP bridge must bind exclusively to 127.0.0.1.")
+    host = validate_host(os.environ.get("GHIF_LOCAL_OTP_BRIDGE_HOST", "127.0.0.1"))
     port = setting("GHIF_LOCAL_OTP_BRIDGE_PORT", 8765, minimum=1024, maximum=65535)
     token = os.environ.get("GHIF_LOCAL_OTP_BRIDGE_TOKEN", "")
     if len(token) < 32:
