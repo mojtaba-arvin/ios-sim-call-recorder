@@ -15,7 +15,7 @@
 
 ### Live branch inventory
 
-Eight refs were observed: `main` plus seven non-default branches.
+Nine refs were observed: `main` plus eight non-default branches, including this temporary documentation PR branch.
 
 | Branch | SHA | Relationship | Lifecycle |
 |---|---|---|---|
@@ -27,6 +27,7 @@ Eight refs were observed: `main` plus seven non-default branches.
 | `fix/issue-346-swift-core-skip-runner` | `38c955afa2453bb1a0e35f573cc453f522ebbeaa` | Draft PR #346 | Preserve; parent-first. |
 | `fix/issue-318-docker-daemon-boundary-diagnostics` | `8638b8a0797bcac7f3fd0add0d909532ce621a3f` | Superseded PR #318 | Preserve until #349 merge and exact preservation proof. |
 | `ci/issue-319-bound-voxpipe-image-loading` | `579bc3c8b5f7b5630295819afe4ee4903f80afcd` | Issue #319 | Preserve until #349 merge and exact preservation proof. |
+| `docs/issue-355-reconcile-live-roadmap` | `c53e2f25235ed05e18ade346394db8d62e7092a8` | PR #356 / Issue #355 | Temporary roadmap refresh; allow normal checks/merge, then verify automatic branch deletion. |
 
 No non-default branch is safe to delete now. All active PR branches remain live, and #315/#318/#319 require exact tree-preservation evidence after #349 merges. Use Gateway GH-005 only, with exact branch/default SHAs and read-after-delete verification.
 
