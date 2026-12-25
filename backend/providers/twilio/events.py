@@ -28,6 +28,10 @@ class TwilioEventDecodeError(ValueError):
     """A signed request is not a supported, well-formed Twilio callback."""
 
 
+class ProviderAccountScopeMismatch(TwilioEventDecodeError):
+    """A validly signed callback names a different configured Twilio account."""
+
+
 class TwilioWebhookEventDecoder:
     """Decode consent, Conference and Recording callbacks for one Twilio account.
 
@@ -72,7 +76,7 @@ class TwilioWebhookEventDecoder:
         fields = self._single_value_fields(request.form_parameters)
         supplied_account = fields.get("AccountSid", "")
         if not hmac.compare_digest(supplied_account, self._account_sid):
-            raise TwilioEventDecodeError("Twilio account does not match configured account")
+            raise ProviderAccountScopeMismatch("Twilio account does not match configured account")
 
         route = urlsplit(request.public_url).path.rstrip("/").rsplit("/", 1)[-1]
         call_sid = fields.get("CallSid") or None

@@ -37,6 +37,21 @@ _MAX_MEDIA_BYTES = 500 * 1024 * 1024
 logger = logging.getLogger(__name__)
 
 
+def _emit_recording_ingestion_rejected(error_code: str) -> None:
+    """Emit a stable, identifier-free category for a rejected recording."""
+    if not isinstance(error_code, str) or re.fullmatch(r"[a-z0-9_.-]{1,64}", error_code) is None:
+        error_code = "recording_ingestion_error_code_invalid"
+    logger.warning("recording_ingestion_rejected error_code=%s", error_code)
+
+
+def _emit_recording_ingestion_retry_scheduled(exc: Exception) -> None:
+    """Emit only the exception class, never provider URLs or exception text."""
+    error_type = type(exc).__name__
+    if re.fullmatch(r"[A-Za-z0-9_.]{1,80}", error_type) is None:
+        error_type = "UnknownError"
+    logger.warning("recording_ingestion_retry_scheduled error_type=%s", error_type)
+
+
 def _validate_s3_redirect_url(url: str) -> None:
     """Allow only HTTPS S3 media redirects, never arbitrary redirect targets."""
     try:
@@ -296,6 +311,7 @@ class TwilioRecordingMediaIngestor:
                     channels=None, activity=[], channel_map=[], state="rejected",
                     validation_error=rejected.code,
                 )
+                _emit_recording_ingestion_rejected(rejected.code)
                 return
             metadata = validate_wav(source, max_bytes=self.max_bytes)
             participants = self.resolver.expected_participants(session_id)
@@ -312,6 +328,7 @@ class TwilioRecordingMediaIngestor:
                     activity=[], channel_map=[], state="rejected",
                     validation_error="dual_channel_verification_failed",
                 )
+                _emit_recording_ingestion_rejected("dual_channel_verification_failed")
                 return
             self._mark_upload_started(recording_sid, claim_token)
             stored = self.object_store.put_wav(
@@ -335,6 +352,7 @@ class TwilioRecordingMediaIngestor:
                 duration=None, sample_rate=None, channels=None, activity=[],
                 channel_map=[], state="rejected", validation_error=rejected.code,
             )
+            _emit_recording_ingestion_rejected(rejected.code)
         except Exception as exc:
             self._schedule_retry(recording_sid, claim_token, exc)
             raise
@@ -491,6 +509,8 @@ class TwilioRecordingMediaIngestor:
                          AND provider_recording_sid=%s AND claim_token=%s""",
                     (type(exc).__name__[:80], self.provider_account_id, recording_sid, UUID(claim_token)),
                 )
+                if cur.rowcount == 1:
+                    _emit_recording_ingestion_retry_scheduled(exc)
 
     def recover_once(self, *, limit: int = 25) -> int:
         """Reclaim expired leases and due retries without a new provider callback."""
