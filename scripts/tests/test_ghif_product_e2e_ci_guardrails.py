@@ -401,6 +401,13 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertIn("ghif_local_otp_bridge.py", script)
         self.assertIn('BRIDGE_HOST="127.0.0.1"', script)
         self.assertIn("trap cleanup_otp_bridge EXIT", script)
+        self.assertIn("python3 -u scripts/ios/ghif_local_otp_bridge.py", script)
+        self.assertIn("for attempt in {1..30}; do", script)
+        self.assertIn('kill -0 "$BRIDGE_PID"', script)
+        self.assertIn("OTP bridge exited during startup", script)
+        self.assertIn("No startup diagnostics", script)
+        self.assertIn('cat "$BRIDGE_LOG"', script)
+        self.assertIn("after 30 bounded attempts", script)
 
     def test_live_otp_ui_test_is_skipped_only_outside_dedicated_product_e2e(self) -> None:
         ui_test = (ROOT / "Apps/CallRecorderApp/UITests/GhifLocalProductE2ETests.swift").read_text(encoding="utf-8")
