@@ -74,7 +74,7 @@ GHIF_OTP_HTTP_TIMEOUT_SECONDS="${GHIF_OTP_HTTP_TIMEOUT_SECONDS:-90}" \
 GHIF_OTP_DOCKER_EXEC_TIMEOUT_SECONDS="${GHIF_OTP_DOCKER_EXEC_TIMEOUT_SECONDS:-60}" \
 GHIF_OTP_DOCKER_EXEC_ATTEMPTS="${GHIF_OTP_DOCKER_EXEC_ATTEMPTS:-2}" \
 GHIF_OTP_DOCKER_EXEC_RETRY_DELAY_SECONDS="${GHIF_OTP_DOCKER_EXEC_RETRY_DELAY_SECONDS:-2}" \
-  python3 scripts/ios/ghif_local_otp_bridge.py > "$BRIDGE_LOG" 2>&1 &
+  python3 -u scripts/ios/ghif_local_otp_bridge.py > "$BRIDGE_LOG" 2>&1 &
 BRIDGE_PID=$!
 cleanup_otp_bridge() {
   if [[ -n "${BRIDGE_PID:-}" ]]; then
@@ -82,18 +82,37 @@ cleanup_otp_bridge() {
     wait "$BRIDGE_PID" 2>/dev/null || true
   fi
 }
+report_otp_bridge_startup_failure() {
+  local reason="$1"
+  echo "$reason" >&2
+  if [[ -s "$BRIDGE_LOG" ]]; then
+    echo "OTP bridge startup diagnostics follow; the workflow sanitizes this output before upload." >&2
+    cat "$BRIDGE_LOG" >&2
+  else
+    echo "OTP bridge process emitted no startup diagnostics." >&2
+  fi
+}
 trap cleanup_otp_bridge EXIT
 
 BRIDGE_HEALTH_STATUS="000"
-for attempt in {1..10}; do
+for attempt in {1..30}; do
   BRIDGE_HEALTH_STATUS="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 1 "http://$BRIDGE_HOST:$BRIDGE_PORT/healthz" || true)"
   if [[ "$BRIDGE_HEALTH_STATUS" == "200" ]]; then
+    echo "Loopback-only GHif OTP fixture bridge readiness confirmed (attempt=$attempt)."
     break
   fi
-  sleep 1
+  if ! kill -0 "$BRIDGE_PID" 2>/dev/null; then
+    BRIDGE_EXIT_STATUS=0
+    wait "$BRIDGE_PID" || BRIDGE_EXIT_STATUS=$?
+    report_otp_bridge_startup_failure "The GHif OTP fixture bridge exited during startup (exit_status=$BRIDGE_EXIT_STATUS)."
+    exit 2
+  fi
+  if [[ "$attempt" -lt 30 ]]; then
+    sleep 1
+  fi
 done
 if [[ "$BRIDGE_HEALTH_STATUS" != "200" ]]; then
-  echo "The loopback-only GHif OTP fixture bridge did not become ready." >&2
+  report_otp_bridge_startup_failure "The loopback-only GHif OTP fixture bridge did not become ready after 30 bounded attempts (last_http_status=$BRIDGE_HEALTH_STATUS)."
   exit 2
 fi
 
