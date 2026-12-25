@@ -82,10 +82,11 @@ final class GhifLocalProductE2ETests: XCTestCase {
         account.tap()
     }
 
+    @MainActor
     func testNativeSimulatorUploadsRealVoxPipeAudioAndRestoresTranscriptAfterRestart() async throws {
         // Fetch the short-lived fixture off the UI actor; XCTest UI work is isolated below.
         let fixture = try await loadLocalAuthFixture()
-        try await runProductFlow(with: fixture)
+        try runProductFlow(with: fixture)
     }
 
     @MainActor
