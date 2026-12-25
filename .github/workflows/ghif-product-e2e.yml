@@ -441,6 +441,7 @@ jobs:
           GHIF_API_BASE_URL: http://127.0.0.1:8080
           GHIF_CLIENT_ID: ghif-ios-local
           GHIF_API_ALLOW_LOCAL_HTTP: "true"
+          GHIF_LOCAL_PHONE: "+12025550123"
           SIMULATOR_NAME: iPhone 16
           DERIVED_DATA_PATH: ${{ runner.temp }}/GhifIOSProductE2E
         run: bash scripts/ios/build_ghif_product_e2e.sh
@@ -450,35 +451,6 @@ jobs:
           RAW_LOG="$RUNNER_TEMP/ghif-docker-before-otp.raw.log"
           python3 scripts/ios/capture_ghif_product_e2e_diagnostics.py --phase before-otp --compose-dir "$GITHUB_WORKSPACE/ghif" --output "$RAW_LOG" || true
           python3 scripts/ios/sanitize_ghif_product_e2e_log.py --raw "$RAW_LOG" --fixture Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json --output "$RUNNER_TEMP/ghif-docker-before-otp.log" || rm -f "$RUNNER_TEMP/ghif-docker-before-otp.log"
-
-      - name: Create a disposable real GHif OTP challenge
-        timeout-minutes: 8
-        working-directory: ghif
-        env:
-          GHIF_LOCAL_PHONE: "+12025550123"
-          GHIF_OTP_HTTP_TIMEOUT_SECONDS: "90"
-          GHIF_OTP_DOCKER_EXEC_TIMEOUT_SECONDS: "60"
-          GHIF_OTP_DOCKER_EXEC_ATTEMPTS: "3"
-          GHIF_OTP_DOCKER_EXEC_RETRY_DELAY_SECONDS: "5"
-        run: python3 "$GITHUB_WORKSPACE/scripts/ios/prepare_ghif_local_otp_fixture.py"
-
-      - name: Capture Docker Desktop state immediately after OTP
-        if: always()
-        run: |
-          RAW_LOG="$RUNNER_TEMP/ghif-docker-after-otp.raw.log"
-          python3 scripts/ios/capture_ghif_product_e2e_diagnostics.py --phase after-otp --compose-dir "$GITHUB_WORKSPACE/ghif" --output "$RAW_LOG" || true
-          python3 scripts/ios/sanitize_ghif_product_e2e_log.py --raw "$RAW_LOG" --fixture Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json --output "$RUNNER_TEMP/ghif-docker-after-otp.log" || rm -f "$RUNNER_TEMP/ghif-docker-after-otp.log"
-
-      - name: Stage fresh OTP fixture in the built UI-test bundle
-        run: |
-          set -euo pipefail
-          TEST_BUNDLE="$(find "$RUNNER_TEMP/GhifIOSProductE2E/Build/Products" -type d -name "CallRecorderAppUITests.xctest" -print -quit)"
-          if [[ -z "$TEST_BUNDLE" ]]; then
-            echo "::error::The built CallRecorderApp UI-test bundle was not found."
-            exit 1
-          fi
-          cp Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json "$TEST_BUNDLE/ghif-local-auth.json"
-          chmod 600 "$TEST_BUNDLE/ghif-local-auth.json"
 
       - name: Run native iOS Simulator product E2E
         env:
@@ -509,7 +481,21 @@ jobs:
             --raw "$RAW_LOG" \
             --fixture Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json \
             --output "$SANITIZED_LOG"
+          if [ -f "$RUNNER_TEMP/ghif-local-otp-bridge.raw.log" ]; then
+            python3 scripts/ios/sanitize_ghif_product_e2e_log.py \
+              --raw "$RUNNER_TEMP/ghif-local-otp-bridge.raw.log" \
+              --fixture Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json \
+              --output "$RUNNER_TEMP/ghif-local-otp-bridge.log"
+          fi
           exit "$status"
+
+      - name: Capture Docker Desktop state after OTP-backed E2E
+        if: always()
+        timeout-minutes: 8
+        run: |
+          RAW_LOG="$RUNNER_TEMP/ghif-docker-after-otp.raw.log"
+          python3 scripts/ios/capture_ghif_product_e2e_diagnostics.py --phase after-otp --compose-dir "$GITHUB_WORKSPACE/ghif" --output "$RAW_LOG" || true
+          python3 scripts/ios/sanitize_ghif_product_e2e_log.py --raw "$RAW_LOG" --fixture Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json --output "$RUNNER_TEMP/ghif-docker-after-otp.log" || rm -f "$RUNNER_TEMP/ghif-docker-after-otp.log"
 
       - name: Capture bounded Docker diagnostics on failure
         if: failure()
@@ -536,6 +522,7 @@ jobs:
           path: |
             ${{ runner.temp }}/ghif-ios-product-e2e.log
             ${{ runner.temp }}/ghif-ios-worker-diagnostics.log
+            ${{ runner.temp }}/ghif-local-otp-bridge.log
             ${{ runner.temp }}/ghif-docker-before-start.log
             ${{ runner.temp }}/ghif-docker-before-otp.log
             ${{ runner.temp }}/ghif-docker-after-otp.log
@@ -566,7 +553,7 @@ jobs:
           rm -f Apps/CallRecorderApp/Resources/LiveE2E/ghif-local-sample.wav
           rm -f Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json
           rm -f "$RUNNER_TEMP/ghif-ios-product-e2e.raw.log"
-          rm -f "$RUNNER_TEMP/ghif-ios-worker-diagnostics.raw.log"
+          rm -f "$RUNNER_TEMP/ghif-ios-worker-diagnostics.raw.log" "$RUNNER_TEMP/ghif-local-otp-bridge.raw.log" "$RUNNER_TEMP/ghif-local-otp-bridge.log"
           rm -f "$RUNNER_TEMP/ghif-docker-before-start.raw.log" "$RUNNER_TEMP/ghif-docker-before-otp.raw.log" "$RUNNER_TEMP/ghif-docker-after-otp.raw.log"
           python3 - <<'PY'
           import os

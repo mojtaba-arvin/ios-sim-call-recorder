@@ -15,6 +15,7 @@ from scripts.ios import prepare_ghif_product_backend as prepare
 from scripts.ios import run_ghif_product_backend as backend
 from scripts.ios import start_ghif_product_backend as starter
 from scripts.ios import prepare_ghif_local_otp_fixture as otp
+from scripts.ios import ghif_local_otp_bridge as bridge
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -74,11 +75,21 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertIn("run_ghif_product_backend.py prepare", workflow)
         self.assertIn("run_ghif_product_backend.py start", workflow)
         self.assertIn("capture_ghif_product_e2e_diagnostics.py", workflow)
-        self.assertIn("prepare_ghif_local_otp_fixture.py", workflow)
-        self.assertIn('GHIF_OTP_HTTP_TIMEOUT_SECONDS: "90"', workflow)
-        self.assertIn('GHIF_OTP_DOCKER_EXEC_TIMEOUT_SECONDS: "60"', workflow)
-        self.assertIn('GHIF_OTP_DOCKER_EXEC_ATTEMPTS: "3"', workflow)
-        self.assertIn("timeout-minutes: 8", workflow)
+        run_script = (ROOT / "scripts/ios/run_ghif_product_e2e.sh").read_text(encoding="utf-8")
+        bridge_script = (ROOT / "scripts/ios/ghif_local_otp_bridge.py").read_text(encoding="utf-8")
+        self.assertIn("ghif_local_otp_bridge.py", run_script)
+        self.assertIn("GHIF_LOCAL_OTP_BRIDGE_TOKEN", run_script)
+        self.assertIn("ghif-local-otp-bridge.json", run_script)
+        self.assertIn("GHIF_LOCAL_PHONE", run_script)
+        self.assertIn("127.0.0.1", bridge_script)
+        self.assertIn("hmac.compare_digest", bridge_script)
+        self.assertIn("request_challenge", bridge_script)
+        self.assertIn("read_local_otp", bridge_script)
+        self.assertIn("write_fixture", bridge_script)
+        self.assertNotIn("Create a disposable real GHif OTP challenge", workflow)
+        self.assertNotIn("Stage fresh OTP fixture in the built UI-test bundle", workflow)
+        self.assertIn("Capture Docker Desktop state after OTP-backed E2E", workflow)
+        self.assertIn("ghif-local-otp-bridge.log", workflow)
 
     def test_attested_voxpipe_image_loading_is_bounded_and_preserves_verification(self) -> None:
         workflow = (ROOT / ".github/workflows/ghif-product-e2e.yml").read_text(encoding="utf-8")
@@ -338,6 +349,12 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
 
 
 
+    def test_ui_test_target_allows_only_local_networking_for_the_otp_bridge(self) -> None:
+        project = (ROOT / "project.yml").read_text(encoding="utf-8")
+        target = project.split("  CallRecorderAppUITests:", 1)[1].split("\\nschemes:", 1)[0]
+        self.assertIn("NSAllowsLocalNetworking: true", target)
+        self.assertNotIn("NSAllowsArbitraryLoads: true", target)
+
     def test_native_product_e2e_readiness_and_xcresult_metadata_are_reported(self) -> None:
         script = (ROOT / "scripts/ios/run_ghif_product_e2e.sh").read_text(encoding="utf-8")
         self.assertIn('for attempt in {1..10}; do', script)
@@ -399,6 +416,39 @@ class LocalOTPFixtureTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             otp.read_local_otp(Path("/tmp/ghif"), run=runner, sleep=Mock())
         runner.assert_called_once()
+
+    def test_bridge_issues_fixture_on_demand_and_persists_it_privately(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            ghif_dir = root / "ghif"
+            ghif_dir.mkdir()
+            fixture_path = root / "fixture.json"
+            with patch.object(bridge, "request_challenge", return_value="challenge-123") as request:
+                with patch.object(bridge, "read_local_otp", return_value="123456") as read:
+                    with patch.object(bridge, "write_fixture") as write:
+                        fixture = bridge.issue_fixture(
+                            "+12025550123",
+                            ghif_dir,
+                            fixture_path,
+                        )
+            self.assertEqual(fixture, {
+                "challenge_id": "challenge-123",
+                "otp": "123456",
+                "phone": "+12025550123",
+            })
+            request.assert_called_once_with("+12025550123", timeout_seconds=90)
+            read.assert_called_once_with(
+                cwd=ghif_dir,
+                timeout_seconds=60,
+                attempts=2,
+                retry_delay_seconds=2,
+            )
+            write.assert_called_once_with(
+                fixture_path,
+                "challenge-123",
+                "123456",
+                "+12025550123",
+            )
 
     def test_fixture_is_written_with_private_permissions(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

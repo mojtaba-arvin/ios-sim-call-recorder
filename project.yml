@@ -170,6 +170,10 @@ targets:
       - path: Apps/CallRecorderApp/UITests/Fixtures
     dependencies:
       - target: CallRecorderApp
+    info:
+      properties:
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mojtabaarvin.callrecorder.uitests

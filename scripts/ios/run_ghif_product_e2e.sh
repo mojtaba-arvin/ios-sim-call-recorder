@@ -13,6 +13,7 @@ GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER="${GHIF_REMOTE_VAULT_BACKGROUND_
 GHIF_BRAND_ID="${GHIF_BRAND_ID:-ghif}"
 GHIF_API_BASE_URL="${GHIF_API_BASE_URL:-http://127.0.0.1:8080}"
 GHIF_CLIENT_ID="${GHIF_CLIENT_ID:-ghif-ios-local}"
+GHIF_LOCAL_PHONE="${GHIF_LOCAL_PHONE:-+12025550123}"
 SIMULATOR_NAME="${SIMULATOR_NAME:-iPhone 16}"
 DERIVED_DATA_PATH="${DERIVED_DATA_PATH:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/GhifIOSProductE2E}"
 RESULT_BUNDLE="${RESULT_BUNDLE:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/GhifIOSProductE2E.xcresult}"
@@ -40,14 +41,59 @@ if [[ ! -s Apps/CallRecorderApp/Resources/LiveE2E/ghif-local-sample.wav ]]; then
   echo "The VoxPipe-generated WAV fixture is missing." >&2
   exit 2
 fi
-if [[ ! -s Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json ]]; then
-  echo "The fresh local OTP fixture is missing." >&2
+rm -f Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json
+
+TEST_BUNDLE="$(find "$DERIVED_DATA_PATH/Build/Products" -type d -name "CallRecorderAppUITests.xctest" -print -quit)"
+if [[ -z "$TEST_BUNDLE" ]]; then
+  echo "The built CallRecorderApp UI-test bundle was not found." >&2
   exit 2
 fi
 
-TEST_BUNDLE="$(find "$DERIVED_DATA_PATH/Build/Products" -type d -name "CallRecorderAppUITests.xctest" -print -quit)"
-if [[ -z "$TEST_BUNDLE" || ! -s "$TEST_BUNDLE/ghif-local-auth.json" ]]; then
-  echo "The fresh OTP fixture was not staged in the built UI-test bundle." >&2
+BRIDGE_HOST="127.0.0.1"
+BRIDGE_PORT="8765"
+BRIDGE_URL="http://$BRIDGE_HOST:$BRIDGE_PORT/fixture"
+BRIDGE_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+python3 - "$TEST_BUNDLE/ghif-local-otp-bridge.json" "$BRIDGE_URL" "$BRIDGE_TOKEN" <<'PY'
+import json
+import os
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+path.write_text(json.dumps({"url": sys.argv[2], "token": sys.argv[3]}) + "\\n", encoding="utf-8")
+path.chmod(0o600)
+PY
+
+BRIDGE_LOG="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/ghif-local-otp-bridge.raw.log"
+GHIF_LOCAL_OTP_BRIDGE_TOKEN="$BRIDGE_TOKEN" \
+GHIF_LOCAL_PHONE="$GHIF_LOCAL_PHONE" \
+GHIF_PRODUCT_GHIF_DIR="$ROOT/ghif" \
+GHIF_LOCAL_OTP_BRIDGE_HOST="$BRIDGE_HOST" \
+GHIF_LOCAL_OTP_BRIDGE_PORT="$BRIDGE_PORT" \
+GHIF_OTP_HTTP_TIMEOUT_SECONDS="${GHIF_OTP_HTTP_TIMEOUT_SECONDS:-90}" \
+GHIF_OTP_DOCKER_EXEC_TIMEOUT_SECONDS="${GHIF_OTP_DOCKER_EXEC_TIMEOUT_SECONDS:-60}" \
+GHIF_OTP_DOCKER_EXEC_ATTEMPTS="${GHIF_OTP_DOCKER_EXEC_ATTEMPTS:-2}" \
+GHIF_OTP_DOCKER_EXEC_RETRY_DELAY_SECONDS="${GHIF_OTP_DOCKER_EXEC_RETRY_DELAY_SECONDS:-2}" \
+  python3 scripts/ios/ghif_local_otp_bridge.py > "$BRIDGE_LOG" 2>&1 &
+BRIDGE_PID=$!
+cleanup_otp_bridge() {
+  if [[ -n "${BRIDGE_PID:-}" ]]; then
+    kill "$BRIDGE_PID" 2>/dev/null || true
+    wait "$BRIDGE_PID" 2>/dev/null || true
+  fi
+}
+trap cleanup_otp_bridge EXIT
+
+BRIDGE_HEALTH_STATUS="000"
+for attempt in {1..10}; do
+  BRIDGE_HEALTH_STATUS="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 1 "http://$BRIDGE_HOST:$BRIDGE_PORT/healthz" || true)"
+  if [[ "$BRIDGE_HEALTH_STATUS" == "200" ]]; then
+    break
+  fi
+  sleep 1
+done
+if [[ "$BRIDGE_HEALTH_STATUS" != "200" ]]; then
+  echo "The loopback-only GHif OTP fixture bridge did not become ready." >&2
   exit 2
 fi
 
