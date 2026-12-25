@@ -30,7 +30,28 @@ Never log command payloads, participant addresses, phone numbers, Twilio credent
 
 The source configuration now defines aggregate CloudWatch metrics for pending/leased/dead commands, oldest unfinished command age, deferred commands, unknown reconciliation outcomes, worker-cycle duration/failure/heartbeat, stable provider-command error categories, signed webhook outcomes and retention failures/retries. The operations dashboard visualizes queue health, dispatch/webhook outcomes and command age. The corresponding outbox/worker alarms are created only when the live provider path is explicitly enabled; notification delivery still requires an approved SNS destination and a verified subscription.
 
-The aggregate outbox health snapshot now includes the count of currently expired leases (leased rows whose lease deadline has passed), with a CloudWatch metric, dashboard series and threshold alarm. This is a point-in-time count, not a cumulative reclaim counter; it deliberately avoids exposing command identifiers. Remaining staging-observation extensions are age of unknown reconciliations, provider REST latency distribution and separate timeout/429/5xx rates, command execution duration compared with lease expiry, and consent-to-conference transition latency/failure taxonomy. Add these only with stable, privacy-safe event contracts and deterministic tests.
+The aggregate outbox health snapshot includes the count of currently expired leases (leased rows whose lease deadline has passed), with a CloudWatch metric, dashboard series and threshold alarm. This is a point-in-time count, not a cumulative reclaim counter; it deliberately avoids exposing command identifiers. Non-acceptance staging enhancements still deferred are age of unknown reconciliations, provider REST latency distribution and separate timeout/429/5xx rates, command execution duration compared with lease expiry, and consent-to-conference transition latency/failure taxonomy. Add these only with stable, privacy-safe event contracts and deterministic tests.
+
+### Provider webhook, recording and retention outcomes
+
+The API emits one identifier-free `provider_webhook_outcome` event per signed callback. Stable outcomes include `accepted`, `signature_rejected`, `account_scope_rejected`, `rate_limited`, `admission_unavailable`, `unknown_session`, `invalid_event` and `internal_error`. A valid signature with an `AccountSid` that does not match the configured provider account is returned as HTTP 403 and increments `WebhookAccountScopeRejected`; it is not folded into the generic malformed-event count.
+
+Recording ingestion emits only:
+- `recording_ingestion_rejected error_code=<stable-code>` when a recording is rejected by media/WAV/dual-channel validation.
+- `recording_ingestion_retry_scheduled error_type=<exception-class>` when a durable retry is successfully scheduled.
+
+The event contract never includes recording SIDs, session/tenant IDs, phone numbers, object keys, URLs, credentials or exception messages. The same metrics aggregate events from the API callback path and the retention worker's recovery path.
+
+The operations dashboard includes a dedicated recording/retention panel. The following alarms are created only when `enable_live_twilio=true`; each routes to the pre-created `alarm_sns_topic_arn` only when that ARN is supplied and the subscription is verified:
+
+| Alarm | Threshold | Severity | Responsible role | First response |
+|---|---:|---|---|---|
+| Webhook account-scope rejection | 10 in 5 minutes | High | Twilio account operator | Compare configured account routing with the provider console; do not copy SIDs or callback bodies into logs. |
+| Recording ingestion rejected | 1 in 5 minutes | High | Service operator | Inspect the stable `error_code`, WAV/channel validation and callback path; keep the session degraded and do not bypass media validation. |
+| Recording ingestion retries | 5 in 15 minutes | Warning | Service operator | Inspect the exception class and durable retry state; reconcile provider/S3 effects before any manual replay. |
+| Retention cycle failure / delete retries | Existing threshold alarms | High / Warning | Service operator | Inspect sanitized retention events and retry state; do not clear leases or mark assets deleted manually. |
+
+A missing SNS destination means the CloudWatch alarm still exists but notification delivery is not configured. Do not treat Terraform plan output as proof of delivered alerts; verify delivery only in the approved staging account with synthetic events.
 
 Metrics must use bounded labels (provider, operation, stable error code); never use session IDs, tenant IDs, phone numbers or provider SIDs as metric labels. The worker emits one `worker_error_category` event per stable error code and cycle, with an aggregate count only; it does not log the command ID or exception text.
 

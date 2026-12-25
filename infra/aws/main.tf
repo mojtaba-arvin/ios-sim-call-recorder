@@ -1379,6 +1379,8 @@ resource "aws_cloudwatch_dashboard" "operations" {
             ["${local.name}/ProviderWebhook", "WebhookAccepted", { stat = "Sum" }],
             [".", "WebhookSignatureRejected", { stat = "Sum" }],
             [".", "WebhookRateLimited", { stat = "Sum" }],
+            [".", "WebhookAccountScopeRejected", { stat = "Sum" }],
+            [".", "WebhookAdmissionUnavailable", { stat = "Sum" }],
             [".", "WebhookInternalErrors", { stat = "Sum" }],
           ]
         }
@@ -1395,6 +1397,25 @@ resource "aws_cloudwatch_dashboard" "operations" {
           period = 60
           metrics = [
             ["${local.name}/Outbox", "OldestPendingAgeSeconds", { stat = "Maximum" }],
+          ]
+        }
+      },
+      {
+        type   = "metric"
+        x      = 0
+        y      = 12
+        width  = 24
+        height = 6
+        properties = {
+          title  = "Recording and retention outcomes"
+          region = var.region
+          period = 60
+          metrics = [
+            ["${local.name}/Recording", "RecordingIngestionRejected", { stat = "Sum" }],
+            [".", "RecordingIngestionRetries", { stat = "Sum" }],
+            ["${local.name}/Retention", "RetentionCycleFailures", { stat = "Sum" }],
+            [".", "RetentionDeleteRetries", { stat = "Sum" }],
+            [".", "RetentionCycleCompleted", { stat = "Sum" }],
           ]
         }
       }
@@ -1470,6 +1491,71 @@ resource "aws_cloudwatch_log_metric_filter" "webhook_internal_error" {
   }
 }
 
+resource "aws_cloudwatch_log_metric_filter" "webhook_account_scope_rejected" {
+  name           = "${local.name}-webhook-account-scope-rejected"
+  log_group_name = aws_cloudwatch_log_group.api.name
+  pattern        = "outcome=account_scope_rejected"
+
+  metric_transformation {
+    name          = "WebhookAccountScopeRejected"
+    namespace     = "${local.name}/ProviderWebhook"
+    value         = "1"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_log_metric_filter" "recording_ingestion_rejected_api" {
+  name           = "${local.name}-recording-ingestion-rejected-api"
+  log_group_name = aws_cloudwatch_log_group.api.name
+  pattern        = "recording_ingestion_rejected"
+
+  metric_transformation {
+    name          = "RecordingIngestionRejected"
+    namespace     = "${local.name}/Recording"
+    value         = "1"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_log_metric_filter" "recording_ingestion_rejected_retention" {
+  name           = "${local.name}-recording-ingestion-rejected-retention"
+  log_group_name = aws_cloudwatch_log_group.retention.name
+  pattern        = "recording_ingestion_rejected"
+
+  metric_transformation {
+    name          = "RecordingIngestionRejected"
+    namespace     = "${local.name}/Recording"
+    value         = "1"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_log_metric_filter" "recording_ingestion_retries_api" {
+  name           = "${local.name}-recording-ingestion-retries-api"
+  log_group_name = aws_cloudwatch_log_group.api.name
+  pattern        = "recording_ingestion_retry_scheduled"
+
+  metric_transformation {
+    name          = "RecordingIngestionRetries"
+    namespace     = "${local.name}/Recording"
+    value         = "1"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_log_metric_filter" "recording_ingestion_retries_retention" {
+  name           = "${local.name}-recording-ingestion-retries-retention"
+  log_group_name = aws_cloudwatch_log_group.retention.name
+  pattern        = "recording_ingestion_retry_scheduled"
+
+  metric_transformation {
+    name          = "RecordingIngestionRetries"
+    namespace     = "${local.name}/Recording"
+    value         = "1"
+    default_value = 0
+  }
+}
+
 resource "aws_cloudwatch_metric_alarm" "webhook_internal_errors" {
   count               = var.enable_live_twilio ? 1 : 0
   alarm_name          = "${local.name}-webhook-internal-errors"
@@ -1520,3 +1606,55 @@ resource "aws_cloudwatch_metric_alarm" "webhook_signature_rejected" {
   ok_actions          = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
   tags                = local.common_tags
 }
+
+resource "aws_cloudwatch_metric_alarm" "webhook_account_scope_rejected" {
+  count               = var.enable_live_twilio ? 1 : 0
+  alarm_name          = "${local.name}-webhook-account-scope-rejected"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  evaluation_periods  = 1
+  metric_name         = "WebhookAccountScopeRejected"
+  namespace           = "${local.name}/ProviderWebhook"
+  period              = 300
+  statistic           = "Sum"
+  threshold           = 10
+  treat_missing_data  = "notBreaching"
+  alarm_description   = "Ten or more signed callbacks named a different configured Twilio account in five minutes; verify account configuration and callback routing."
+  alarm_actions       = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  ok_actions          = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  tags                = local.common_tags
+}
+
+resource "aws_cloudwatch_metric_alarm" "recording_ingestion_rejected" {
+  count               = var.enable_live_twilio ? 1 : 0
+  alarm_name          = "${local.name}-recording-ingestion-rejected"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  evaluation_periods  = 1
+  metric_name         = "RecordingIngestionRejected"
+  namespace           = "${local.name}/Recording"
+  period              = 300
+  statistic           = "Sum"
+  threshold           = 1
+  treat_missing_data  = "notBreaching"
+  alarm_description   = "A completed recording was rejected by the safe media validation pipeline; inspect the stable sanitized error category."
+  alarm_actions       = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  ok_actions          = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  tags                = local.common_tags
+}
+
+resource "aws_cloudwatch_metric_alarm" "recording_ingestion_retries" {
+  count               = var.enable_live_twilio ? 1 : 0
+  alarm_name          = "${local.name}-recording-ingestion-retries"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  evaluation_periods  = 1
+  metric_name         = "RecordingIngestionRetries"
+  namespace           = "${local.name}/Recording"
+  period              = 900
+  statistic           = "Sum"
+  threshold           = 5
+  treat_missing_data  = "notBreaching"
+  alarm_description   = "Five or more recording ingestion retries were scheduled in fifteen minutes; inspect sanitized exception-type categories and durable retry state."
+  alarm_actions       = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  ok_actions          = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  tags                = local.common_tags
+}
+

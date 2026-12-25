@@ -6,7 +6,9 @@ from datetime import datetime, timezone
 
 from bridge_core.domain import EventType
 from bridge_core.ports import SignedWebhookRequest
-from providers.twilio.events import TwilioEventDecodeError, TwilioWebhookEventDecoder
+from providers.twilio.events import (
+    ProviderAccountScopeMismatch, TwilioEventDecodeError, TwilioWebhookEventDecoder,
+)
 
 
 ACCOUNT = "AC" + "a" * 32
@@ -139,7 +141,7 @@ class TwilioWebhookEventDecoderTests(unittest.TestCase):
                 self.assertEqual(event.event_type, EventType.PARTICIPANT_UNAVAILABLE)
     def test_wrong_account_is_rejected_before_resource_resolution(self):
         fields = {**self.base(), "AccountSid": "AC" + "d" * 32, "Digits": "1"}
-        with self.assertRaises(TwilioEventDecodeError):
+        with self.assertRaises(ProviderAccountScopeMismatch):
             self.decoder(self.request("consent", fields))
         self.assertEqual(self.resolutions, [])
 

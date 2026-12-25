@@ -5,6 +5,7 @@ from bridge_core.domain import BridgeSession, EventType, SessionState
 from bridge_core.memory import InMemoryBridgeRepository
 from bridge_core.webhooks import NormalizedProviderEvent, WebhookProcessor
 from bridge_core.ports import SignedWebhookRequest
+from providers.twilio.events import ProviderAccountScopeMismatch
 from providers.twilio.ingress import TwilioWebhookASGI
 
 class Verifier:
@@ -90,6 +91,17 @@ class TwilioIngressTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(status, 503)
         self.assertEqual(self.seen, [])
         self.assertEqual(self.rate_limit_calls, 0)
+
+    async def test_account_scope_mismatch_has_distinct_forbidden_outcome(self):
+        def reject_wrong_account(_request):
+            raise ProviderAccountScopeMismatch("synthetic account mismatch")
+        self.app.decode = reject_wrong_account
+        with self.assertLogs("twilio.webhook", level="INFO") as captured:
+            status = await self.request()
+        self.assertEqual(status, 403)
+        self.assertIn("provider_webhook_outcome outcome=account_scope_rejected status=403", captured.output[0])
+        self.assertNotIn("synthetic account mismatch", captured.output[0])
+        self.assertEqual(self.rate_limit_calls, 1)
 
     async def test_non_https_origin_is_rejected(self):
         with self.assertRaises(ValueError):
