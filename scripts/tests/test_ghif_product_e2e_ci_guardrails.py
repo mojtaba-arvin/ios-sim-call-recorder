@@ -93,6 +93,9 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertNotIn("Stage fresh OTP fixture in the built UI-test bundle", workflow)
         self.assertIn("Capture Docker Desktop state after OTP-backed E2E", workflow)
         self.assertIn("ghif-local-otp-bridge.log", workflow)
+        project = (ROOT / "project.yml").read_text(encoding="utf-8")
+        self.assertIn("Apps/CallRecorderApp/Resources/LiveE2E", project)
+        self.assertNotIn("Apps/CallRecorderApp/Resources/ghif-local-sample.wav", project)
         self.assertIn('timeout-minutes: 8', workflow)
 
     def test_attested_voxpipe_image_loading_is_bounded_and_preserves_verification(self) -> None:

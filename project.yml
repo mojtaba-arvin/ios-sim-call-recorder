@@ -38,8 +38,6 @@ targets:
     resources:
       - path: Apps/CallRecorderApp/Resources/PrivacyInfo.xcprivacy
       - path: Apps/CallRecorderApp/Resources/LiveE2E
-      - path: Apps/CallRecorderApp/Resources/ghif-local-sample.wav
-        optional: true
     dependencies:
       - package: CallRecorderCore
         product: CallRecorderCore
