@@ -404,7 +404,7 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertIn("python3 -u scripts/ios/ghif_local_otp_bridge.py", script)
         self.assertIn("for attempt in {1..30}; do", script)
         self.assertIn('kill -0 "$BRIDGE_PID"', script)
-        self.assertIn("OTP bridge exited during startup", script)
+        self.assertIn("OTP fixture bridge exited during startup", script)
         self.assertIn("no startup diagnostics", script)
         self.assertIn('cat "$BRIDGE_LOG"', script)
         self.assertIn("after 30 bounded attempts", script)
