@@ -77,7 +77,7 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertIn('--source-digest "$GITHUB_SHA"', workflow)
         self.assertIn("signer-workflow", workflow)
         self.assertIn("-f compose.product.e2e.yaml -f compose.product.published-ghif-images.yaml run", workflow)
-        self.assertIn("run_bounded 900 docker load", workflow)
+        self.assertIn("run_bounded 1500 docker load", workflow)
         self.assertIn("images.tar", workflow)
         self.assertIn('VOXPIPE_IMAGES_PREBUILT: "1"', workflow)
         self.assertIn("ref: ${{ env.VOXPIPE_SOURCE_SHA }}", workflow)
