@@ -89,6 +89,12 @@ class SimulatorDestinationTests(unittest.TestCase):
                     capture_output=True,
                     text=True,
                 )
+        run_script = (repository_root / "scripts/ios/run_ghif_product_e2e.sh").read_text(encoding="utf-8")
+        lines = run_script.splitlines()
+        selection_line = next(index for index, line in enumerate(lines) if "--selection-file" in line)
+        self.assertTrue(lines[selection_line].endswith("\\"))
+        self.assertFalse(lines[selection_line].endswith("\\\\"))
+        self.assertEqual(lines[selection_line + 1].strip(), "--reuse-selection)")
 
     def test_reuse_requires_the_same_device_and_never_switches(self):
         payload = simctl_payload(device(DEVICE_B))
