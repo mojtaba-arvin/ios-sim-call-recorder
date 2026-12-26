@@ -6,7 +6,7 @@
 
 ### Live PRs and required order
 
-- **#372 / #371:** CoreSimulator inventory timeout repair, head `cea31bf30de9bb1a0f07e3eb40eb7b55b1c9a84f`, stacked on #370. Release Preflight #51996954183 has passed repository policy, audio, Terraform and PostgreSQL 16/17; Swift Core is queued and both iPhone XCTest jobs are running. Product E2E #51997000930 is still building pinned VoxPipe images.
+- **#372 / #371:** CoreSimulator inventory timeout repair, head `cea31bf30de9bb1a0f07e3eb40eb7b55b1c9a84f`, stacked on #370. Release Preflight #51996954183 has passed repository policy, Audio Analyzer, Terraform, PostgreSQL 16/17, iPhone 16 and iPhone 16 Pro; Swift Core remains queued. Product E2E #51997000930 has passed pinned VoxPipe image build and destination/guardrail tests; the live macOS native app/UI-test build is running.
 - **#370 / #369:** reuse the attested VoxPipe workflow-worker image for the E2E fault proxy, head `0512c59af22647abb05cd834b34bfc0066ccfd69`, stacked on #363. Product E2E #51995314940 failed before Docker startup because `simctl list devices available -j` exceeded its 30-second timeout. Release Preflight #51995227351 had the iPhone 16 job cancelled, so it is not a full pass. #372 is the current combined validation head.
 - **#363 / #361:** Xcode-valid simulator selection and current Product E2E baseline, head `65fcf906b2794661b15770ff2ca40adbf4462ee7`, stacked on #354.
 - **#354 / #353:** XCTest MainActor isolation, head `4e2709ba9491756c4d68620672a2d27ba0072a39`, stacked on #352.
