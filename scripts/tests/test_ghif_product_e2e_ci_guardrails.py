@@ -135,7 +135,7 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertIn("run_bounded 900 gh attestation verify", step)
         self.assertIn("run_bounded 300 tar -xzf", step)
         self.assertIn("run_bounded 120 sh -c", step)
-        self.assertIn("run_bounded 900 docker load", step)
+        self.assertIn("run_bounded 1500 docker load", step)
         self.assertIn("timeout=60", step)
         self.assertIn("timeout=30", step)
         self.assertIn("::notice::", step)
