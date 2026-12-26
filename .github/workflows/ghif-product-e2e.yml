@@ -1,6 +1,6 @@
 name: GHif local product E2E
 
-run-name: GHif product E2E / ${{ inputs.gateway_request_id || github.event.pull_request.number || github.ref_name }} / ${{ github.sha }} / GHif c760a82edcde
+run-name: GHif product E2E / ${{ inputs.gateway_request_id || github.event.pull_request.number || github.ref_name }} / ${{ github.sha }} / GHif ca3bac746fd2
 
 on:
   workflow_dispatch:
@@ -188,11 +188,11 @@ jobs:
     runs-on: macos-15-intel
     timeout-minutes: 90
     env:
-      GHIF_SOURCE_SHA: c760a82edcdefe3d987cf49c8f54d68e1960cfc6
-      GHIF_MAIN_SHA: c760a82edcdefe3d987cf49c8f54d68e1960cfc6
-      GHIF_PUBLISH_RUN_ID: 51929525039
-      GHIF_API_IMAGE: ghcr.io/mojtaba-arvin/ghif-api@sha256:985d88a212e432cc6c030e6bd7e8191c24f32dd3ef3ed06ff5d7ecb1e4018ca1
-      GHIF_WORKER_IMAGE: ghcr.io/mojtaba-arvin/ghif-worker@sha256:361a12812d600bf284ae41cb5157622045f8be5c449e4cb7e9e6d39a2ffc4d95
+      GHIF_SOURCE_SHA: ca3bac746fd2fe3d987cf49c8f54d68e1960cfc6
+      GHIF_MAIN_SHA: ca3bac746fd2fe3d987cf49c8f54d68e1960cfc6
+      GHIF_PUBLISH_RUN_ID: 51936963810
+      GHIF_API_IMAGE: ghcr.io/mojtaba-arvin/ghif-api@sha256:da1457d6de044ed457279a40997b77db1864dc07364ffdf592e2d9d5aa16d906
+      GHIF_WORKER_IMAGE: ghcr.io/mojtaba-arvin/ghif-worker@sha256:bb6e8472fd51e30ff37ecf267bb935ce8768634dc0a5366cfe4f0b4a12f0bea7
     steps:
       - name: Check out iOS application
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -294,7 +294,7 @@ jobs:
             echo "- Runtime source revision: `$GHIF_SOURCE_SHA`"
             echo "- API image: `$GHIF_API_IMAGE`"
             echo "- Worker image: `$GHIF_WORKER_IMAGE`"
-            echo "- Provenance and SBOM: GHif publish run #51929525039"
+            echo "- Provenance and SBOM: GHif publish run #51936963810"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Download attested Linux-built VoxPipe images
