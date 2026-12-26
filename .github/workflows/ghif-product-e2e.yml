@@ -58,6 +58,11 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Run GHif Product E2E destination and guardrail unit tests
+        run: |
+          python3 -m py_compile scripts/ios/resolve_ghif_product_simulator.py
+          python3 -m unittest discover -s scripts/tests -p 'test_ghif*.py' -v
+
       - name: Set up Docker Desktop on the Intel macOS runner
         timeout-minutes: 25
         run: bash scripts/ios/setup_docker_desktop_macos.sh
