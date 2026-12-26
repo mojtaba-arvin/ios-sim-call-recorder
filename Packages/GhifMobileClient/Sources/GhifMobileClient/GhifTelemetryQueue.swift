@@ -318,16 +318,20 @@ public actor GhifTelemetryQueue {
         do {
             try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
             try Self.applyStorageProtection(to: parent)
-            let data = try encode(state)
-            #if os(iOS)
-            try data.write(to: storageURL, options: [.atomic, .completeFileProtection])
-            #else
-            try data.write(to: storageURL, options: .atomic)
-            #endif
+        } catch {
+            throw GhifTelemetryQueueError.storageProtectionFailed
+        }
+        let data = try encode(state)
+        #if os(iOS)
+        try data.write(to: storageURL, options: [.atomic, .completeFileProtection])
+        do {
             try Self.applyStorageProtection(to: storageURL)
         } catch {
             try? FileManager.default.removeItem(at: storageURL)
             throw GhifTelemetryQueueError.storageProtectionFailed
         }
+        #else
+        try data.write(to: storageURL, options: .atomic)
+        #endif
     }
 }
