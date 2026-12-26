@@ -1,6 +1,6 @@
 name: GHif local product E2E
 
-run-name: GHif product E2E / ${{ inputs.gateway_request_id || github.event.pull_request.number || github.ref_name }} / ${{ github.sha }}
+run-name: GHif product E2E / ${{ inputs.gateway_request_id || github.event.pull_request.number || github.ref_name }} / ${{ github.sha }} / GHif 338e923a25a8
 
 on:
   workflow_dispatch:
@@ -189,7 +189,7 @@ jobs:
     timeout-minutes: 90
     env:
       GHIF_SOURCE_SHA: 338e923a25a8cacd281a23bb6708964d921cbede
-      GHIF_MAIN_SHA: 1555db2c6f7b5f84bbbe47e81e5cd4491aba202f
+      GHIF_MAIN_SHA: c760a82edcdefe3d987cf49c8f54d68e1960cfc6
       GHIF_API_IMAGE: ghcr.io/mojtaba-arvin/ghif-api@sha256:5dbd4419c1d0b9985d9a06de73dde8d0ea012977c2fe7914eedaf9afffd992b2
       GHIF_WORKER_IMAGE: ghcr.io/mojtaba-arvin/ghif-worker@sha256:440d2858d40d4a3301d42ebd64095af0930f600404165fe051dd4423b9a5e281
     steps:
@@ -205,6 +205,15 @@ jobs:
           ref: ${{ env.GHIF_SOURCE_SHA }}
           path: ghif
           persist-credentials: false
+
+      - name: Verify exact GHif runtime source checkout
+        env:
+          GHIF_SOURCE_SHA: ${{ env.GHIF_SOURCE_SHA }}
+        run: |
+          set -euo pipefail
+          actual_ghif_sha="$(git -C ghif rev-parse HEAD)"
+          test "$actual_ghif_sha" = "$GHIF_SOURCE_SHA"
+          echo "Verified GHif runtime source checkout: $actual_ghif_sha" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Check out VoxPipe processing engine
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -495,6 +504,37 @@ jobs:
               --output "$RUNNER_TEMP/ghif-local-otp-bridge.log"
           fi
           exit "$status"
+
+      - name: Verify successful E2E source manifest matches exact pins
+        if: success()
+        env:
+          GHIF_SOURCE_SHA: ${{ env.GHIF_SOURCE_SHA }}
+          VOXPIPE_SOURCE_SHA: ${{ env.VOXPIPE_SOURCE_SHA }}
+        run: |
+          python3 - "$RUNNER_TEMP/ghif-ios-product-e2e-evidence.json" "$GITHUB_SHA" "$GHIF_SOURCE_SHA" "$VOXPIPE_SOURCE_SHA" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          path = Path(sys.argv[1])
+          if not path.is_file():
+              raise SystemExit("Successful Product E2E did not produce its source evidence manifest.")
+          evidence = json.loads(path.read_text(encoding="utf-8"))
+          expected = {
+              "ios_commit": sys.argv[2],
+              "ghif_commit": sys.argv[3],
+              "voxpipe_commit": sys.argv[4],
+              "status": "passed",
+          }
+          mismatches = {
+              key: {"expected": value, "actual": evidence.get(key)}
+              for key, value in expected.items()
+              if evidence.get(key) != value
+          }
+          if mismatches:
+              raise SystemExit(f"Product E2E source evidence does not match the exact pinned revisions: {mismatches}")
+          print(json.dumps(expected, sort_keys=True))
+          PY
 
       - name: Capture Docker Desktop state after OTP-backed E2E
         if: always()
