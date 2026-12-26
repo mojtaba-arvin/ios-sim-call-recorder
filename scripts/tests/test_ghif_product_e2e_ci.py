@@ -204,7 +204,10 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             ghif = Path(temporary)
             (ghif / "compose.product.e2e.yaml").write_text(
-                "services:\\n  voxpipe-api:\\n  voxpipe-workflow-worker:\\n",
+                """services:
+  voxpipe-api:
+  voxpipe-workflow-worker:
+""",
                 encoding="utf-8",
             )
             with patch.dict(os.environ, {"VOXPIPE_SOURCE_SHA": source_sha, **expected}, clear=False):
