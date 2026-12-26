@@ -156,12 +156,7 @@ def resolve(args: argparse.Namespace) -> str:
             selected = load_saved_destination(simctl_payload, args.name, selection_file)
         else:
             xcode_output = run_command(
-                [
-                    "xcodebuild", "-showdestinations",
-                    "-project", args.project,
-                    "-scheme", args.scheme,
-                    "-configuration", args.configuration,
-                ],
+                xcode_destination_command(args.project, args.scheme, args.configuration),
                 120,
             )
             selected = select_destination(simctl_payload, xcode_output, args.name)
