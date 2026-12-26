@@ -486,5 +486,4 @@ struct GhifAccountSettingsView: View {
     }
 
     private let lastRecordingIDKey = "ghif.recording.last_id"
-    private let idempotencyKeyPrefix = "ghif.recording.upload.idempotency."
 }
