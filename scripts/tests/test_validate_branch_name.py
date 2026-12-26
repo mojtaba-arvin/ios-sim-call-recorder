@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 import tempfile
@@ -24,6 +25,17 @@ class BranchNamePolicyTests(unittest.TestCase):
             policy.accepts("fix/issue-367-restore-branch-validator")
         )
         self.assertFalse(policy.accepts("fix/issue-367"))
+
+    def test_branch_name_enforcement_workflow_is_repository_owned(self) -> None:
+        manifest = json.loads(
+            (REPOSITORY_ROOT / "bootstrap-manifest.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(
+            manifest["desired_state"]["managed_paths"][
+                ".github/workflows/branch-name-enforcement.yml"
+            ],
+            {"owner": "repository-owned"},
+        )
 
     def test_declared_consumer_policy_never_falls_back_when_validator_missing(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
