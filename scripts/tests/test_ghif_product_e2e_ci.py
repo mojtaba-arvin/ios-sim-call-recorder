@@ -34,7 +34,7 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertIn("timeout-minutes: 12", workflow)
         self.assertIn("timeout-minutes: 8", workflow)
         self.assertIn('GHIF_PRODUCT_BUILD_TIMEOUT_SECONDS: "600"', workflow)
-        self.assertIn("GHIF_SOURCE_SHA: 338e923a25a8cacd281a23bb6708964d921cbede", workflow)
+        self.assertIn("GHIF_SOURCE_SHA: c760a82edcdefe3d987cf49c8f54d68e1960cfc6", workflow)
         self.assertIn("GHIF_MAIN_SHA: c760a82edcdefe3d987cf49c8f54d68e1960cfc6", workflow)
         self.assertIn("Verify exact GHif runtime source checkout", workflow)
         self.assertIn("Verify successful E2E source manifest matches exact pins", workflow)
