@@ -1,5 +1,6 @@
 import XCTest
 @testable import CallRecorder
+@testable import GhifMobileClient
 
 final class GhifTelemetryAppLifecycleTests: XCTestCase {
     func testStandaloneBuildNeverStartsTelemetry() {
@@ -46,4 +47,31 @@ final class GhifTelemetryAppLifecycleTests: XCTestCase {
             hasAuthenticatedSession: true
         ))
     }
+    #if os(iOS)
+    func testTelemetryQueueStorageIsProtectedAndExcludedFromBackup() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("GhifTelemetryProtection-\\(UUID().uuidString)", isDirectory: true)
+        let storageURL = root.appendingPathComponent("GhifTelemetry", isDirectory: true)
+            .appendingPathComponent("queue.json")
+        let queue = try GhifTelemetryQueue(storageURL: storageURL, enabled: true)
+        try await queue.bindAccount("account-a")
+        _ = try await queue.enqueue(
+            eventType: .appOpened,
+            appVersion: "1.2.3",
+            properties: ["launch_source": "test"]
+        )
+
+        let fileAttributes = try FileManager.default.attributesOfItem(atPath: storageURL.path)
+        XCTAssertEqual(fileAttributes[.protectionKey] as? FileProtectionType, .complete)
+        let fileValues = try storageURL.resourceValues(forKeys: [.isExcludedFromBackupKey])
+        XCTAssertEqual(fileValues.isExcludedFromBackup, true)
+
+        let directory = storageURL.deletingLastPathComponent()
+        let directoryAttributes = try FileManager.default.attributesOfItem(atPath: directory.path)
+        XCTAssertEqual(directoryAttributes[.protectionKey] as? FileProtectionType, .complete)
+        let directoryValues = try directory.resourceValues(forKeys: [.isExcludedFromBackupKey])
+        XCTAssertEqual(directoryValues.isExcludedFromBackup, true)
+    }
+    #endif
+
 }
