@@ -28,7 +28,7 @@
 4. Obtain independent human security review #313 on the final #349 diff before merge.
 5. Complete #366 Preflight, run read-only Bootstrap v1.1.3 Preview, Apply only if READY with exact digest/base/idempotency binding, verify read-back and rerun Preflight.
 6. After #366, reconcile #346 from current main and prove both Swift-changing and subsequent docs-only paths.
-7. After replacements reach main, close superseded issues, retire eligible branches through Gateway GH-005 with exact-SHA evidence, and refresh machine-managed Issue #334 through its workflow.
+7. After #366 reaches main, close Issues #365 and #367. After the #349 stack reaches main, close Issues #248/#299/#319/#353/#361/#364/#369/#371 and close #313 only after independent human review. Retire eligible refs through Gateway GH-005 with exact-SHA path disposition/read-after-delete evidence, and refresh machine-managed Issue #334 through its workflow.
 
 Physical SIM/cellular/audio, carrier, accessory, market/legal, provider/cloud staging, signing, TestFlight and marketplace acceptance remain separate external gates. The local companion remains an offline audio-file import/library/playback/export product; no Phone.app/SIM audio-interception claim is made.
 
