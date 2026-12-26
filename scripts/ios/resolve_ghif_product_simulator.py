@@ -93,8 +93,19 @@ def run_command(command: list[str], timeout: int) -> str:
 
 
 def resolve(args: argparse.Namespace) -> str:
-    simctl_raw = run_command(["xcrun", "simctl", "list", "devices", "available", "-j"], 30)
-    simctl_payload = json.loads(simctl_raw)
+    simctl_result = subprocess.run(
+        ["xcrun", "simctl", "list", "devices", "available", "-j"],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    if simctl_result.returncode:
+        raise RuntimeError(
+            "CoreSimulator device discovery failed "
+            f"({simctl_result.returncode}): {(simctl_result.stderr or '')[-2000:]}"
+        )
+    simctl_payload = json.loads(simctl_result.stdout)
     xcode_output = run_command(
         [
             "xcodebuild", "-showdestinations",
