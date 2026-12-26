@@ -134,7 +134,7 @@ DEVICE_ID="$(python3 scripts/ios/resolve_ghif_product_simulator.py \
   --scheme Ghif \
   --configuration "Ghif Debug" \
   --name "$SIMULATOR_NAME" \
-  --selection-file "$SIMULATOR_DESTINATION_FILE" \\
+  --selection-file "$SIMULATOR_DESTINATION_FILE" \
   --reuse-selection)"
 
 rm -rf "$RESULT_BUNDLE"
