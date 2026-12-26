@@ -45,7 +45,7 @@
 3. Rerun exact-head Release Preflight and Product E2E on #363, then integrate #363 into #354, #354 into #352. Revalidate each resulting head.
 4. Synchronize #352 with current #349 via Gateway GH-020 (the branches are 11 ahead / 9 behind), then rerun both exact-head workflows. Integrate #352 into #349 and rerun final-head checks.
 5. Obtain a genuine independent human security review for #313 on the final #349 diff. Only then may #349 merge and close #248; no Auto Merge.
-6. Complete #366's exact-head Preflight. Then submit one read-only GH-021 Preview for Bootstrap v0.2.20 using the exact PR #366 / Issue #365 / branch / head binding. Apply only if Preview is READY; use its exact digest/base/idempotency binding, read back every changed path and manifest pin, rerun Preflight, then merge. The former v1.0.15/v1.1.0 source plan is superseded and is not allowed by the current Gateway catalog.
+6. Complete #366's exact-head Preflight. Then submit one read-only GH-021 Preview for Bootstrap v1.1.3 using the exact PR #366 / Issue #365 / branch / head binding. Apply only if Preview is READY; use its exact digest/base/idempotency binding, read back every changed path and manifest pin, rerun Preflight, then merge. The former v1.0.15/v1.1.0 source plan is superseded and is not allowed by the current Gateway catalog.
 7. After #366 merges, synchronize #346 with current main, run exact-head Preflight, and keep #346 open until both the real Swift-changing and subsequent docs-only execution paths are evidenced.
 8. After replacement PRs reach main, close superseded Issues #248/#319/#361/#369/#371 as appropriate, retire eligible old refs via Gateway GH-005, and refresh machine-managed Issue #334 through its workflow only. Do not edit #334 directly.
 
