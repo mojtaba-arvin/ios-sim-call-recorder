@@ -26,7 +26,7 @@
 2. Integrate #372 → #370 → #363 → #354 → #352 in order, revalidating each exact head.
 3. Synchronize #352 with #349 through Gateway GH-020 (11 ahead / 9 behind), rerun final-head checks, then integrate into #349.
 4. Obtain independent human security review #313 on the final #349 diff before merge.
-5. Complete #366 Preflight, run read-only Bootstrap v0.2.20 Preview, Apply only if READY with exact digest/base/idempotency binding, verify read-back and rerun Preflight.
+5. Complete #366 Preflight, run read-only Bootstrap v1.1.3 Preview, Apply only if READY with exact digest/base/idempotency binding, verify read-back and rerun Preflight.
 6. After #366, reconcile #346 from current main and prove both Swift-changing and subsequent docs-only paths.
 7. After replacements reach main, close superseded issues, retire eligible branches through Gateway GH-005 with exact-SHA evidence, and refresh machine-managed Issue #334 through its workflow.
 
