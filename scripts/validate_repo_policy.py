@@ -28,6 +28,14 @@ WRITE_PERMISSION_EXCEPTIONS = {
         "issues": "Publishes the machine-maintained bootstrap:state issue after a verified repository inventory."
     }
 }
+JOB_WRITE_PERMISSION_EXCEPTIONS = {
+    ".github/workflows/ghif-product-e2e.yml": {
+        "build-voxpipe-images": {
+            "id-token": "The Linux image-build job needs OIDC to create a provenance attestation.",
+            "attestations": "The Linux image-build job publishes provenance for its uploaded image bundle."
+        }
+    }
+}
 NON_CANCELLABLE_WORKFLOWS = {
     ".github/workflows/deploy-staging.yml":
         "Do not interrupt ordered database migrations or an ECS rollout.",
@@ -54,7 +62,20 @@ for path in WORKFLOWS:
     # defaults are not accepted: permissions must be explicit and read-only.
     top_level_permissions_found = False
     lines = text.splitlines()
+    in_jobs = False
+    current_job: str | None = None
     for line_number, line in enumerate(lines):
+        if re.match(r"^jobs:\s*$", line):
+            in_jobs = True
+            current_job = None
+        elif line.strip() and not line.startswith(" ") and not line.startswith("#"):
+            in_jobs = False
+            current_job = None
+        elif in_jobs:
+            job_match = re.match(r"^  ([A-Za-z0-9_-]+):\s*$", line)
+            if job_match:
+                current_job = job_match.group(1)
+
         match = re.match(r"^( *)permissions:\s*(.*?)\s*$", line)
         if not match:
             continue
@@ -94,6 +115,12 @@ for path in WORKFLOWS:
                     permission_count += 1
                     if permission.group(2) == "write":
                         exception = WRITE_PERMISSION_EXCEPTIONS.get(str(rel), {}).get(permission.group(1))
+                        if not exception and current_job:
+                            exception = (
+                                JOB_WRITE_PERMISSION_EXCEPTIONS.get(str(rel), {})
+                                .get(current_job, {})
+                                .get(permission.group(1))
+                            )
                         if not exception:
                             ERRORS.append(
                                 f"{rel}:{child_index + 1}: write permission "

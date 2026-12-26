@@ -20,7 +20,7 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: release-preflight-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: release-preflight-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event.action || github.event_name }}
   cancel-in-progress: true
 
 jobs:
@@ -229,12 +229,13 @@ jobs:
         with:
           path: ${{ runner.temp }}/DerivedData
           key: macos-15-${{ env.ImageVersion }}-deriveddata-v2-${{ steps.xcode-version.outputs.version }}-${{ matrix.device }}-arm64-${{ hashFiles('project.yml', 'project.ghif.yml', 'Packages/**/Package.swift', 'Packages/**/*.swift', 'Apps/**/*.swift') }}
-      - name: Discard stale Clang module cache
+      - name: Discard SDK-sensitive compiler module caches
         if: needs.classify.outputs.ios_ci == 'true'
         shell: bash
         run: |
           set -euo pipefail
           rm -rf "$RUNNER_TEMP/DerivedData/ModuleCache.noindex"
+          rm -rf "$RUNNER_TEMP/DerivedData/Build/Intermediates.noindex/PrecompiledHeaders"
       - name: Resolve required simulator destination
         if: needs.classify.outputs.ios_ci == 'true'
         id: simulator

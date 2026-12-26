@@ -1,5 +1,10 @@
 import XCTest
 
+private struct GhifLocalOTPBridgeConfiguration: Decodable {
+    let url: String
+    let token: String
+}
+
 private struct GhifLocalAuthFixture: Decodable {
     let challengeID: String
     let otp: String
@@ -13,29 +18,72 @@ private struct GhifLocalAuthFixture: Decodable {
 }
 
 final class GhifLocalProductE2ETests: XCTestCase {
+    private func loadLocalAuthFixture() async throws -> GhifLocalAuthFixture {
+        guard let configURL = Bundle(for: Self.self).url(
+            forResource: "ghif-local-otp-bridge",
+            withExtension: "json"
+        ) else {
+            if ProcessInfo.processInfo.environment["GHIF_LOCAL_PRODUCT_E2E_REQUIRED"] == "1" {
+                throw NSError(
+                    domain: "GhifLocalProductE2E",
+                    code: 1,
+                    userInfo: [NSLocalizedDescriptionKey: "The just-in-time local OTP bridge configuration is missing."]
+                )
+            }
+            throw XCTSkip("The live Ghif OTP flow runs only in the dedicated Product E2E workflow.")
+        }
+        let config = try JSONDecoder().decode(
+            GhifLocalOTPBridgeConfiguration.self,
+            from: Data(contentsOf: configURL)
+        )
+        guard let endpoint = URL(string: config.url) else {
+            throw NSError(
+                domain: "GhifLocalProductE2E",
+                code: 2,
+                userInfo: [NSLocalizedDescriptionKey: "The local OTP bridge URL is invalid."]
+            )
+        }
+        var request = URLRequest(url: endpoint)
+        request.httpMethod = "GET"
+        request.setValue("Bearer \(config.token)", forHTTPHeaderField: "Authorization")
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.timeoutInterval = 180
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
+            let status = (response as? HTTPURLResponse)?.statusCode ?? -1
+            throw NSError(
+                domain: "GhifLocalProductE2E",
+                code: status,
+                userInfo: [NSLocalizedDescriptionKey: "The just-in-time local OTP bridge returned HTTP \(status)."]
+            )
+        }
+        let fixture = try JSONDecoder().decode(GhifLocalAuthFixture.self, from: data)
+        guard UUID(uuidString: fixture.challengeID) != nil,
+              fixture.otp.range(of: "^[0-9]{6}$", options: .regularExpression) != nil,
+              !fixture.phone.isEmpty else {
+            throw NSError(
+                domain: "GhifLocalProductE2E",
+                code: 3,
+                userInfo: [NSLocalizedDescriptionKey: "The local OTP bridge returned an invalid fixture."]
+            )
+        }
+        return fixture
+    }
+
     private func openGhifAccount(in app: XCUIApplication) {
         let settings = app.buttons["library.retentionSettingsButton"]
         XCTAssertTrue(settings.waitForExistence(timeout: 10), app.debugDescription)
-        settings.tap()
+        XCTAssertFalse(settings.frame.isEmpty, app.debugDescription)
+        settings.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
 
         let account = app.buttons["Ghif Account & Telemetry"]
         XCTAssertTrue(account.waitForExistence(timeout: 5), app.debugDescription)
         account.tap()
     }
 
-    func testNativeSimulatorUploadsRealVoxPipeAudioAndRestoresTranscriptAfterRestart() throws {
-        guard let fixtureURL = Bundle(for: Self.self).url(
-            forResource: "ghif-local-auth",
-            withExtension: "json"
-        ) else {
-            throw XCTSkip("Live GHif product credentials are supplied only by the local product E2E workflow.")
-        }
-        let fixture = try JSONDecoder().decode(
-            GhifLocalAuthFixture.self,
-            from: Data(contentsOf: fixtureURL)
-        )
-        XCTAssertNotNil(UUID(uuidString: fixture.challengeID))
-        XCTAssertTrue(fixture.otp.range(of: "^[0-9]{6}$", options: .regularExpression) != nil)
+    func testNativeSimulatorUploadsRealVoxPipeAudioAndRestoresTranscriptAfterRestart() async throws {
+        // The real five-minute GHif OTP is created only after XCTest has started.
+        let fixture = try await loadLocalAuthFixture()
 
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing", "--ghif-live-product-e2e"]

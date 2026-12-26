@@ -282,6 +282,17 @@ class GhifBuildConfigurationTests(unittest.TestCase):
         self.assertIn("http://127.0.0.1:8080", local_runner)
 
 
+    def test_release_preflight_concurrency_separates_pull_request_actions(self) -> None:
+        workflow = (ROOT / ".github" / "workflows" / "release-preflight.yml").read_text(encoding="utf-8")
+        self.assertIn(
+            "group: release-preflight-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event.action || github.event_name }}",
+            workflow,
+        )
+        self.assertIn("cancel-in-progress: true", workflow)
+        self.assertIn("types: [opened, synchronize, reopened, ready_for_review, edited]", workflow)
+        self.assertNotIn("github.event.action != 'edited'", workflow)
+
+
     def test_standalone_workflows_disable_optional_ghif_spec_include(self) -> None:
         for path in (
             ".github/workflows/ios-app.yml",

@@ -13,6 +13,7 @@ public enum GhifTelemetryQueueError: Error, Equatable {
     case sequenceExhausted
     case eventTooLarge
     case corruptStore
+    case storageProtectionFailed
 }
 
 /// Limits mirror the published Ghif mobile telemetry contract draft. These values
@@ -81,19 +82,31 @@ public actor GhifTelemetryQueue {
             if FileManager.default.fileExists(atPath: storageURL.path) {
                 try FileManager.default.removeItem(at: storageURL)
             }
-        } else if FileManager.default.fileExists(atPath: storageURL.path) {
-            do {
-                let data = try Data(contentsOf: storageURL)
-                let decoder = JSONDecoder()
-                decoder.dateDecodingStrategy = .iso8601
-                let decoded = try decoder.decode(GhifTelemetryQueueState.self, from: data)
-                guard decoded.schemaVersion == 1 else { throw GhifTelemetryQueueError.corruptStore }
-                state = decoded
-            } catch {
-                throw GhifTelemetryQueueError.corruptStore
-            }
         } else {
-            state = GhifTelemetryQueueState()
+            let parent = storageURL.deletingLastPathComponent()
+            do {
+                try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
+                try Self.applyStorageProtection(to: parent)
+                if FileManager.default.fileExists(atPath: storageURL.path) {
+                    try Self.applyStorageProtection(to: storageURL)
+                }
+            } catch {
+                throw GhifTelemetryQueueError.storageProtectionFailed
+            }
+            if FileManager.default.fileExists(atPath: storageURL.path) {
+                do {
+                    let data = try Data(contentsOf: storageURL)
+                    let decoder = JSONDecoder()
+                    decoder.dateDecodingStrategy = .iso8601
+                    let decoded = try decoder.decode(GhifTelemetryQueueState.self, from: data)
+                    guard decoded.schemaVersion == 1 else { throw GhifTelemetryQueueError.corruptStore }
+                    state = decoded
+                } catch {
+                    throw GhifTelemetryQueueError.corruptStore
+                }
+            } else {
+                state = GhifTelemetryQueueState()
+            }
         }
     }
 
@@ -287,10 +300,38 @@ public actor GhifTelemetryQueue {
         state.nextAttemptAt = nil
     }
 
+    private static func applyStorageProtection(to url: URL) throws {
+        #if os(iOS)
+        try FileManager.default.setAttributes(
+            [.protectionKey: FileProtectionType.complete],
+            ofItemAtPath: url.path
+        )
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        var mutableURL = url
+        try mutableURL.setResourceValues(values)
+        #endif
+    }
+
     private func persist() throws {
         let parent = storageURL.deletingLastPathComponent()
-        try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
+        do {
+            try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
+            try Self.applyStorageProtection(to: parent)
+        } catch {
+            throw GhifTelemetryQueueError.storageProtectionFailed
+        }
         let data = try encode(state)
+        #if os(iOS)
+        try data.write(to: storageURL, options: [.atomic, .completeFileProtection])
+        do {
+            try Self.applyStorageProtection(to: storageURL)
+        } catch {
+            try? FileManager.default.removeItem(at: storageURL)
+            throw GhifTelemetryQueueError.storageProtectionFailed
+        }
+        #else
         try data.write(to: storageURL, options: .atomic)
+        #endif
     }
 }

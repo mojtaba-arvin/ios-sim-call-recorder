@@ -28,7 +28,7 @@ class GhifProductE2EGatewayDispatchTests(unittest.TestCase):
 
     def test_existing_pull_request_paths_remain_enabled(self):
         match = re.search(
-            r"(?ms)^  pull_request:\n    branches:\s*\[main\]\n    paths:\n"
+            r"(?ms)^  pull_request:\n(?:    types:.*\n)?    branches:\s*\[main\]\n    paths:\n"
             r"(?P<paths>(?:      - .*\n)+)",
             self.workflow,
         )
@@ -46,16 +46,21 @@ class GhifProductE2EGatewayDispatchTests(unittest.TestCase):
             self.assertIn(required_path, paths)
 
     def test_read_only_permissions_and_cancellation_concurrency_are_preserved(self):
-        permissions = re.search(
-            r"(?ms)^permissions:\n(?P<body>(?:  .*\n)+)",
+        live_job = re.search(
+            r"(?ms)^  live-ios-product-e2e:\n(?P<body>.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)",
             self.workflow,
+        )
+        self.assertIsNotNone(live_job)
+        permissions = re.search(
+            r"(?ms)^    permissions:\n(?P<body>(?:      [^\n]*\n)+)",
+            live_job.group("body"),
         )
         self.assertIsNotNone(permissions)
         self.assertIn("contents: read", permissions.group("body"))
         self.assertNotRegex(permissions.group("body"), r"\bwrite\b")
 
         concurrency = re.search(
-            r"(?ms)^concurrency:\n(?P<body>(?:  .*\n)+)",
+            r"(?ms)^concurrency:\n(?P<body>(?:  [^\n]*\n)+)",
             self.workflow,
         )
         self.assertIsNotNone(concurrency)

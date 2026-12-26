@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import XCTest
 @testable import GhifMobileClient
@@ -39,9 +40,11 @@ private actor StubGhifTransport: GhifHTTPTransport {
 private final class MemoryGhifCredentialStore: GhifCredentialStore, @unchecked Sendable {
     private let lock = NSLock()
     private var value: GhifStoredCredentials?
+    private let failClear: Bool
 
-    init(_ value: GhifStoredCredentials? = nil) {
+    init(_ value: GhifStoredCredentials? = nil, failClear: Bool = false) {
         self.value = value
+        self.failClear = failClear
     }
 
     func load() throws -> GhifStoredCredentials? {
@@ -59,6 +62,9 @@ private final class MemoryGhifCredentialStore: GhifCredentialStore, @unchecked S
     func clear() throws {
         lock.lock()
         defer { lock.unlock() }
+        if failClear {
+            throw GhifCredentialStoreError.keychainFailure(-1)
+        }
         value = nil
     }
 }
@@ -157,12 +163,28 @@ final class GhifMobileAPIClientTests: XCTestCase {
             ?? (fixture["status"] as? String).flatMap(Int.init)
             ?? 200
         let headers = fixture["headers"] as? [String: String] ?? [:]
-        let body = try XCTUnwrap(bodyOverride ?? (fixture["body"] as? [String: Any]))
-        return GhifHTTPResponse(
-            statusCode: status,
-            headers: headers,
-            body: try JSONSerialization.data(withJSONObject: body)
+        let bodyData: Data
+        if let body = bodyOverride ?? (fixture["body"] as? [String: Any]) {
+            bodyData = try JSONSerialization.data(withJSONObject: body)
+        } else if fixture["body"] is NSNull {
+            bodyData = Data()
+        } else {
+            throw NSError(domain: "GhifMobileAPIClientTests.Fixture", code: 1)
+        }
+        return GhifHTTPResponse(statusCode: status, headers: headers, body: bodyData)
+    }
+
+    private func resourceData(_ name: String, fileExtension: String) throws -> Data {
+        let url = try XCTUnwrap(
+            Bundle.module.url(forResource: name, withExtension: fileExtension)
         )
+        return try Data(contentsOf: url)
+    }
+
+    private func gitBlobSHA(_ data: Data) -> String {
+        var payload = Data("blob \(data.count)\0".utf8)
+        payload.append(data)
+        return Insecure.SHA1.hash(data: payload).map { String(format: "%02x", $0) }.joined()
     }
 
     private func sessionResponse() throws -> GhifHTTPResponse {
@@ -476,11 +498,21 @@ final class GhifMobileAPIClientTests: XCTestCase {
 
     func testLogoutClearsLocalCredentials() async throws {
         let store = MemoryGhifCredentialStore(try credentials())
-        let transport = StubGhifTransport(responses: [GhifHTTPResponse(statusCode: 204)])
+        let transport = StubGhifTransport(responses: [
+            GhifHTTPResponse(statusCode: 404),
+            GhifHTTPResponse(statusCode: 404),
+            GhifHTTPResponse(statusCode: 204)
+        ])
         let api = try client(transport: transport, store: store)
 
         try await api.logoutCurrentSession()
         XCTAssertNil(try store.load())
+        let requests = await transport.recordedRequests()
+        XCTAssertEqual(requests.map(\.url.path), [
+            "/v1/push-tokens/apns",
+            "/v1/push-tokens/fcm",
+            "/v1/auth/logout"
+        ])
     }
 
 
@@ -511,6 +543,165 @@ final class GhifMobileAPIClientTests: XCTestCase {
             XCTFail("Expected unauthenticated request rejection.")
         } catch {
             XCTAssertEqual(error as? GhifMobileAPIError, .notAuthenticated)
+        }
+        let requests = await transport.recordedRequests()
+        XCTAssertTrue(requests.isEmpty)
+    }
+
+    func testPushTokenClientPinsMergedGhifContractRevision() throws {
+        let pin = try XCTUnwrap(
+            JSONSerialization.jsonObject(
+                with: resourceData("mobile-client-api-v1-contract-pin", fileExtension: "json")
+            ) as? [String: Any]
+        )
+        let routes = try XCTUnwrap(pin["push_token_routes"] as? [String: String])
+        let openAPI = try resourceData("MOBILE_CLIENT_API_V1", fileExtension: "yaml")
+        let upstreamFixtures = try resourceData("mobile-client-api-v1-upstream", fileExtension: "json")
+        let localFixtures = try resourceData("mobile-client-api-v1", fileExtension: "json")
+
+        XCTAssertEqual(pin["contract_version"] as? String, "1.0.0")
+        XCTAssertEqual(pin["source_repository"] as? String, "mojtaba-arvin/ghif")
+        XCTAssertEqual(pin["source_commit"] as? String, "921f02006ec1e5730683227733542734528f793c")
+        XCTAssertEqual(pin["openapi_path"] as? String, "docs/contracts/MOBILE_CLIENT_API_V1.yaml")
+        XCTAssertEqual(pin["fixtures_path"] as? String, "tests/fixtures/mobile-client-api-v1.json")
+        XCTAssertEqual(pin["openapi_blob_sha"] as? String, "8e79673a41c0aeb4f1907cca4ea6064500c99634")
+        XCTAssertEqual(pin["fixtures_blob_sha"] as? String, "4befbb07db55862aafdb5c90c9d0b7dbc1b8b2a2")
+        XCTAssertEqual(pin["local_fixture_path"] as? String, "mobile-client-api-v1.json")
+        XCTAssertTrue((pin["local_fixture_projection"] as? String)?.contains("iOS-specific") == true)
+        XCTAssertEqual(pin["local_fixture_blob_sha"] as? String, "054f9505ff11ba3eb6171751567b4e18d1472db0")
+        XCTAssertEqual(gitBlobSHA(openAPI), pin["openapi_blob_sha"] as? String)
+        XCTAssertEqual(gitBlobSHA(upstreamFixtures), pin["fixtures_blob_sha"] as? String)
+        XCTAssertEqual(gitBlobSHA(localFixtures), pin["local_fixture_blob_sha"] as? String)
+        XCTAssertEqual(routes["register_or_rotate"], "POST /v1/push-tokens")
+        XCTAssertEqual(routes["list"], "GET /v1/push-tokens")
+        XCTAssertEqual(routes["revoke"], "DELETE /v1/push-tokens/{provider}")
+        XCTAssertEqual(pin["raw_token_returned"] as? Bool, false)
+        XCTAssertEqual(pin["enabled_by_default"] as? Bool, false)
+
+        let openAPIText = try XCTUnwrap(String(data: openAPI, encoding: .utf8))
+        XCTAssertTrue(openAPIText.contains("/v1/push-tokens:"))
+        XCTAssertTrue(openAPIText.contains("/v1/push-tokens/{provider}:"))
+
+        let upstreamRoot = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: upstreamFixtures) as? [String: Any]
+        )
+        let localRoot = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: localFixtures) as? [String: Any]
+        )
+        let upstreamEntries = try XCTUnwrap(upstreamRoot["fixtures"] as? [[String: Any]])
+        let localEntries = try XCTUnwrap(localRoot["fixtures"] as? [[String: Any]])
+        XCTAssertEqual(localEntries.count, upstreamEntries.count)
+        for (local, upstream) in zip(localEntries, upstreamEntries) {
+            XCTAssertEqual(local["name"] as? String, upstream["name"] as? String)
+            XCTAssertEqual(local["path"] as? String, upstream["path"] as? String)
+            XCTAssertEqual(local["method"] as? String, upstream["method"] as? String)
+            XCTAssertEqual(local["direction"] as? String, upstream["direction"] as? String)
+            XCTAssertEqual(local["status"] as? String, upstream["status"] as? String)
+        }
+        let localPushRequest = try XCTUnwrap(localEntries.first { $0["name"] as? String == "push-token-register-request" })
+        let upstreamPushRequest = try XCTUnwrap(upstreamEntries.first { $0["name"] as? String == "push-token-register-request" })
+        let localPushResponse = try XCTUnwrap(localEntries.first { $0["name"] as? String == "push-token-register-response" })
+        let localPushList = try XCTUnwrap(localEntries.first { $0["name"] as? String == "push-token-list-response" })
+        XCTAssertEqual((localPushRequest["body"] as? [String: Any])?["platform"] as? String, "ios")
+        XCTAssertEqual((upstreamPushRequest["body"] as? [String: Any])?["platform"] as? String, "android")
+        XCTAssertEqual((localPushResponse["body"] as? [String: Any])?["platform"] as? String, "ios")
+        let localRegistrations = ((localPushList["body"] as? [String: Any])?["registrations"] as? [[String: Any]]) ?? []
+        XCTAssertFalse(localRegistrations.isEmpty)
+        XCTAssertTrue(localRegistrations.allSatisfy { $0["platform"] as? String == "ios" })
+    }
+
+    func testPushTokenLifecycleUsesAuthenticatedDeviceScopedRoutesAndDoesNotReturnToken() async throws {
+        let token = "fixture-only-not-a-real-provider-token"
+        let store = MemoryGhifCredentialStore(try credentials())
+        let transport = StubGhifTransport(responses: [
+            try fixtureResponse("push-token-register-response"),
+            try fixtureResponse("push-token-list-response"),
+            try fixtureResponse("push-token-revoke-response")
+        ])
+        let api = try client(transport: transport, store: store)
+
+        let created = try await api.registerPushToken(provider: .fcm, token: token)
+        let registrations = try await api.listPushTokenRegistrations()
+        try await api.revokePushToken(provider: .fcm)
+
+        XCTAssertEqual(created.provider, .fcm)
+        XCTAssertEqual(created.platform, "ios")
+        XCTAssertEqual(created.state, "registered")
+        XCTAssertEqual(registrations.count, 1)
+        XCTAssertEqual(registrations[0].registrationID, created.registrationID)
+        XCTAssertFalse(String(describing: created).contains(token))
+
+        let requests = await transport.recordedRequests()
+        XCTAssertEqual(requests.map(\.url.path), [
+            "/v1/push-tokens",
+            "/v1/push-tokens",
+            "/v1/push-tokens/fcm"
+        ])
+        XCTAssertEqual(requests.map(\.method), [.post, .get, .delete])
+        XCTAssertEqual(requests[0].headers["Authorization"], "Bearer access-token-old")
+        let requestBody = try XCTUnwrap(requests[0].body)
+        let requestObject = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: requestBody) as? [String: String]
+        )
+        XCTAssertEqual(requestObject["provider"], "fcm")
+        XCTAssertEqual(requestObject["platform"], "ios")
+        XCTAssertEqual(requestObject["token"], token)
+        XCTAssertTrue(requests.dropFirst().allSatisfy {
+            $0.headers["Authorization"] == "Bearer access-token-old"
+        })
+    }
+
+    func testPushTokenListRejectsUnknownFieldsAtEveryResponseLevel() async throws {
+        var topLevelBody = try fixtureBody("push-token-list-response")
+        topLevelBody["unexpected_token"] = "must-not-be-accepted"
+
+        var nestedBody = try fixtureBody("push-token-list-response")
+        var registrations = try XCTUnwrap(nestedBody["registrations"] as? [[String: Any]])
+        registrations[0]["token"] = "must-not-be-accepted"
+        nestedBody["registrations"] = registrations
+
+        for body in [topLevelBody, nestedBody] {
+            let transport = StubGhifTransport(responses: [
+                try fixtureResponse("push-token-list-response", bodyOverride: body)
+            ])
+            let api = try client(
+                transport: transport,
+                store: MemoryGhifCredentialStore(try credentials())
+            )
+            do {
+                _ = try await api.listPushTokenRegistrations()
+                XCTFail("Unknown push-token response fields must be rejected.")
+            } catch {
+                XCTAssertEqual(error as? GhifMobileAPIError, .invalidResponse)
+            }
+        }
+    }
+
+    func testPushTokenRevocationSurfacesDeviceBindingConflict() async throws {
+        let transport = StubGhifTransport(responses: [GhifHTTPResponse(statusCode: 409)])
+        let api = try client(transport: transport, store: MemoryGhifCredentialStore(try credentials()))
+
+        do {
+            try await api.revokePushToken(provider: .apns)
+            XCTFail("A device-binding conflict must not be treated as an already-revoked token.")
+        } catch let error as GhifMobileAPIError {
+            guard case .httpFailure(status: 409, serverCode: nil) = error else {
+                return XCTFail("Unexpected error: \(error)")
+            }
+        }
+
+        let requests = await transport.recordedRequests()
+        XCTAssertEqual(requests.map(\.url.path), ["/v1/push-tokens/apns"])
+    }
+
+    func testPushTokenRegistrationRejectsInvalidTokenBeforeNetwork() async throws {
+        let transport = StubGhifTransport(responses: [])
+        let api = try client(transport: transport)
+        do {
+            _ = try await api.registerPushToken(provider: .apns, token: "contains spaces")
+            XCTFail("Expected invalid push token rejection.")
+        } catch {
+            XCTAssertEqual(error as? GhifMobileAPIModelError, .invalidPushToken)
         }
         let requests = await transport.recordedRequests()
         XCTAssertTrue(requests.isEmpty)
@@ -561,7 +752,9 @@ final class GhifMobileAPIClientTests: XCTestCase {
     func testLogoutClearsLocalCredentialsWhenServerCannotConfirmRevocation() async throws {
         let store = MemoryGhifCredentialStore(try credentials())
         let transport = StubGhifTransport(responses: [
-            GhifHTTPResponse(statusCode: 503, body: Data(#"{"error":"delivery_unavailable"}"#.utf8))
+            GhifHTTPResponse(statusCode: 503, body: Data(#"{"error":"delivery_unavailable"}"#.utf8)),
+            GhifHTTPResponse(statusCode: 404),
+            GhifHTTPResponse(statusCode: 204)
         ])
         let api = try client(transport: transport, store: store)
 
@@ -572,6 +765,87 @@ final class GhifMobileAPIClientTests: XCTestCase {
             XCTAssertEqual(error as? GhifMobileAPIError, .httpFailure(status: 503, serverCode: "delivery_unavailable"))
         }
         XCTAssertNil(try store.load())
+    }
+
+    func testLogoutCompletesLocalSignOutWhenRefreshInvalidatesExpiredCredentials() async throws {
+        let store = MemoryGhifCredentialStore(try credentials(expiry: fixedNow))
+        let transport = StubGhifTransport(responses: [
+            GhifHTTPResponse(statusCode: 401)
+        ])
+        let api = try client(transport: transport, store: store)
+
+        do {
+            try await api.logoutCurrentSession()
+            XCTFail("An expired session rejected by refresh must report the authentication failure.")
+        } catch {
+            XCTAssertEqual(error as? GhifMobileAPIError, .unauthorized)
+        }
+
+        XCTAssertNil(try store.load())
+        let requests = await transport.recordedRequests()
+        XCTAssertEqual(requests.map(\.url.path), ["/v1/auth/refresh"])
+    }
+
+    func testLogoutReportsCredentialClearFailureAndPreservesStoredCredentials() async throws {
+        let stored = try credentials()
+        let store = MemoryGhifCredentialStore(stored, failClear: true)
+        let transport = StubGhifTransport(responses: [
+            GhifHTTPResponse(statusCode: 404),
+            GhifHTTPResponse(statusCode: 404),
+            GhifHTTPResponse(statusCode: 204)
+        ])
+        let api = try client(transport: transport, store: store)
+
+        do {
+            try await api.logoutCurrentSession()
+            XCTFail("A local credential-store failure must leave sign-out incomplete.")
+        } catch {
+            XCTAssertEqual(error as? GhifMobileAPIError, .credentialStoreFailure)
+        }
+
+        XCTAssertNotNil(try store.load())
+        let requests = await transport.recordedRequests()
+        XCTAssertEqual(requests.map(\.url.path), [
+            "/v1/push-tokens/apns",
+            "/v1/push-tokens/fcm",
+            "/v1/auth/logout"
+        ])
+    }
+
+    func testLogoutDoesNotRevokeANewSessionWhenTheSessionChangesDuringPushRevocation() async throws {
+        let oldStore = MemoryGhifCredentialStore(try credentials())
+        let newRefreshToken = String(repeating: "n", count: 40)
+        let newTokenSet = TokenFixture(
+            accessToken: "access-token-new",
+            refreshToken: newRefreshToken,
+            expiresAt: fixedNow.addingTimeInterval(3_600)
+        )
+        let transport = StubGhifTransport(
+            responses: [
+                GhifHTTPResponse(statusCode: 204),
+                try response(200, newTokenSet)
+            ],
+            firstRequestDelay: 100_000_000
+        )
+        let api = try client(transport: transport, store: oldStore)
+
+        let logoutTask = Task { try await api.logoutCurrentSession() }
+        await transport.waitForRequestCount(1)
+        try await api.verifyOTP(challengeID: UUID(), code: "123456")
+
+        do {
+            try await logoutTask.value
+            XCTFail("Logout must stop when the authenticated session changes.")
+        } catch {
+            XCTAssertEqual(error as? GhifMobileAPIError, .sessionChanged)
+        }
+
+        let requests = await transport.recordedRequests()
+        XCTAssertEqual(requests.map(\.url.path), [
+            "/v1/push-tokens/apns",
+            "/v1/auth/otp/verify"
+        ])
+        XCTAssertEqual(try oldStore.load()?.refreshToken, newRefreshToken)
     }
 
     func testInvalidPhoneCharactersAreRejectedBeforeNetwork() async throws {
@@ -628,6 +902,58 @@ final class GhifMobileAPIClientTests: XCTestCase {
         XCTAssertEqual(requests[0].url.path, "/v1/recordings/uploads")
         XCTAssertEqual(requests[0].headers["Idempotency-Key"], "ios-upload-fixture-001")
         XCTAssertEqual(requests[0].headers["Authorization"], "Bearer access-token-old")
+    }
+
+    func testRecordingUploadCreateRejectsUnboundedPartSizeBeforeArithmetic() async throws {
+        var body = try fixtureBody("recording-upload-create-response")
+        body["part_size"] = Int.max
+        body["expected_parts"] = 1
+        let transport = StubGhifTransport(responses: [
+            try fixtureResponse("recording-upload-create-response", bodyOverride: body)
+        ])
+        let api = try client(transport: transport, store: MemoryGhifCredentialStore(try credentials()))
+
+        do {
+            _ = try await api.createRecordingUpload(
+                expectedSize: 44,
+                expectedSha256: String(repeating: "a", count: 64),
+                durationMs: 1_200,
+                idempotencyKey: "ios-upload-oversized-part"
+            )
+            XCTFail("An unbounded part size must be rejected before arithmetic or upload.")
+        } catch {
+            XCTAssertEqual(error as? GhifMobileAPIError, .invalidResponse)
+        }
+
+        let requests = await transport.recordedRequests()
+        XCTAssertEqual(requests.count, 1)
+    }
+
+    func testRecordingUploadCreateRejectsExcessivePartCount() async throws {
+        let expectedSize = Int64(536_870_912)
+        var body = try fixtureBody("recording-upload-create-response")
+        body["expected_size"] = Int(expectedSize)
+        body["part_size"] = 524_287
+        body["expected_parts"] = 1_025
+        let transport = StubGhifTransport(responses: [
+            try fixtureResponse("recording-upload-create-response", bodyOverride: body)
+        ])
+        let api = try client(transport: transport, store: MemoryGhifCredentialStore(try credentials()))
+
+        do {
+            _ = try await api.createRecordingUpload(
+                expectedSize: expectedSize,
+                expectedSha256: String(repeating: "a", count: 64),
+                durationMs: 1_200,
+                idempotencyKey: "ios-upload-excessive-parts"
+            )
+            XCTFail("An excessive part count must be rejected before any part requests.")
+        } catch {
+            XCTAssertEqual(error as? GhifMobileAPIError, .invalidResponse)
+        }
+
+        let requests = await transport.recordedRequests()
+        XCTAssertEqual(requests.count, 1)
     }
 
     func testRecordingPartUploadUsesBinaryBodyAndChecksumHeader() async throws {

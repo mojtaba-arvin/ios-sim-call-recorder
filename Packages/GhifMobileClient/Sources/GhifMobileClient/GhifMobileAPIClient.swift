@@ -10,6 +10,7 @@ public enum GhifMobileAPIError: Error, Equatable {
     case rateLimited(retryAfter: TimeInterval)
     case httpFailure(status: Int, serverCode: String?)
     case invalidResponse
+    case credentialStoreFailure
 }
 
 private struct GhifRefreshRequest: Encodable {
@@ -150,28 +151,85 @@ public actor GhifMobileAPIClient {
     /// thrown error distinguishes an unconfirmed server-side revoke from success.
     public func logoutCurrentSession() async throws {
         let logoutGeneration = credentialGeneration
-        do {
-            let response = try await authenticatedRequest(
-                path: "v1/auth/logout",
-                method: .post
-            )
-            guard credentialGeneration == logoutGeneration else {
-                throw GhifMobileAPIError.sessionChanged
+        var remoteFailure: Error?
+        var credentialsInvalidated = false
+        for provider in [GhifPushTokenProvider.apns, .fcm] {
+            guard try isLogoutGenerationCurrent(logoutGeneration) else {
+                credentialsInvalidated = true
+                remoteFailure = GhifMobileAPIError.notAuthenticated
+                break
             }
-            try requireStatus(response, expected: 204)
-            try credentialStore.clear()
+            do {
+                try await revokePushToken(provider: provider)
+            } catch {
+                guard try isLogoutGenerationCurrent(logoutGeneration) else {
+                    credentialsInvalidated = true
+                    remoteFailure = (error as? GhifMobileAPIError) == .sessionChanged
+                        ? GhifMobileAPIError.notAuthenticated
+                        : error
+                    break
+                }
+                if remoteFailure == nil { remoteFailure = error }
+            }
+        }
+        if !credentialsInvalidated {
+            if try isLogoutGenerationCurrent(logoutGeneration) == false {
+                credentialsInvalidated = true
+                remoteFailure = GhifMobileAPIError.notAuthenticated
+            }
+        }
+        if !credentialsInvalidated {
+            do {
+                let response = try await authenticatedRequest(
+                    path: "v1/auth/logout",
+                    method: .post
+                )
+                guard try isLogoutGenerationCurrent(logoutGeneration) else {
+                    credentialsInvalidated = true
+                    remoteFailure = GhifMobileAPIError.notAuthenticated
+                    throw GhifMobileAPIError.notAuthenticated
+                }
+                try requireStatus(response, expected: 204)
+            } catch {
+                if try isLogoutGenerationCurrent(logoutGeneration) {
+                    if remoteFailure == nil { remoteFailure = error }
+                } else {
+                    credentialsInvalidated = true
+                    if remoteFailure == nil {
+                        remoteFailure = (error as? GhifMobileAPIError) == .sessionChanged
+                            ? GhifMobileAPIError.notAuthenticated
+                            : error
+                    }
+                }
+            }
+        }
+        if !credentialsInvalidated {
+            do {
+                try credentialStore.clear()
+            } catch {
+                throw GhifMobileAPIError.credentialStoreFailure
+            }
             credentialGeneration &+= 1
             refreshTask = nil
             refreshTaskGeneration = nil
-        } catch {
-            if credentialGeneration == logoutGeneration {
-                try credentialStore.clear()
-                credentialGeneration &+= 1
-                refreshTask = nil
-                refreshTaskGeneration = nil
-            }
-            throw error
         }
+        if let remoteFailure { throw remoteFailure }
+    }
+
+    /// Returns false when this generation was invalidated and no replacement
+    /// credentials remain. A different live credential set is a new session.
+    private func isLogoutGenerationCurrent(_ generation: UInt64) throws -> Bool {
+        guard credentialGeneration != generation else { return true }
+        do {
+            if try credentialStore.load() != nil {
+                throw GhifMobileAPIError.sessionChanged
+            }
+        } catch let error as GhifMobileAPIError {
+            throw error
+        } catch {
+            throw GhifMobileAPIError.credentialStoreFailure
+        }
+        return false
     }
 
     public func listDevices() async throws -> [GhifDevice] {
@@ -198,6 +256,53 @@ public actor GhifMobileAPIClient {
         )
         try requireStatus(response, expected: 200)
         return try decode(GhifDevice.self, from: response.body)
+    }
+
+    /// Registers or rotates an APNs/FCM token for the authenticated iOS installation.
+    /// Call only after the user enables notifications and the operating system grants permission;
+    /// invoke again when the provider issues a replacement token. Registration is independent of
+    /// offline recording, account login is required, and the raw token is never exposed in the response.
+    /// Requires a device-bound session, established with registerCurrentInstallation().
+    /// The token is sent only in the authenticated request body and is never returned.
+    public func registerPushToken(
+        provider: GhifPushTokenProvider,
+        token: String
+    ) async throws -> GhifPushTokenRegistration {
+        let body = try GhifPushTokenRegistrationRequest(provider: provider, token: token)
+        let response = try await authenticatedRequest(
+            path: "v1/push-tokens",
+            method: .post,
+            body: try encode(body)
+        )
+        try requireStatus(response, expected: 200)
+        let registration = try decode(GhifPushTokenRegistration.self, from: response.body)
+        guard registration.provider == provider,
+              registration.platform == "ios",
+              registration.state == "registered" else {
+            throw GhifMobileAPIError.invalidResponse
+        }
+        return registration
+    }
+
+    /// Lists token metadata for the current device-bound session.
+    public func listPushTokenRegistrations() async throws -> [GhifPushTokenRegistration] {
+        let response = try await authenticatedRequest(
+            path: "v1/push-tokens",
+            method: .get
+        )
+        try requireStatus(response, expected: 200)
+        return try decode(GhifPushTokenRegistrationList.self, from: response.body).registrations
+    }
+
+    /// Requires a device-bound session; an absent registration (404) is already revoked.
+    /// A 409 device-binding conflict is surfaced to the caller.
+    public func revokePushToken(provider: GhifPushTokenProvider) async throws {
+        let response = try await authenticatedRequest(
+            path: "v1/push-tokens/" + provider.rawValue,
+            method: .delete
+        )
+        if response.statusCode == 404 { return }
+        try requireStatus(response, expected: 204)
     }
 
     public func revokeDevice(_ deviceID: UUID) async throws {
@@ -271,7 +376,7 @@ public actor GhifMobileAPIClient {
         data: Data,
         sha256: String
     ) async throws -> GhifUploadPartReceipt {
-        guard partNumber > 0, !data.isEmpty, data.count <= 16 * 1024 * 1024,
+        guard partNumber > 0, !data.isEmpty, data.count <= GhifUploadLimits.maximumPartSizeBytes,
               sha256.range(of: #"^[a-f0-9]{64}$"#, options: .regularExpression) != nil else {
             throw GhifMobileAPIModelError.invalidUploadMetadata
         }

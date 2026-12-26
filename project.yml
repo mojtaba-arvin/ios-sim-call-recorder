@@ -38,7 +38,6 @@ targets:
     resources:
       - path: Apps/CallRecorderApp/Resources/PrivacyInfo.xcprivacy
       - path: Apps/CallRecorderApp/Resources/LiveE2E
-      - path: Apps/CallRecorderApp/Resources/ghif-local-sample.wav
         optional: true
     dependencies:
       - package: CallRecorderCore
@@ -170,6 +169,11 @@ targets:
       - path: Apps/CallRecorderApp/UITests/Fixtures
     dependencies:
       - target: CallRecorderApp
+    info:
+      path: Apps/CallRecorderApp/UITests/Info.plist
+      properties:
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mojtabaarvin.callrecorder.uitests
