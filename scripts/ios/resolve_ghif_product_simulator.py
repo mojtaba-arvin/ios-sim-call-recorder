@@ -81,6 +81,22 @@ def select_destination(
     return candidates[0]
 
 
+def xcode_destination_command(project: str, scheme: str, configuration: str) -> list[str]:
+    """Build a destination probe that cannot block on remote Swift package resolution."""
+    return [
+        "xcodebuild",
+        "-showdestinations",
+        "-disableAutomaticPackageResolution",
+        "-skipPackageUpdates",
+        "-project",
+        project,
+        "-scheme",
+        scheme,
+        "-configuration",
+        configuration,
+    ]
+
+
 def run_command(command: list[str], timeout: int) -> str:
     result = subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False)
     output = (result.stdout or "") + "\n" + (result.stderr or "")
@@ -107,12 +123,7 @@ def resolve(args: argparse.Namespace) -> str:
         )
     simctl_payload = json.loads(simctl_result.stdout)
     xcode_output = run_command(
-        [
-            "xcodebuild", "-showdestinations",
-            "-project", args.project,
-            "-scheme", args.scheme,
-            "-configuration", args.configuration,
-        ],
+        xcode_destination_command(args.project, args.scheme, args.configuration),
         120,
     )
     selection_file = Path(args.selection_file)
