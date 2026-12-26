@@ -6,6 +6,7 @@ from pathlib import Path
 
 from scripts.ios.resolve_ghif_product_simulator import (
     parse_simctl_devices,
+    load_saved_destination,
     parse_xcode_destinations,
     select_destination,
     xcode_destination_command,
@@ -109,6 +110,33 @@ class SimulatorDestinationTests(unittest.TestCase):
         self.assertTrue(lines[selection_line].endswith("\\"))
         self.assertFalse(lines[selection_line].endswith("\\\\"))
         self.assertEqual(lines[selection_line + 1].strip(), '--reuse-selection)"')
+
+    def test_reuses_saved_xcode_validated_uuid_without_switching(self):
+        payload = simctl_payload(device(DEVICE_A))
+        selection = Path("simulator-selection-test.json")
+        selection.write_text(
+            '{"name":"iPhone 16","udid":"' + DEVICE_A + '","os":"18.0"}\\n',
+            encoding="utf-8",
+        )
+        try:
+            selected = load_saved_destination(payload, "iPhone 16", selection)
+            self.assertEqual(selected["udid"], DEVICE_A)
+            self.assertEqual(selected["os"], "18.0")
+        finally:
+            selection.unlink(missing_ok=True)
+
+    def test_reuse_fails_closed_when_saved_simulator_disappears(self):
+        payload = simctl_payload(device(DEVICE_B))
+        selection = Path("simulator-selection-test.json")
+        selection.write_text(
+            '{"name":"iPhone 16","udid":"' + DEVICE_A + '","os":"18.0"}\\n',
+            encoding="utf-8",
+        )
+        try:
+            with self.assertRaisesRegex(ValueError, "refusing to silently switch"):
+                load_saved_destination(payload, "iPhone 16", selection)
+        finally:
+            selection.unlink(missing_ok=True)
 
     def test_reuse_requires_the_same_device_and_never_switches(self):
         payload = simctl_payload(device(DEVICE_B))
