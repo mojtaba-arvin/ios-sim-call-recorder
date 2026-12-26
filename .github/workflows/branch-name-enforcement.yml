@@ -2,7 +2,7 @@ name: Branch name enforcement
 
 concurrency:
   group: branch-name-enforcement-${{ github.event.pull_request.head.ref || github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 on:
   create:
