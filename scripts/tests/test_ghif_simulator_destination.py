@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+import argparse
+import json
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from scripts.ios.resolve_ghif_product_simulator import (
     parse_simctl_devices,
@@ -10,6 +14,9 @@ from scripts.ios.resolve_ghif_product_simulator import (
     parse_xcode_destinations,
     select_destination,
     xcode_destination_command,
+    resolve,
+    SIMCTL_DISCOVERY_TIMEOUT_SECONDS,
+    XCODE_DESTINATION_TIMEOUT_SECONDS,
 )
 
 
@@ -38,6 +45,65 @@ def xcode_destination(udid, name="iPhone 16", os_version="18.0"):
 
 
 class SimulatorDestinationTests(unittest.TestCase):
+    def _resolve_args(self, selection_file: Path):
+        return argparse.Namespace(
+            project="CallRecorder.xcodeproj",
+            scheme="Ghif",
+            configuration="Ghif Debug",
+            name="iPhone 16",
+            selection_file=str(selection_file),
+            reuse_selection=False,
+        )
+
+    def test_simctl_inventory_and_xcode_probe_use_bounded_timeouts(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            args = self._resolve_args(Path(temporary) / "selection.json")
+            simctl_result = subprocess.CompletedProcess(
+                args=["xcrun", "simctl", "list", "devices", "available", "-j"],
+                returncode=0,
+                stdout=json.dumps(simctl_payload(device(DEVICE_A))),
+                stderr="",
+            )
+            with (
+                patch(
+                    "scripts.ios.resolve_ghif_product_simulator.subprocess.run",
+                    return_value=simctl_result,
+                ) as simctl_run,
+                patch(
+                    "scripts.ios.resolve_ghif_product_simulator.run_command",
+                    return_value=xcode_destination(DEVICE_A),
+                ) as xcode_run,
+            ):
+                self.assertEqual(resolve(args), DEVICE_A)
+
+            self.assertEqual(
+                simctl_run.call_args.kwargs["timeout"],
+                SIMCTL_DISCOVERY_TIMEOUT_SECONDS,
+            )
+            self.assertEqual(
+                xcode_run.call_args.args[1],
+                XCODE_DESTINATION_TIMEOUT_SECONDS,
+            )
+
+    def test_simctl_inventory_timeout_is_propagated_without_device_switch(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            args = self._resolve_args(Path(temporary) / "selection.json")
+            with patch(
+                "scripts.ios.resolve_ghif_product_simulator.subprocess.run",
+                side_effect=subprocess.TimeoutExpired(
+                    cmd=["xcrun", "simctl", "list", "devices", "available", "-j"],
+                    timeout=SIMCTL_DISCOVERY_TIMEOUT_SECONDS,
+                ),
+            ) as simctl_run:
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    resolve(args)
+
+            self.assertEqual(
+                simctl_run.call_args.kwargs["timeout"],
+                SIMCTL_DISCOVERY_TIMEOUT_SECONDS,
+            )
+            self.assertFalse(Path(args.selection_file).exists())
+
     def test_xcode_destination_probe_does_not_trigger_package_resolution_or_updates(self):
         command = xcode_destination_command(
             "CallRecorder.xcodeproj", "Ghif", "Ghif Debug"
