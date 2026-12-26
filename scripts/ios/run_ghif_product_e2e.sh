@@ -38,22 +38,15 @@ if [[ -z "$TEST_BUNDLE" || ! -s "$TEST_BUNDLE/ghif-local-auth.json" ]]; then
   exit 2
 fi
 
-DEVICE_ID="$(xcrun simctl list devices available -j | python3 -c '
-import json, os, sys
-data = json.load(sys.stdin)
-name = os.environ.get("SIMULATOR_NAME", "iPhone 16")
-matches = [
-    device["udid"]
-    for group in data["devices"].values()
-    for device in group
-    if device.get("isAvailable") and device.get("name") == name
-]
-print(matches[0] if matches else "")
-')"
-if [[ -z "$DEVICE_ID" ]]; then
-  echo "No available iOS Simulator named '$SIMULATOR_NAME' was found." >&2
-  exit 2
-fi
+SIMULATOR_DESTINATION_FILE="${SIMULATOR_DESTINATION_FILE:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/ghif-product-e2e-simulator.json}"
+export SIMULATOR_DESTINATION_FILE
+DEVICE_ID="$(python3 scripts/ios/resolve_ghif_product_simulator.py \
+  --project CallRecorder.xcodeproj \
+  --scheme Ghif \
+  --configuration "Ghif Debug" \
+  --name "$SIMULATOR_NAME" \
+  --selection-file "$SIMULATOR_DESTINATION_FILE" \
+  --reuse-selection)"
 
 rm -rf "$RESULT_BUNDLE"
 mkdir -p "$(dirname "$RESULT_BUNDLE")"
