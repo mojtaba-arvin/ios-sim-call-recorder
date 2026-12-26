@@ -188,8 +188,8 @@ jobs:
     runs-on: macos-15-intel
     timeout-minutes: 90
     env:
-      GHIF_SOURCE_SHA: ca3bac746fd2fe3d987cf49c8f54d68e1960cfc6
-      GHIF_MAIN_SHA: ca3bac746fd2fe3d987cf49c8f54d68e1960cfc6
+      GHIF_SOURCE_SHA: ca3bac746fd28566b8c4ec94a9407994fe6f8423
+      GHIF_MAIN_SHA: ca3bac746fd28566b8c4ec94a9407994fe6f8423
       GHIF_PUBLISH_RUN_ID: 51936963810
       GHIF_API_IMAGE: ghcr.io/mojtaba-arvin/ghif-api@sha256:da1457d6de044ed457279a40997b77db1864dc07364ffdf592e2d9d5aa16d906
       GHIF_WORKER_IMAGE: ghcr.io/mojtaba-arvin/ghif-worker@sha256:bb6e8472fd51e30ff37ecf267bb935ce8768634dc0a5366cfe4f0b4a12f0bea7
