@@ -270,7 +270,7 @@ jobs:
           done
           {
             echo "## Attested GHif runtime images"
-            echo "- Protected GHif main: `$GHIF_MAIN_SHA` (current protected main includes release-workflow, documentation, and test-only updates; immutable runtime images remain pinned to their exact source revision)"
+            echo "- Protected GHif main: `$GHIF_MAIN_SHA` (three documentation-only commits beyond runtime source `$GHIF_SOURCE_SHA`; immutable runtime images remain pinned to the exact runtime revision)"
             echo "- Runtime source revision: `$GHIF_SOURCE_SHA`"
             echo "- API image: `$GHIF_API_IMAGE`"
             echo "- Worker image: `$GHIF_WORKER_IMAGE`"
