@@ -94,7 +94,7 @@ class SimulatorDestinationTests(unittest.TestCase):
         selection_line = next(index for index, line in enumerate(lines) if "--selection-file" in line)
         self.assertTrue(lines[selection_line].endswith("\\"))
         self.assertFalse(lines[selection_line].endswith("\\\\"))
-        self.assertEqual(lines[selection_line + 1].strip(), "--reuse-selection)")"
+        self.assertEqual(lines[selection_line + 1].strip(), '--reuse-selection)"')
 
     def test_reuse_requires_the_same_device_and_never_switches(self):
         payload = simctl_payload(device(DEVICE_B))
