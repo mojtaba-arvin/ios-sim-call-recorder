@@ -2,7 +2,7 @@
 
 ## Current live reconciliation — 2026-12-26 (verified GitHub state)
 
-**Protected `main`:** `38e6df693fb5bb620a346104f1225566dcd816a3`. The complete paginated branch inventory contains 15 refs (main plus 14 non-default). This section supersedes older live snapshots above; dated sections below remain historical audit records.
+**Protected `main`:** `38e6df693fb5bb620a346104f1225566dcd816a3`. The complete paginated application/work branch inventory contains 15 refs (main plus 14 non-default); the temporary documentation branch for PR #374 is intentionally excluded from this table and is expected to auto-delete on merge. This section supersedes older live snapshots above; dated sections below remain historical audit records.
 
 ### Active PRs and dependency order
 
