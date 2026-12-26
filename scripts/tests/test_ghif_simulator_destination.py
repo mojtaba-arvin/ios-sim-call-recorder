@@ -91,6 +91,19 @@ class SimulatorDestinationTests(unittest.TestCase):
         selected = select_destination(payload, output, "iPhone 16")
         self.assertEqual(selected["udid"], DEVICE_B)
 
+    def test_native_simulator_build_and_boot_precede_docker_startup(self):
+        repository_root = Path(__file__).resolve().parents[2]
+        workflow = (repository_root / ".github/workflows/ghif-product-e2e.yml").read_text(
+            encoding="utf-8"
+        )
+        build_step = workflow.index("name: Build native iOS Simulator app and UI tests")
+        docker_step = workflow.index("name: Set up Docker Desktop on the Intel macOS runner")
+        backend_step = workflow.index("name: Start integrated backend and verify readiness")
+        product_step = workflow.index("name: Run native iOS Simulator product E2E")
+        self.assertLess(build_step, docker_step)
+        self.assertLess(docker_step, backend_step)
+        self.assertLess(backend_step, product_step)
+
     def test_product_e2e_shell_scripts_pass_bash_syntax_check(self):
         repository_root = Path(__file__).resolve().parents[2]
         for relative_path in (
