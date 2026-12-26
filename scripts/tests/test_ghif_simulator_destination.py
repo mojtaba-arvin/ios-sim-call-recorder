@@ -115,7 +115,7 @@ class SimulatorDestinationTests(unittest.TestCase):
         payload = simctl_payload(device(DEVICE_A))
         selection = Path("simulator-selection-test.json")
         selection.write_text(
-            '{"name":"iPhone 16","udid":"' + DEVICE_A + '","os":"18.0"}\\n',
+            '{"name":"iPhone 16","udid":"' + DEVICE_A + '","os":"18.0"}\n',
             encoding="utf-8",
         )
         try:
@@ -129,7 +129,7 @@ class SimulatorDestinationTests(unittest.TestCase):
         payload = simctl_payload(device(DEVICE_B))
         selection = Path("simulator-selection-test.json")
         selection.write_text(
-            '{"name":"iPhone 16","udid":"' + DEVICE_A + '","os":"18.0"}\\n',
+            '{"name":"iPhone 16","udid":"' + DEVICE_A + '","os":"18.0"}\n',
             encoding="utf-8",
         )
         try:
