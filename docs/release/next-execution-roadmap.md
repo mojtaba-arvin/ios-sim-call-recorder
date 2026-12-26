@@ -2,7 +2,7 @@
 
 ## Current live reconciliation — 2026-12-26
 
-**Protected main:** `38e6df693fb5bb620a346104f1225566dcd816a3`. The complete branch inventory contains 15 refs (main plus 14 non-default). Older sections below are historical audit records and must not be used as current evidence.
+**Protected main:** `38e6df693fb5bb620a346104f1225566dcd816a3`. The application/work branch inventory contains 15 refs (main plus 14 non-default); the temporary documentation branch for PR #374 is intentionally excluded and is expected to auto-delete on merge. Older sections below are historical audit records and must not be used as current evidence.
 
 ### Live PRs and required order
 
