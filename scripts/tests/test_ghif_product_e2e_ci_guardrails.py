@@ -35,6 +35,7 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertIn('GHIF_PRODUCT_BUILD_TIMEOUT_SECONDS: "600"', workflow)
         self.assertIn("GHIF_SOURCE_SHA: 338e923a25a8cacd281a23bb6708964d921cbede", workflow)
         self.assertIn("GHIF_MAIN_SHA: c760a82edcdefe3d987cf49c8f54d68e1960cfc6", workflow)
+        self.assertIn("three documentation-only commits beyond runtime source", workflow)
         self.assertIn("ghcr.io/mojtaba-arvin/ghif-api@sha256:5dbd4419c1d0b9985d9a06de73dde8d0ea012977c2fe7914eedaf9afffd992b2", workflow)
         self.assertIn("ghcr.io/mojtaba-arvin/ghif-worker@sha256:440d2858d40d4a3301d42ebd64095af0930f600404165fe051dd4423b9a5e281", workflow)
         self.assertIn('docker pull "$GHIF_API_IMAGE"', workflow)
