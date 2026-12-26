@@ -624,9 +624,7 @@
         "source_path": ".github/hooks/branch-name-enforcement.json"
       },
       ".github/workflows/branch-name-enforcement.yml": {
-        "owner": "bootstrap-managed",
-        "sha256": "9a2cb0746287a6dbd1a2ebea6e689cc672d61ce1a52d66800ab2963cca37cf92",
-        "source_path": ".github/workflows/branch-name-enforcement.yml"
+        "owner": "repository-owned"
       },
       "docs/architecture/branch-naming-agent-enforcement.md": {
         "owner": "bootstrap-managed",
