@@ -108,6 +108,29 @@ def run_command(command: list[str], timeout: int) -> str:
     return output
 
 
+def load_saved_destination(
+    simctl_payload: dict[str, Any],
+    simulator_name: str,
+    selection_file: Path,
+) -> dict[str, str]:
+    """Reuse the pre-Docker Xcode-validated UUID without invoking Xcode again."""
+    if not selection_file.is_file():
+        raise ValueError(f"Simulator selection file is missing: {selection_file}")
+    previous = json.loads(selection_file.read_text(encoding="utf-8"))
+    if previous.get("name") != simulator_name:
+        raise ValueError("Saved simulator selection name does not match the requested simulator.")
+    udid = previous.get("udid")
+    if not isinstance(udid, str) or not UUID_RE.fullmatch(udid):
+        raise ValueError("Saved simulator selection contains an invalid UUID.")
+    candidates = parse_simctl_devices(simctl_payload, simulator_name)
+    if udid not in candidates:
+        raise ValueError(
+            f"Previously selected simulator {udid} is no longer available to CoreSimulator; "
+            "refusing to silently switch devices."
+        )
+    return {**candidates[udid], "os": str(previous.get("os", ""))}
+
+
 def resolve(args: argparse.Namespace) -> str:
     simctl_result = subprocess.run(
         ["xcrun", "simctl", "list", "devices", "available", "-j"],
@@ -122,24 +145,26 @@ def resolve(args: argparse.Namespace) -> str:
             f"({simctl_result.returncode}): {(simctl_result.stderr or '')[-2000:]}"
         )
     simctl_payload = json.loads(simctl_result.stdout)
-    xcode_output = run_command(
-        xcode_destination_command(args.project, args.scheme, args.configuration),
-        120,
-    )
     selection_file = Path(args.selection_file)
-    preferred_udid = None
-    if args.reuse_selection:
-        if not selection_file.is_file():
-            raise ValueError(f"Simulator selection file is missing: {selection_file}")
-        previous = json.loads(selection_file.read_text(encoding="utf-8"))
-        if previous.get("name") != args.name:
-            raise ValueError("Saved simulator selection name does not match the requested simulator.")
-        preferred_udid = previous.get("udid")
-        if not isinstance(preferred_udid, str) or not UUID_RE.fullmatch(preferred_udid):
-            raise ValueError("Saved simulator selection contains an invalid UUID.")
-
+    xcode_output = ""
     try:
-        selected = select_destination(simctl_payload, xcode_output, args.name, preferred_udid)
+        if args.reuse_selection:
+            # The exact UUID was already accepted by both CoreSimulator and Xcode
+            # before Docker startup. Recheck CoreSimulator here, then let the
+            # immediately following xcodebuild -destination invocation perform
+            # the final scheme-level destination validation.
+            selected = load_saved_destination(simctl_payload, args.name, selection_file)
+        else:
+            xcode_output = run_command(
+                [
+                    "xcodebuild", "-showdestinations",
+                    "-project", args.project,
+                    "-scheme", args.scheme,
+                    "-configuration", args.configuration,
+                ],
+                120,
+            )
+            selected = select_destination(simctl_payload, xcode_output, args.name)
     except ValueError as error:
         simctl_names = sorted(
             {
@@ -157,9 +182,9 @@ def resolve(args: argparse.Namespace) -> str:
         print(f"Simulator destination error: {error}", file=sys.stderr)
         print(f"Requested simulator: {args.name}", file=sys.stderr)
         print(f"Available CoreSimulator device names: {simctl_names[:40]}", file=sys.stderr)
-        print(f"Xcode iOS Simulator destinations: {xcode_lines[:40]}", file=sys.stderr)
+        if xcode_lines:
+            print(f"Xcode iOS Simulator destinations: {xcode_lines[:40]}", file=sys.stderr)
         raise
-
     selection_file.parent.mkdir(parents=True, exist_ok=True)
     temporary = selection_file.with_suffix(selection_file.suffix + ".tmp")
     temporary.write_text(json.dumps(selected, sort_keys=True) + "\n", encoding="utf-8")
