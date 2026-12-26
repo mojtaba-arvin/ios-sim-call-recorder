@@ -199,6 +199,11 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
   voxpipe-workflow-worker:
     environment:
       VOXPIPE_WORKFLOW_LEASE_SECONDS: "60"
+  voxpipe-fault-proxy:
+    image: python:3.13-alpine
+    command: ["python3", "-u", "/app/voxpipe_fault_proxy.py"]
+    volumes:
+      - ./scripts/voxpipe_fault_proxy.py:/app/voxpipe_fault_proxy.py:ro
 """,
                 encoding="utf-8",
             )
@@ -211,7 +216,10 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
             self.assertIn("image: ${VOXPIPE_API_IMAGE:?}", second)
             self.assertIn("image: ${VOXPIPE_POSTGRES_IMAGE:?}", second)
             self.assertIn("image: ${VOXPIPE_WORKFLOW_WORKER_IMAGE:?}", second)
-            self.assertEqual(second.count("build: !reset null"), 6)
+            self.assertIn('entrypoint: ["python", "-u", "/app/voxpipe_fault_proxy.py"]', second)
+            self.assertIn("command: !reset null", second)
+            self.assertNotIn("python:3.13-alpine", second)
+            self.assertEqual(second.count("build: !reset null"), 7)
             self.assertIn('VOXPIPE_WORKFLOW_LEASE_SECONDS: "60"', second)
 
     def test_prebuilt_voxpipe_image_labels_must_match_exact_source(self) -> None:
