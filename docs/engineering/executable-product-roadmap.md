@@ -47,7 +47,7 @@
 5. Obtain a genuine independent human security review for #313 on the final #349 diff. Only then may #349 merge and close #248; no Auto Merge.
 6. Complete #366's exact-head Preflight. Then submit one read-only GH-021 Preview for Bootstrap v1.1.3 using the exact PR #366 / Issue #365 / branch / head binding. Apply only if Preview is READY; use its exact digest/base/idempotency binding, read back every changed path and manifest pin, rerun Preflight, then merge. The former v1.0.15/v1.1.0 source plan is superseded and is not allowed by the current Gateway catalog.
 7. After #366 merges, synchronize #346 with current main, run exact-head Preflight, and keep #346 open until both the real Swift-changing and subsequent docs-only execution paths are evidenced.
-8. After replacement PRs reach main, close superseded Issues #248/#319/#361/#369/#371 as appropriate, retire eligible old refs via Gateway GH-005, and refresh machine-managed Issue #334 through its workflow only. Do not edit #334 directly.
+8. After #366 reaches main, close Issues #365 and #367. After the #349 integration stack reaches main, close Issues #248/#299/#319/#353/#361/#364/#369/#371 and close #313 only after the independent human review is recorded. Retire eligible old refs via Gateway GH-005 with exact-SHA path disposition/read-after-delete evidence, and refresh machine-managed Issue #334 through its workflow only; never edit #334 directly.
 
 ### Product boundary and deferred acceptance
 
