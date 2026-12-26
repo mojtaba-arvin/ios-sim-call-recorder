@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import subprocess
 import unittest
+from pathlib import Path
 
 from scripts.ios.resolve_ghif_product_simulator import (
     parse_simctl_devices,
@@ -73,6 +75,20 @@ class SimulatorDestinationTests(unittest.TestCase):
         output = xcode_destination(DEVICE_A, os_version="17.5") + "\n" + xcode_destination(DEVICE_B, os_version="18.2")
         selected = select_destination(payload, output, "iPhone 16")
         self.assertEqual(selected["udid"], DEVICE_B)
+
+    def test_product_e2e_shell_scripts_pass_bash_syntax_check(self):
+        repository_root = Path(__file__).resolve().parents[2]
+        for relative_path in (
+            "scripts/ios/build_ghif_product_e2e.sh",
+            "scripts/ios/run_ghif_product_e2e.sh",
+        ):
+            with self.subTest(script=relative_path):
+                subprocess.run(
+                    ["bash", "-n", str(repository_root / relative_path)],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                )
 
     def test_reuse_requires_the_same_device_and_never_switches(self):
         payload = simctl_payload(device(DEVICE_B))
