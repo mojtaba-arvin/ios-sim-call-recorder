@@ -2,14 +2,38 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from validate_branch_name import is_valid_branch_name
+from branch_name_policy import BranchPolicyError, load_branch_name_policy
+
+REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 
 
 class BranchNamePolicyTests(unittest.TestCase):
+    def test_bootstrap_resolver_selects_consumer_validator(self) -> None:
+        policy = load_branch_name_policy(REPOSITORY_ROOT)
+        self.assertEqual(
+            policy.source,
+            "consumer validator scripts/validate_branch_name.py",
+        )
+        self.assertTrue(
+            policy.accepts("fix/issue-367-restore-branch-validator")
+        )
+        self.assertFalse(policy.accepts("fix/issue-367"))
+
+    def test_declared_consumer_policy_never_falls_back_when_validator_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            policy_document = root / "docs" / "governance" / "branch-naming.md"
+            policy_document.parent.mkdir(parents=True)
+            policy_document.write_text("# Local branch policy\\n", encoding="utf-8")
+            with self.assertRaises(BranchPolicyError):
+                load_branch_name_policy(root)
+
     def test_accepts_main(self) -> None:
         self.assertTrue(is_valid_branch_name("main"))
 
