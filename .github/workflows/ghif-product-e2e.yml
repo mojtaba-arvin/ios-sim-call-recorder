@@ -1,6 +1,6 @@
 name: GHif local product E2E
 
-run-name: GHif product E2E / ${{ inputs.gateway_request_id || github.event.pull_request.number || github.ref_name }} / ${{ github.sha }} / GHif 338e923a25a8
+run-name: GHif product E2E / ${{ inputs.gateway_request_id || github.event.pull_request.number || github.ref_name }} / ${{ github.sha }} / GHif c760a82edcde
 
 on:
   workflow_dispatch:
@@ -188,7 +188,7 @@ jobs:
     runs-on: macos-15-intel
     timeout-minutes: 90
     env:
-      GHIF_SOURCE_SHA: 338e923a25a8cacd281a23bb6708964d921cbede
+      GHIF_SOURCE_SHA: c760a82edcdefe3d987cf49c8f54d68e1960cfc6
       GHIF_MAIN_SHA: c760a82edcdefe3d987cf49c8f54d68e1960cfc6
       GHIF_API_IMAGE: ghcr.io/mojtaba-arvin/ghif-api@sha256:5dbd4419c1d0b9985d9a06de73dde8d0ea012977c2fe7914eedaf9afffd992b2
       GHIF_WORKER_IMAGE: ghcr.io/mojtaba-arvin/ghif-worker@sha256:440d2858d40d4a3301d42ebd64095af0930f600404165fe051dd4423b9a5e281
@@ -270,7 +270,7 @@ jobs:
           done
           {
             echo "## Attested GHif runtime images"
-            echo "- Protected GHif main: `$GHIF_MAIN_SHA` (three documentation-only commits beyond runtime source `$GHIF_SOURCE_SHA`; immutable runtime images remain pinned to the exact runtime revision)"
+            echo "- Protected GHif main: `$GHIF_MAIN_SHA` (same exact immutable source revision used by the API and worker images)"
             echo "- Runtime source revision: `$GHIF_SOURCE_SHA`"
             echo "- API image: `$GHIF_API_IMAGE`"
             echo "- Worker image: `$GHIF_WORKER_IMAGE`"
