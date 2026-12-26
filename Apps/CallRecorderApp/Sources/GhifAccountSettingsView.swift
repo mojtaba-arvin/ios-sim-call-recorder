@@ -164,7 +164,7 @@ struct GhifAccountSettingsView: View {
 
     @MainActor
     private func uploadRecording(from sourceURL: URL?, copyToQueue: Bool) async {
-        guard let apiClient, sessionID != nil, let sourceURL else { return }
+        guard let apiClient, let uploadSessionID = sessionID, let sourceURL else { return }
         isWorking = true
         defer { isWorking = false }
         let hasSecurityScope = copyToQueue && sourceURL.startAccessingSecurityScopedResource()
@@ -173,6 +173,9 @@ struct GhifAccountSettingsView: View {
         }
 
         do {
+            if copyToQueue && !GhifPendingUploadQueueBinding.matches(sessionID: uploadSessionID, defaults: .standard) {
+                clearPendingUploadQueue()
+            }
             let directory = try pendingUploadDirectory()
             let sourceHash = try GhifMobileAPIClient.sha256(of: sourceURL)
             let queuedURL = directory.appendingPathComponent(sourceHash + ".wav")
@@ -187,7 +190,10 @@ struct GhifAccountSettingsView: View {
             }
             let uploadURL = copyToQueue ? queuedURL : sourceURL
             try protectPendingUploadFile(uploadURL)
-            let keyName = idempotencyKeyPrefix + sourceHash
+            let keyName = GhifPendingUploadQueueBinding.idempotencyKeyName(sourceHash: sourceHash, sessionID: uploadSessionID)
+            if copyToQueue {
+                GhifPendingUploadQueueBinding.bind(sessionID: uploadSessionID, defaults: .standard)
+            }
             let idempotencyKey = UserDefaults.standard.string(forKey: keyName) ?? UUID().uuidString.lowercased()
             UserDefaults.standard.set(idempotencyKey, forKey: keyName)
 
@@ -216,8 +222,12 @@ struct GhifAccountSettingsView: View {
             recordingID = recording.id
             UserDefaults.standard.set(recording.id.uuidString, forKey: lastRecordingIDKey)
             UserDefaults.standard.removeObject(forKey: keyName)
-            try? FileManager.default.removeItem(at: uploadURL)
-            pendingUploadURL = nil
+            if copyToQueue {
+                clearPendingUploadQueue()
+            } else {
+                try? FileManager.default.removeItem(at: uploadURL)
+                pendingUploadURL = nil
+            }
             showStatus("Recording accepted by Ghif. Waiting for the transcript result.")
             await refreshRecordingResult(waitForCompletion: true)
         } catch {
@@ -283,11 +293,14 @@ struct GhifAccountSettingsView: View {
     }
 
     private func loadPendingUploadReference() {
-        guard let directory = try? pendingUploadDirectory(),
+        guard let sessionID,
+              GhifPendingUploadQueueBinding.matches(sessionID: sessionID, defaults: .standard),
+              let directory = try? pendingUploadDirectory(),
               let files = try? FileManager.default.contentsOfDirectory(
                 at: directory,
                 includingPropertiesForKeys: nil
               ) else {
+            clearPendingUploadQueue()
             pendingUploadURL = nil
             return
         }
@@ -295,11 +308,14 @@ struct GhifAccountSettingsView: View {
     }
 
     private func clearPendingUploadQueue() {
-        if let directory = try? pendingUploadDirectory() {
-            try? FileManager.default.removeItem(at: directory)
-        }
-        for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix(idempotencyKeyPrefix) {
-            UserDefaults.standard.removeObject(forKey: key)
+        GhifPendingUploadQueueBinding.clear(defaults: .standard) {
+            if let support = FileManager.default.urls(
+                for: .applicationSupportDirectory,
+                in: .userDomainMask
+            ).first {
+                let directory = support.appendingPathComponent("GhifUploads", isDirectory: true)
+                try FileManager.default.removeItem(at: directory)
+            }
         }
         pendingUploadURL = nil
     }
