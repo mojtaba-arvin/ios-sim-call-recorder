@@ -8,6 +8,7 @@ from scripts.ios.resolve_ghif_product_simulator import (
     parse_simctl_devices,
     parse_xcode_destinations,
     select_destination,
+    xcode_destination_command,
 )
 
 
@@ -36,6 +37,19 @@ def xcode_destination(udid, name="iPhone 16", os_version="18.0"):
 
 
 class SimulatorDestinationTests(unittest.TestCase):
+    def test_xcode_destination_probe_does_not_trigger_package_resolution_or_updates(self):
+        command = xcode_destination_command(
+            "CallRecorder.xcodeproj", "Ghif", "Ghif Debug"
+        )
+        self.assertIn("-showdestinations", command)
+        self.assertIn("-disableAutomaticPackageResolution", command)
+        self.assertIn("-skipPackageUpdates", command)
+        self.assertEqual(command[-6:], [
+            "-project", "CallRecorder.xcodeproj",
+            "-scheme", "Ghif",
+            "-configuration", "Ghif Debug",
+        ])
+
     def test_selects_only_device_present_in_both_simctl_and_xcode(self):
         payload = simctl_payload(device(DEVICE_A), device(STALE, available=False))
         output = xcode_destination(DEVICE_A) + "\n" + xcode_destination(STALE)
