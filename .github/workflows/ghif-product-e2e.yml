@@ -237,6 +237,25 @@ jobs:
       - name: Run GHif build-guardrail, diagnostic and redaction unit tests
         run: python3 -m unittest discover -s scripts/tests -p 'test_ghif*.py' -v
 
+      - name: Build native iOS Simulator app and UI tests
+        env:
+          GHIF_BUNDLE_IDENTIFIER: com.example.ghif.local.test
+          GHIF_DISPLAY_NAME: Ghif Local
+          GHIF_APP_GROUP_IDENTIFIER: group.com.example.ghif.local.test
+          GHIF_ACCENT_COLOR_HEX: "#374151"
+          GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE: com.example.ghif.local.test.remote-vault
+          GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER: com.example.ghif.local.test.remote-vault.uploads
+          GHIF_BRAND_ID: ghif
+          GHIF_BRAND_ASSETS_MODE: test
+          GHIF_ALLOW_TEST_BRANDING: "true"
+          GHIF_API_BASE_URL: http://127.0.0.1:8080
+          GHIF_CLIENT_ID: ghif-ios-local
+          GHIF_API_ALLOW_LOCAL_HTTP: "true"
+          GHIF_LOCAL_PHONE: "+12025550123"
+          SIMULATOR_NAME: iPhone 16
+          DERIVED_DATA_PATH: ${{ runner.temp }}/GhifIOSProductE2E
+        run: bash scripts/ios/build_ghif_product_e2e.sh
+
       - name: Set up Docker Desktop on the Intel macOS runner
         timeout-minutes: 25
         run: bash scripts/ios/setup_docker_desktop_macos.sh
@@ -443,25 +462,6 @@ jobs:
           test -s "$RUNNER_TEMP/ghif-ios-local-sample.wav"
           mkdir -p "$GITHUB_WORKSPACE/Apps/CallRecorderApp/Resources"
           cp "$RUNNER_TEMP/ghif-ios-local-sample.wav" "$GITHUB_WORKSPACE/Apps/CallRecorderApp/Resources/LiveE2E/ghif-local-sample.wav"
-
-      - name: Build native iOS Simulator app and UI tests
-        env:
-          GHIF_BUNDLE_IDENTIFIER: com.example.ghif.local.test
-          GHIF_DISPLAY_NAME: Ghif Local
-          GHIF_APP_GROUP_IDENTIFIER: group.com.example.ghif.local.test
-          GHIF_ACCENT_COLOR_HEX: "#374151"
-          GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE: com.example.ghif.local.test.remote-vault
-          GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER: com.example.ghif.local.test.remote-vault.uploads
-          GHIF_BRAND_ID: ghif
-          GHIF_BRAND_ASSETS_MODE: test
-          GHIF_ALLOW_TEST_BRANDING: "true"
-          GHIF_API_BASE_URL: http://127.0.0.1:8080
-          GHIF_CLIENT_ID: ghif-ios-local
-          GHIF_API_ALLOW_LOCAL_HTTP: "true"
-          GHIF_LOCAL_PHONE: "+12025550123"
-          SIMULATOR_NAME: iPhone 16
-          DERIVED_DATA_PATH: ${{ runner.temp }}/GhifIOSProductE2E
-        run: bash scripts/ios/build_ghif_product_e2e.sh
 
       - name: Capture Docker Desktop state immediately before OTP
         run: |
