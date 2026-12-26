@@ -95,12 +95,12 @@ public actor GhifTelemetryQueue {
             }
             if FileManager.default.fileExists(atPath: storageURL.path) {
                 do {
-                let data = try Data(contentsOf: storageURL)
-                let decoder = JSONDecoder()
-                decoder.dateDecodingStrategy = .iso8601
-                let decoded = try decoder.decode(GhifTelemetryQueueState.self, from: data)
-                guard decoded.schemaVersion == 1 else { throw GhifTelemetryQueueError.corruptStore }
-                state = decoded
+                    let data = try Data(contentsOf: storageURL)
+                    let decoder = JSONDecoder()
+                    decoder.dateDecodingStrategy = .iso8601
+                    let decoded = try decoder.decode(GhifTelemetryQueueState.self, from: data)
+                    guard decoded.schemaVersion == 1 else { throw GhifTelemetryQueueError.corruptStore }
+                    state = decoded
                 } catch {
                     throw GhifTelemetryQueueError.corruptStore
                 }
