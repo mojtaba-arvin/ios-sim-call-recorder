@@ -374,7 +374,8 @@ jobs:
           echo "::endgroup::"
           stage_start=$SECONDS
           echo "::group::Load exact-source VoxPipe images"
-          run_bounded 900 docker load --input "$extracted/images.tar"
+          # Four images are loaded serially on the Intel macOS runner; 25 minutes preserves a bounded load while allowing the full bundle to finish.
+          run_bounded 1500 docker load --input "$extracted/images.tar"
           echo "::notice::Docker image load completed in $((SECONDS-stage_start))s"
           echo "::endgroup::"
           stage_start=$SECONDS
