@@ -204,7 +204,7 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             ghif = Path(temporary)
             (ghif / "compose.product.e2e.yaml").write_text(
-                "services:\\n  voxpipe-api:\\n  voxpipe-workflow-worker:\\n",
+                "services:\n  voxpipe-api:\n  voxpipe-workflow-worker:\n",
                 encoding="utf-8",
             )
             with patch.dict(os.environ, {"VOXPIPE_SOURCE_SHA": source_sha, **expected}, clear=False):
@@ -232,10 +232,10 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
 
     def test_pinned_ghif_dockerfile_keeps_upstream_compiler_settings_unchanged(self) -> None:
         dockerfile_source = (
-            "RUN mkdir -p /out/tmp /out/independent && chown 65532:65532 /out/tmp && \\\n"
-            "    GOGC=off GOMAXPROCS=1 GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif ./cmd/ghif && \\\n"
-            "    GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif-worker ./cmd/ghif-worker && \\\n"
-            "    GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif-healthcheck ./cmd/ghif-healthcheck && \\\n"
+            "RUN mkdir -p /out/tmp /out/independent && chown 65532:65532 /out/tmp && \\n"
+            "    GOGC=off GOMAXPROCS=1 GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif ./cmd/ghif && \\n"
+            "    GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif-worker ./cmd/ghif-worker && \\n"
+            "    GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif-healthcheck ./cmd/ghif-healthcheck && \\n"
             "    GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif-tombstones ./cmd/ghif-tombstones\n"
         )
         with tempfile.TemporaryDirectory() as temporary:
