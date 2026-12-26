@@ -190,6 +190,7 @@ jobs:
     env:
       GHIF_SOURCE_SHA: c760a82edcdefe3d987cf49c8f54d68e1960cfc6
       GHIF_MAIN_SHA: c760a82edcdefe3d987cf49c8f54d68e1960cfc6
+      GHIF_PUBLISH_RUN_ID: 51929525039
       GHIF_API_IMAGE: ghcr.io/mojtaba-arvin/ghif-api@sha256:985d88a212e432cc6c030e6bd7e8191c24f32dd3ef3ed06ff5d7ecb1e4018ca1
       GHIF_WORKER_IMAGE: ghcr.io/mojtaba-arvin/ghif-worker@sha256:361a12812d600bf284ae41cb5157622045f8be5c449e4cb7e9e6d39a2ffc4d95
     steps:
@@ -510,8 +511,11 @@ jobs:
         env:
           GHIF_SOURCE_SHA: ${{ env.GHIF_SOURCE_SHA }}
           VOXPIPE_SOURCE_SHA: ${{ env.VOXPIPE_SOURCE_SHA }}
+          GHIF_API_IMAGE: ${{ env.GHIF_API_IMAGE }}
+          GHIF_WORKER_IMAGE: ${{ env.GHIF_WORKER_IMAGE }}
+          GHIF_PUBLISH_RUN_ID: ${{ env.GHIF_PUBLISH_RUN_ID }}
         run: |
-          python3 - "$RUNNER_TEMP/ghif-ios-product-e2e-evidence.json" "$GITHUB_SHA" "$GHIF_SOURCE_SHA" "$VOXPIPE_SOURCE_SHA" <<'PY'
+          python3 - "$RUNNER_TEMP/ghif-ios-product-e2e-evidence.json" "$GITHUB_SHA" "$GHIF_SOURCE_SHA" "$VOXPIPE_SOURCE_SHA" "$GHIF_API_IMAGE" "$GHIF_WORKER_IMAGE" "$GHIF_PUBLISH_RUN_ID" <<'PY'
           import json
           import sys
           from pathlib import Path
@@ -524,6 +528,9 @@ jobs:
               "ios_commit": sys.argv[2],
               "ghif_commit": sys.argv[3],
               "voxpipe_commit": sys.argv[4],
+              "ghif_api_image": sys.argv[5],
+              "ghif_worker_image": sys.argv[6],
+              "ghif_publish_run_id": sys.argv[7],
               "status": "passed",
           }
           mismatches = {
