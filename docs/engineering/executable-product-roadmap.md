@@ -30,7 +30,7 @@ PR #366 is closed as superseded by #376. Its unique branch-validator regression 
 | `chore/issue-365-bootstrap-update-9e297a267ea1` | `066ea75316873424fa54f745e14f106c8f46cd5f` |
 | `chore/issue-375` | `f8ae80dfbff5e894b9afd230833974712048f2a1` |
 | `ci/issue-319-bound-voxpipe-image-loading` | `579bc3c8b5f7b5630295819afe4ee4903f80afcd` |
-| `docs/issue-373-live-roadmap-reconciliation` | `f5835739983b1cd82e81efbd3caeac2e0d108e6c` |
+| `docs/issue-373-live-roadmap-reconciliation` | this docs branch (PR #374) |
 | `feat/issue-248-push-token-client-mainline` | `4b4d3d230bc966164e375d1b299d7fbbfacd1403` |
 | `feat/issue-248-push-token-client-mainline-reconciled` | `a610f4a4b841285a91db51fd0e4fc89a41e0de08` |
 | `fix/issue-299-otp-bridge-startup` | `0d78e917726b95e118a83ab3a0c5abe344f2e278` |
