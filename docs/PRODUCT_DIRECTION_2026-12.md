@@ -11,6 +11,7 @@
 - **Swift Core runner correction — PR #346:** two-file CI change, Draft, synchronized to current main at `b1ae57a1793e2a71d86cc4ee66e50d3c19ca965b`. Exact-head Release Preflight is running. The old dependency on Bootstrap PR #366 was invalid; #376 does not own `release-preflight.yml`. Post-merge macOS/Ubuntu path evidence is tracked separately in #381.
 - **Bootstrap refresh — PR #376:** Bootstrap v1.1.3 source transaction, head `f8ae80dfbff5e894b9afd230833974712048f2a1`; branch-name enforcement and Bootstrap adoption checks pass. Auto Merge is enabled and waiting on exact-head Release Preflight. The target-owned branch validator, its tests, and `branch-name-enforcement.yml` are explicitly preserved as `repository-owned`; local `cancel-in-progress: true` remains intact. PR #366 is closed as superseded.
 - **Roadmap reconciliation — PR #374:** documentation branch is synchronized with main; its content is being refreshed against this live state.
+- **Release Preflight timeouts — PR #385 / Issue #384:** Xcode simulator matrix timeout is 45 minutes and Swift Core timeout is 30 minutes; both targets, stable check names and fail-fast behavior are preserved. Exact-head real PR-event run #52152282948 is validating the new limits.
 - **VoxPipe image-load budget — PR #383 / Issue #382:** the parent branch is updated to a 35-minute bounded Docker load and 45-minute step timeout; the final #372 branch carries the same values. Provenance, checksums, image IDs and OCI labels remain mandatory. Exact-head Preflight for #383 is dispatched through Gateway GH-001 request #18138.
 - **Native integration stack:** parent PR #349 is at `a610f4a4b841285a91db51fd0e4fc89a41e0de08`; child stack #352 → #354 → #363 → #370 → #372 is synchronized to it. The current #372 head is `bcfca73ed664d7dc980a0ce29baa5857d8a86d01`. The exact stack must be re-synchronized after #346/#376 merge before final validation.
 - **Telemetry test corrections:** #379 changes the fixture to contract-valid `launch_source: other`; #380 distinguishes Simulator-visible backup-exclusion checks from physical-device-only Data Protection metadata. Production file protection is unchanged.
@@ -30,7 +31,7 @@
 - **Market and provider evidence:** #48 and #127 require external pilot/customer and carrier/SIM validation.
 - **Remote Vault:** #190 remains deferred until the independently versioned Remote Vault contract/service is published.
 
-The live branch inventory currently contains 18 refs (main plus 17 non-default); superseded refs are retained until their replacement content is merged and Gateway GH-005 can verify safe deletion.
+The live branch inventory currently contains 19 refs (main plus 18 non-default); superseded refs are retained until their replacement content is merged and Gateway GH-005 can verify safe deletion.
 
 ## Product separation
 
