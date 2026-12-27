@@ -660,6 +660,9 @@
       "scripts/validate_branch_name.py": {
         "owner": "repository-owned"
       },
+      "scripts/tests/test_agent_branch_name_hook.py": {
+        "owner": "repository-owned"
+      },
       "scripts/tests/test_validate_branch_name.py": {
         "owner": "repository-owned"
       }
