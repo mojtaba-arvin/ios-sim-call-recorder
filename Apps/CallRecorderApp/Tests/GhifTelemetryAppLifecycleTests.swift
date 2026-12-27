@@ -61,16 +61,23 @@ final class GhifTelemetryAppLifecycleTests: XCTestCase {
             properties: ["launch_source": "other"]
         )
 
-        let fileAttributes = try FileManager.default.attributesOfItem(atPath: storageURL.path)
-        XCTAssertEqual(fileAttributes[.protectionKey] as? FileProtectionType, .complete)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: storageURL.path))
         let fileValues = try storageURL.resourceValues(forKeys: [.isExcludedFromBackupKey])
         XCTAssertEqual(fileValues.isExcludedFromBackup, true)
 
         let directory = storageURL.deletingLastPathComponent()
-        let directoryAttributes = try FileManager.default.attributesOfItem(atPath: directory.path)
-        XCTAssertEqual(directoryAttributes[.protectionKey] as? FileProtectionType, .complete)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: directory.path))
         let directoryValues = try directory.resourceValues(forKeys: [.isExcludedFromBackupKey])
         XCTAssertEqual(directoryValues.isExcludedFromBackup, true)
+
+        #if !targetEnvironment(simulator)
+        // The Simulator filesystem does not expose iOS Data Protection metadata.
+        // Keep the strict protection-key assertions for physical iOS devices.
+        let fileAttributes = try FileManager.default.attributesOfItem(atPath: storageURL.path)
+        XCTAssertEqual(fileAttributes[.protectionKey] as? FileProtectionType, .complete)
+        let directoryAttributes = try FileManager.default.attributesOfItem(atPath: directory.path)
+        XCTAssertEqual(directoryAttributes[.protectionKey] as? FileProtectionType, .complete)
+        #endif
     }
     #endif
 
