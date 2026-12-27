@@ -25,7 +25,7 @@ def validate_requested_branch(name:str,repository_root:Path=ROOT)->tuple[bool,st
         "validator, deriving the type from the linked Issue title. Do not substitute "
         "Bootstrap's default pattern for a consumer-specific policy."
     )
-MARKERS=("create_branch","createbranch","create_ref","createref","create_git_ref","creategitref")
+MARKERS=("create_branch","createbranch","create_ref","createref","create_git_ref","creategitref","rename_branch","renamebranch","move_branch","movebranch")
 def _ref_name(value:Any)->str|None:
     if not isinstance(value,str) or not value:return None
     if value.startswith("refs/heads/"):return value[len("refs/heads/"):]
@@ -33,8 +33,10 @@ def _ref_name(value:Any)->str|None:
     return value
 def _find_name(value:Any)->tuple[bool,str|None]:
     if isinstance(value,dict):
-        for key in ("branch_name","branchName","branch","ref"):
-            if key in value:return True,_ref_name(value[key]) if key=="ref" else (value[key] if isinstance(value[key],str) and value[key] else None)
+        for key in ("new_branch_name","newBranchName","new_branch","newBranch","new_ref","newRef","branch_name","branchName","branch","ref"):
+            if key in value:
+                raw=value[key]
+                return True,_ref_name(raw) if key in ("ref","new_ref") else (raw if isinstance(raw,str) and raw else None)
         for nested in value.values():
             present,name=_find_name(nested)
             if present:return present,name
@@ -67,7 +69,10 @@ def _shell_creation(command:str,cwd:str|None)->tuple[bool,str|None,str|None]:
             j=sub.index("-b")
             return (True,sub[j+1],None) if j+1<len(sub) else (True,None,"git checkout -b did not provide a branch name.")
         if sub[0]=="branch":
-            if any(x in ("-d","-D","--delete","--list","-l","--show-current","-a","-r","-m","-M") for x in sub[1:]):continue
+            if any(x in ("-d","-D","--delete","--list","-l","--show-current","-a","-r") for x in sub[1:]):continue
+            if any(x in ("-m","-M","--move") for x in sub[1:]):
+                args=[x for x in sub[1:] if not x.startswith("-")]
+                return (True,args[-1],None) if args else (True,None,"git branch --move did not provide a destination branch.")
             if any(x in ("-c","-C","--copy") for x in sub[1:]):
                 args=[x for x in sub[1:] if not x.startswith("-")]
                 return (True,args[-1],None) if args else (True,None,"git branch --copy did not provide a destination branch.")
