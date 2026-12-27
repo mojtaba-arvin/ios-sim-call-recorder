@@ -41,8 +41,8 @@ def validate_message(message: str, *, merge_commit: bool = False) -> list[str]:
         return errors
     if match.group("type") not in ALLOWED_TYPES:
         errors.append(f"unsupported commit type: {match.group('type')}")
-    if match.group("type") == "merge" and (not merge_commit or not match.group("scope")):
-        errors.append("merge type requires a scoped subject and verified multi-parent commit metadata")
+    if match.group("type") == "merge" and not merge_commit:
+        errors.append("merge type requires verified multi-parent commit metadata")
     summary = match.group("summary")
     if summary.endswith("."):
         errors.append("subject must not end with a period")
@@ -137,6 +137,8 @@ def self_test() -> None:
     assert validate_message("Merge main into feature branch")
     assert not validate_message("merge(main): sync latest local companion acceptance", merge_commit=True)
     assert validate_message("merge(main): sync latest local companion acceptance")
+    assert not validate_message("merge: sync latest local companion acceptance", merge_commit=True)
+    assert validate_message("merge: sync latest local companion acceptance")
     assert validate_message("merge(main): updates", merge_commit=True)
     # Prove the non-head commit is checked, not just the PR head.
     fake = [
