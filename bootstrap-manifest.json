@@ -638,9 +638,7 @@
         "source_path": "docs/branch-naming-policy.md"
       },
       "scripts/agent_branch_name_hook.py": {
-        "owner": "bootstrap-managed",
-        "sha256": "464ebd6cf57f57fffb21a8779499f43b162153da4cb9a8530e38cdd6b66f3feb",
-        "source_path": "scripts/agent_branch_name_hook.py"
+        "owner": "repository-owned"
       },
       "scripts/branch_name_policy.py": {
         "owner": "bootstrap-managed",
