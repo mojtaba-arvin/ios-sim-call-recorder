@@ -51,6 +51,11 @@ class StableMatrixCheckTests(unittest.TestCase):
         self.assertIn("fail-fast: false", block)
         self.assertIn('device: ["iPhone 16", "iPhone 16 Pro"]', block)
 
+    def test_swift_core_job_has_bounded_timeout(self) -> None:
+        block = job_block(self.workflow, "swift-core")
+        self.assertIn("name: swift-core", block)
+        self.assertIn("timeout-minutes: 30", block)
+
     def test_classifier_and_required_policy_contexts_run_on_metadata_edits(self) -> None:
         classify = job_block(self.workflow, "classify")
         identity = job_block(self.workflow, "commit-identity")
