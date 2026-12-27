@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from validate_branch_name import is_valid_branch_name
+from agent_branch_name_hook import validate_requested_branch
 from branch_name_policy import BranchPolicyError, load_branch_name_policy
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
@@ -25,6 +26,13 @@ class BranchNamePolicyTests(unittest.TestCase):
             policy.accepts("fix/issue-367-restore-branch-validator")
         )
         self.assertFalse(policy.accepts("fix/issue-367"))
+
+    def test_hook_rejection_guidance_does_not_impose_bootstrap_pattern(self) -> None:
+        accepted, reason = validate_requested_branch("fix/issue-367", REPOSITORY_ROOT)
+        self.assertFalse(accepted)
+        self.assertIn("consumer validator scripts/validate_branch_name.py", reason)
+        self.assertIn("target repository's executable", reason)
+        self.assertNotIn("<type>/issue-N", reason)
 
     def test_branch_name_enforcement_workflow_is_repository_owned(self) -> None:
         manifest = json.loads(
