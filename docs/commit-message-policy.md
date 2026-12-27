@@ -26,7 +26,8 @@ A breaking header uses `!` immediately before the colon and must include a non-e
 
 ## Narrow exceptions
 
-- Git-generated merge commits are not ordinary commit subjects. The PR commit validator permits a merge commit only when GitHub reports at least two parents and its subject begins with `Merge `. This does not exempt ordinary commits that merely contain the word “merge”.
+- Git-generated default merge commits are not ordinary commit subjects. The PR commit validator permits them only when GitHub reports at least two parents and the subject begins with `Merge `. This does not exempt ordinary commits that merely contain the word “merge”.
+- Custom merge commits may use the normal typed header `merge(<optional-scope>): <summary>`, but only when GitHub reports at least two parents. The scope remains optional as in the general header grammar; a single-parent commit using type `merge` is rejected. All normal length, punctuation, generic-summary and breaking-change checks still apply.
 - The initial repository commit is historical and is not rewritten. It is not expected to pass the normal header grammar.
 - Revert commits use the `revert` type and should identify the reverted change in the summary or body.
 - Genuine automation must follow the separate commit identity and attribution policy; identity exceptions do not waive message syntax.
