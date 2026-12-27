@@ -26,6 +26,9 @@ WRITE_PERMISSION_EXCEPTIONS = {
     },
     ".github/workflows/pending-actions.yml": {
         "issues": "Publishes the machine-maintained bootstrap:state issue after a verified repository inventory."
+    },
+    ".github/workflows/branch-name-enforcement.yml": {
+        "contents": "Deletes only non-canonical branch refs on create events after verifying the branch ref type and repository branch validator."
     }
 }
 NON_CANCELLABLE_WORKFLOWS = {
