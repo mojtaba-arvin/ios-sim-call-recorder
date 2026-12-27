@@ -13,6 +13,7 @@
 | #374 | `this docs branch (PR #374)` | Roadmap/documentation PR; content refreshed in this branch. |
 | #349 | `a610f4a4b841285a91db51fd0e4fc89a41e0de08` | High-risk parent integration PR; exact-head Release Preflight and intermediate Product E2E are running. Independent human review #313 remains mandatory. |
 | #383 | `35169c8e386aac80d28c8be8c2735aa6a557867f` | 35-minute bounded VoxPipe image-load fix, stacked on #349; exact-head Release Preflight dispatched via Gateway GH-001 request #18138. |
+| #385 | `3faa46842141e4ad16ccc2dd3575fd83e8a49338` | Release Preflight timeouts: Xcode matrix 45m, Swift Core 30m; real PR-event checks run #52152282948. |
 | #352 | `0d78e917726b95e118a83ab3a0c5abe344f2e278` | OTP bridge child of #349. |
 | #354 | `04c0adf7e09419f232fdd1630bf86466ec65f705` | XCTest/main-actor child of #352. |
 | #363 | `ebbaa61600e792cead8e9c171061a85fe77ed6c7` | Simulator destination child of #354. |
@@ -21,7 +22,7 @@
 
 PR #366 is closed as superseded by #376. Its unique branch-validator regression test and repository-owned manifest overrides were transferred to #376.
 
-### Complete live branch inventory — 18 refs
+### Complete live branch inventory — 19 refs
 
 | Branch | Exact head SHA |
 |---|---|
@@ -43,6 +44,7 @@ PR #366 is closed as superseded by #376. Its unique branch-validator regression 
 | `fix/issue-369-reuse-verified-python-image` | `d13560cd3e2b7ec7356e9bb0f5feb404f4128c54` |
 | `fix/issue-371-bound-simctl-inventory-timeout` | `bcfca73ed664d7dc980a0ce29baa5857d8a86d01` |
 | `fix/issue-382-extend-voxpipe-image-load-timeout` | `35169c8e386aac80d28c8be8c2735aa6a557867f` |
+| `fix/issue-384-extend-xctest-timeout` | `3faa46842141e4ad16ccc2dd3575fd83e8a49338` |
 
 This is a live snapshot before #346/#376/#374 merge; branch refs will change during the final re-sync and cleanup. The machine-maintained pending-work state is Issue #334; do not edit it manually.
 ### Remaining work and hard gates
