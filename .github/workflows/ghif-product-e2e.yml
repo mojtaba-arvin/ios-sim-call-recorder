@@ -269,7 +269,7 @@ jobs:
           path: ${{ runner.temp }}/voxpipe-ci-images
 
       - name: Verify attestation, source revision and load VoxPipe images
-        timeout-minutes: 30
+        timeout-minutes: 45
         env:
           GH_TOKEN: ${{ github.token }}
           VOXPIPE_SOURCE_SHA: ${{ env.VOXPIPE_SOURCE_SHA }}
@@ -339,7 +339,8 @@ jobs:
           echo "::endgroup::"
           stage_start=$SECONDS
           echo "::group::Load exact-source VoxPipe images"
-          run_bounded 900 docker load --input "$extracted/images.tar"
+          echo "::notice::Using a 35-minute bounded Docker load budget based on observed Intel macOS image-load duration"
+          run_bounded 2100 docker load --input "$extracted/images.tar"
           echo "::notice::Docker image load completed in $((SECONDS-stage_start))s"
           echo "::endgroup::"
           stage_start=$SECONDS
