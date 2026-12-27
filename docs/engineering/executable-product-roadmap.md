@@ -50,7 +50,7 @@ This is a live snapshot before #346/#376/#374 merge; branch refs will change dur
 1. Finish #346 and #376 exact-head Release Preflight; merge #346 and #376 when their checks pass.
 2. Re-sync #374 with the new main, finalize the roadmap snapshot, and merge it.
 3. Re-sync #349 from main, then #352 → #354 → #363 → #370 → #372 through Gateway GH-020. All update requests use expected-head SHA preconditions and read-back.
-4. Run exact-head Release Preflight and full GHif Product E2E on final #372 through Gateway GH-001. GH-001 qualification #18133 succeeded with `actions:write` and `contents:read`; target Gateway pin is `8b0b156156411db9cc4ba964e71cbe420a0dc75a` / Skill 0.3.3; deployed runtime observed by Gateway is `d6259a785fa2799c16df17b128de2ea0cba9ed22`.
+4. Run exact-head Release Preflight and full GHif Product E2E on final #372 through Gateway GH-001. GH-001 qualification #18133 succeeded with `actions:write` and `contents:read`; target Gateway pin is `8b0b156156411db9cc4ba964e71cbe420a0dc75a` / Skill 0.3.3; latest deployed runtime observed by Gateway GH-001 request #18140 is `57ca8904cd2841d8baa26668da3ebc3ea914d83d`.
 5. Merge the child stack into #349 only after final Product E2E passes. Keep #349 out of main until a separate human reviewer completes #313.
 6. After replacements merge, use Gateway GH-005 for terminal stale refs. GH-005 qualification #18125 succeeded; use the batch cleanup workflow with exact branch/default SHAs, explicit `DISCARD` evidence for superseded blobs, and post-delete read-back.
 
