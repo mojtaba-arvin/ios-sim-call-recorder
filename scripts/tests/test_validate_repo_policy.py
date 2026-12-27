@@ -123,6 +123,7 @@ jobs:
         result = self.run_validator(workflow, filename="bootstrap-cancel-closed-pr-runs.yml")
         self.assertEqual(result.returncode, 0, result.stderr)
 
+
     def test_accepts_branch_name_enforcement_contents_write_exception(self) -> None:
         workflow = self.valid_workflow().replace(
             "    runs-on: ubuntu-latest",
