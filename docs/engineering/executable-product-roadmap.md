@@ -11,8 +11,8 @@
 | #346 | `b1ae57a1793e2a71d86cc4ee66e50d3c19ca965b` | Draft CI runner correction; exact-head Release Preflight running. After merge, #381 verifies the macOS and subsequent docs-only Ubuntu paths. |
 | #376 | `f8ae80dfbff5e894b9afd230833974712048f2a1` | Bootstrap v1.1.3 refresh; branch-name enforcement and Bootstrap adoption checks pass; Auto Merge enabled, waiting on Release Preflight. |
 | #374 | `this docs branch (PR #374)` | Roadmap/documentation PR; content refreshed in this branch. |
-| #349 | `a610f4a4b841285a91db51fd0e4fc89a41e0de08` | High-risk parent integration PR;
-| #383 | `be7181dd3bad2e2673f9146593baf5d7632ab683` | 35-minute bounded VoxPipe image-load fix, stacked on #349; exact-head Release Preflight dispatched via Gateway GH-001 request #18138. | exact-head Release Preflight and intermediate Product E2E are running. Independent human review #313 remains mandatory. |
+| #349 | `a610f4a4b841285a91db51fd0e4fc89a41e0de08` | High-risk parent integration PR; exact-head Release Preflight and intermediate Product E2E are running. Independent human review #313 remains mandatory. |
+| #383 | `be7181dd3bad2e2673f9146593baf5d7632ab683` | 35-minute bounded VoxPipe image-load fix, stacked on #349; exact-head Release Preflight dispatched via Gateway GH-001 request #18138. |
 | #352 | `0d78e917726b95e118a83ab3a0c5abe344f2e278` | OTP bridge child of #349. |
 | #354 | `04c0adf7e09419f232fdd1630bf86466ec65f705` | XCTest/main-actor child of #352. |
 | #363 | `ebbaa61600e792cead8e9c171061a85fe77ed6c7` | Simulator destination child of #354. |
