@@ -7,7 +7,7 @@
 - `main`: `db09e4170e001c0addf4c4207207f3f6fbd01227`.
 - #346 Swift Core runner correction: head `b1ae57a1793e2a71d86cc4ee66e50d3c19ca965b`; Draft, exact-head Release Preflight running. The circular acceptance wording was corrected: #346 can merge after its own required checks; post-merge macOS and docs-only Ubuntu path proofs are tracked in #381.
 - #376 Bootstrap v1.1.3 update: head `f8ae80dfbff5e894b9afd230833974712048f2a1`; branch-name enforcement and Bootstrap adoption verification pass; Auto Merge enabled, exact-head Release Preflight running. The target-owned validator, tests and branch-name workflow are preserved; local `cancel-in-progress: true` remains.
-- #374 roadmap PR: head `e2be647...`; this branch contains the current documentation reconciliation.
+- #374 roadmap PR: head `c9652312ce7ad9283f128d064114c230877a8f6f`; this branch contains the current documentation reconciliation.
 - #349 high-risk integration parent: head `a610f4a4b841285a91db51fd0e4fc89a41e0de08`; exact-head Release Preflight is queued and an intermediate Product E2E run is in progress. This run is not final stack acceptance.
 - Stacked child heads currently synchronize as #352 `0d78e917726b95e118a83ab3a0c5abe344f2e278` → #354 `04c0adf7e09419f232fdd1630bf86466ec65f705` → #363 `ebbaa61600e792cead8e9c171061a85fe77ed6c7` → #370 `d13560cd3e2b7ec7356e9bb0f5feb404f4128c54` → #372 `7b1d29e37083a065eb99264eda2020af9ed56396`. Re-sync this chain after #346/#376/#374 merge.
 
