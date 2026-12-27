@@ -376,7 +376,9 @@ jobs:
           echo "::group::Load exact-source VoxPipe images"
           # Four exact-source images are loaded serially on the Intel macOS runner. The prior 25-minute bound expired after three images; retain a finite bound with enough headroom for the fourth image.
           run_bounded 2100 docker load --input "$extracted/images.tar"
-          echo "::notice::Docker image load completed in $((SECONDS-stage_start))s"
+          load_seconds=$((SECONDS-stage_start))
+          echo "::notice::Docker image load completed in ${load_seconds}s (2100s hard bound)"
+          echo "- Attested VoxPipe Docker image load: ${load_seconds}s (2100s hard bound)." >> "$GITHUB_STEP_SUMMARY"
           echo "::endgroup::"
           stage_start=$SECONDS
           echo "::group::Verify image manifest, IDs and source labels"
