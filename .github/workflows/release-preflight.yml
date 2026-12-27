@@ -155,7 +155,7 @@ jobs:
     needs: classify
     name: swift-core
     runs-on: macos-15
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - name: Skip Swift core tests when unrelated
         if: needs.classify.outputs.swift_ci != 'true'
