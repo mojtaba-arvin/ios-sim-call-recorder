@@ -63,7 +63,25 @@ class CommitMessagePolicyTests(unittest.TestCase):
             validate_message("merge(main): sync latest local companion acceptance")
         )
         self.assertTrue(validate_message("merge(main): updates", merge_commit=True))
-        self.assertTrue(validate_message("merge: sync main", merge_commit=True))
+        self.assertEqual(validate_message("merge: sync main", merge_commit=True), [])
+        self.assertTrue(validate_message("merge: sync main"))
+
+    def test_custom_unscoped_merge_subject_requires_multi_parent_metadata(self) -> None:
+        valid = [{
+            "sha": "c" * 40,
+            "parents": [{"sha": "1"}, {"sha": "2"}],
+            "commit": {"message": "merge: sync current mainline"},
+        }]
+        self.assertEqual(
+            validate_pr("chore(git): validate merge metadata", valid), []
+        )
+        invalid = [{
+            "sha": "d" * 40,
+            "parents": [{"sha": "1"}],
+            "commit": {"message": "merge: sync current mainline"},
+        }]
+        errors = validate_pr("chore(git): validate merge metadata", invalid)
+        self.assertTrue(any("dddddddddddd" in error for error in errors))
 
     def test_invalid_non_head_commit_fails_pr_validation(self) -> None:
         commits = [
