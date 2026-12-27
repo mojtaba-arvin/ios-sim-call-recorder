@@ -408,7 +408,11 @@ struct GhifAccountSettingsView: View {
             case .notAuthenticated, .unauthorized:
                 if telemetryOptIn {
                     telemetryOptIn = false
-                    try? await GhifTelemetryAppServices.setOptIn(false)
+                    do {
+                        try await GhifTelemetryAppServices.setOptIn(false)
+                    } catch {
+                        showError("The Ghif session expired. Telemetry is disabled; pending events could not be deleted and will be discarded before any future opt-in.")
+                    }
                 }
             default:
                 // Preserve explicit opt-in and the account-scoped queue when
@@ -450,18 +454,32 @@ struct GhifAccountSettingsView: View {
         isWorking = true
         defer { isWorking = false }
         telemetryOptIn = false
-        try? await GhifTelemetryAppServices.setOptIn(false)
+        var telemetryPurgeFailed = false
+        do {
+            try await GhifTelemetryAppServices.setOptIn(false)
+        } catch {
+            // The preference is already false, so no further telemetry is sent.
+            // A later opt-in purges the queue again before enabling delivery.
+            telemetryPurgeFailed = true
+        }
+        let telemetryWarning = telemetryPurgeFailed
+            ? " Telemetry remains disabled; pending events could not be deleted and will be discarded before any future opt-in."
+            : ""
         do {
             try await apiClient.logoutCurrentSession()
-            showStatus("Signed out. Local recordings are unchanged.")
+            if telemetryPurgeFailed {
+                showError("Signed out." + telemetryWarning)
+            } else {
+                showStatus("Signed out. Local recordings are unchanged.")
+            }
         } catch GhifMobileAPIError.credentialStoreFailure {
-            showError("Local credentials could not be cleared. Sign-out is incomplete; retry.")
+            showError("Local credentials could not be cleared. Sign-out is incomplete; retry." + telemetryWarning)
             return
         } catch GhifMobileAPIError.sessionChanged {
-            showError("The account session changed during sign-out. The current session remains active.")
+            showError("The account session changed during sign-out. The current session remains active." + telemetryWarning)
             return
         } catch {
-            showError("Local credentials were cleared, but server-side logout or push-token revocation could not be confirmed.")
+            showError("Local credentials were cleared, but server-side logout or push-token revocation could not be confirmed." + telemetryWarning)
         }
         sessionID = nil
         challenge = nil
