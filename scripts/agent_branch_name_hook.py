@@ -20,9 +20,10 @@ def validate_requested_branch(name:str,repository_root:Path=ROOT)->tuple[bool,st
         return False,f"Could not safely load the target branch policy: {exc}. No branch was created."
     if accepted:return True,None
     return False,(
-        f"{name!r} is rejected by {policy.source}. Use <type>/issue-N or "
-        "<type>/issue-N-recovery-K; follow the target repository's branch naming "
-        "policy and executable validator, deriving the type from the linked Issue title."
+        f"{name!r} is rejected by {policy.source}. Follow the exact branch form "
+        "documented by the target repository's branch-naming policy and executable "
+        "validator, deriving the type from the linked Issue title. Do not substitute "
+        "Bootstrap's default pattern for a consumer-specific policy."
     )
 MARKERS=("create_branch","createbranch","create_ref","createref","create_git_ref","creategitref")
 def _ref_name(value:Any)->str|None:
