@@ -2,15 +2,34 @@
 
 **Status:** the repository contains a local SwiftUI audio-import/library companion and a separately implemented app-owned Twilio Conference backend. It is not a production-ready universal SIM-call recorder. This document is a current decision addendum to the [executable engineering roadmap](engineering/executable-product-roadmap.md) and [release blockers roadmap](release/next-execution-roadmap.md).
 
-## Live product reconciliation — 2026-12-26
+## Live product reconciliation — 2026-12-27
 
-- **Primary product:** the offline-first local audio-import/library companion remains the releasable software baseline. User-mediated import, app-private library, playback, export/share, delete, retention and recovery are separate from all provider integrations. The app does not intercept Phone.app audio or record native SIM-call audio.
-- **Optional Ghif client:** the current push-token API client is in parent PR #349 / Issue #248 at head `170473ed6179e1e6ac386faa6340f3082533577b`. Its child integration stack is #352 (OTP bridge), #354 (XCTest MainActor), #363 (Xcode-valid simulator), #370 (attested fault-proxy image) and #372 (bounded CoreSimulator inventory). The latest Product E2E on #370 failed before Docker startup on the 30-second `simctl` timeout; #372 raises that still-bounded limit to 120 seconds. Release Preflight #51996954183 passed all jobs; Product E2E #51997000930 has passed the native Simulator app build/UI tests, Docker setup and GHif API/worker image verification, and downloaded the attested VoxPipe artifact. Attestation/source verification and image loading are in progress; no full OTP-backed Product E2E acceptance is claimed yet.
-- **Credential/security boundary:** the client exposes API operations only. It does not obtain APNs/FCM tokens, request OS notification permission, deliver pushes, enable production telemetry or make offline import/library use depend on Ghif/network access. Independent human security review #313 remains mandatory for the final #349 credential/session/device-token diff.
-- **Gateway and Bootstrap:** current operator Gateway executor is `feeaea4ca92399f527e3857094e8434a9b3bf192` / Skill 0.7.0 after catalog correction PR #17592 and the execution API fix. GH-022 #17618 returned `GATEWAY_INSTANCE_QUALIFIED` for App 6081322 / installation 189590100; predecessor qualification #17596 covered the previous executor. Draft PR #366 / Issue #365 targets Bootstrap v1.1.3 Template Update source `944e2a687ca46dd47eab3f801056e1f9c04024bc` (functional source `80f02e80e00934e672d614608c3f5565108ccd50`, Gateway child v0.4.0 at `1adf15e1a814099b07c9430b4a83ce0162de8e26`); exact-head Preflight is not yet a full pass and no current Preview/Apply has been run. Existing-PR compatibility sources v1.0.15 and v1.1.0 require the exact binding. The structured catalog and free-form GH-021 notes now agree after Gateway PR #17592 merged; no current v1.1.3 Preview/Apply has run. Draft PR #346 depends on #366 and must be reconciled afterward.
-- **Distribution:** the shared unsigned iPhoneOS archive pipeline (#170) is complete. Signed App Store Connect/TestFlight operation (#168) is owner-operated; no signed IPA, TestFlight upload, marketplace approval or physical-device installation is claimed.
-- **Open software work:** PRs #349, #352, #354, #363, #366, #346, #370 and #372 remain open (with #346/#366 Draft). PR #315 and PR #318 are closed unmerged; PR #368 is merged into #366's branch and Issue #367 closes after #366 merges. PR #363 also addresses Issue #364, which closes after the #349 stack reaches main. The application/work branch inventory is 15 refs including main; the temporary documentation branch for PR #374 is excluded and auto-deletes on merge. Superseded work branches remain until replacement work is on protected main and Gateway GH-005 proves safe disposition.
-- **Separate deferred tracks:** #149/#150 and #121–#123 require approved non-production accounts, credentials, budget, notification destination and live staging/provider evidence. #190 remains optional and blocked on `remote-vault-contract` stable v1; that repository still publishes `1.0.0-draft.7` and prohibits stable v1 until #12 and #18–#21 pass independent production/security acceptance. #48/#127 require market/jurisdiction/legal/carrier decisions; #2/#3/#18/#20 require physical SIM/carrier/accessory evidence.
+**Verified main:** `db09e4170e001c0addf4c4207207f3f6fbd01227`. The current delivery is still a native iOS companion with a separately operated backend; no APNs/FCM delivery, OS notification permission, or native Phone.app audio capture is claimed.
+
+### Current software delivery
+
+- **Swift Core runner correction — PR #346:** two-file CI change, Draft, synchronized to current main at `b1ae57a1793e2a71d86cc4ee66e50d3c19ca965b`. Exact-head Release Preflight is running. The old dependency on Bootstrap PR #366 was invalid; #376 does not own `release-preflight.yml`. Post-merge macOS/Ubuntu path evidence is tracked separately in #381.
+- **Bootstrap refresh — PR #376:** Bootstrap v1.1.3 source transaction, head `f8ae80dfbff5e894b9afd230833974712048f2a1`; branch-name enforcement and Bootstrap adoption checks pass. Auto Merge is enabled and waiting on exact-head Release Preflight. The target-owned branch validator, its tests, and `branch-name-enforcement.yml` are explicitly preserved as `repository-owned`; local `cancel-in-progress: true` remains intact. PR #366 is closed as superseded.
+- **Roadmap reconciliation — PR #374:** documentation branch is synchronized with main; its content is being refreshed against this live state.
+- **Native integration stack:** parent PR #349 is at `a610f4a4b841285a91db51fd0e4fc89a41e0de08`; child stack #352 → #354 → #363 → #370 → #372 is synchronized to it. The current #372 head is `7b1d29e37083a065eb99264eda2020af9ed56396`. The exact stack must be re-synchronized after #346/#376 merge before final validation.
+- **Telemetry test corrections:** #379 changes the fixture to contract-valid `launch_source: other`; #380 distinguishes Simulator-visible backup-exclusion checks from physical-device-only Data Protection metadata. Production file protection is unchanged.
+
+### Merge and acceptance gates
+
+1. Complete exact-head Release Preflight for #346 and #376; merge those independent low-risk PRs through Auto Merge.
+2. Refresh #374 documentation against the resulting main, then refresh #349 and its complete stack through Gateway GH-020.
+3. Dispatch exact-head Release Preflight and the full GHif Product E2E on final #372 through qualified Gateway GH-001. A Product E2E run on #349 is only an intermediate run, not final stack acceptance.
+4. Merge the child stack into #349 only after final Product E2E passes. Do not merge #349 to main until an independent human security reviewer records a review under #313.
+
+### Genuine external acceptance
+
+- **Independent security review:** #313 remains a real human-review gate for the push-token/session/device-token client. AI self-review is not a substitute.
+- **Physical-device validation:** #380 still requires a real iPhone to verify `FileProtectionType.complete`; #2, #3, #18 and #20 require physical SIM/Bluetooth/call-path evidence that a simulator cannot provide.
+- **Staging/production:** #121–#123 and #149–#150 still require provider credentials, billing/account access and live alert/secret-rotation validation.
+- **Market and provider evidence:** #48 and #127 require external pilot/customer and carrier/SIM validation.
+- **Remote Vault:** #190 remains deferred until the independently versioned Remote Vault contract/service is published.
+
+The live branch inventory currently contains 17 refs (main plus 16 non-default); superseded refs are retained until their replacement content is merged and Gateway GH-005 can verify safe deletion.
 
 ## Product separation
 
