@@ -58,7 +58,7 @@ final class GhifTelemetryAppLifecycleTests: XCTestCase {
         _ = try await queue.enqueue(
             eventType: .appOpened,
             appVersion: "1.2.3",
-            properties: ["launch_source": "test"]
+            properties: ["launch_source": "other"]
         )
 
         let fileAttributes = try FileManager.default.attributesOfItem(atPath: storageURL.path)
