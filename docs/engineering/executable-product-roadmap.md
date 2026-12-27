@@ -22,28 +22,27 @@ PR #366 is closed as superseded by #376. Its unique branch-validator regression 
 
 ### Complete live branch inventory — 17 refs
 
-| Branch | Head |
+| Branch | Exact head SHA |
 |---|---|
-| `main` | `db09e417` |
-| `chore/issue-357` | `1c147f2` |
-| `chore/issue-359` | `cec56...` |
-| `chore/issue-365-bootstrap-update-9e297a267ea1` | `066ea...` |
-| `chore/issue-375` | `f8ae80d` |
-| `ci/issue-319-bound-voxpipe-image-loading` | `579bc3c` |
-| `docs/issue-373-live-roadmap-reconciliation` | `e2be647` |
-| `feat/issue-248-push-token-client-mainline` | `4b4d3d2` |
-| `feat/issue-248-push-token-client-mainline-reconciled` | `a610f4a` |
-| `fix/issue-299-otp-bridge-startup` | `0d78e91` |
-| `fix/issue-318-docker-daemon-boundary-diagnostics` | `8638b8a` |
-| `fix/issue-346-swift-core-skip-runner` | `b1ae57a` |
-| `fix/issue-353-xctest-main-actor` | `04c0adf` |
-| `fix/issue-361-resolve-ios-simulator-destination` | `65922bd` |
-| `fix/issue-361-xcode-valid-simulator-stacked` | `ebbaa61` |
-| `fix/issue-369-reuse-verified-python-image` | `d13560c` |
-| `fix/issue-371-bound-simctl-inventory-timeout` | `7b1d29e` |
+| `main` | `db09e4170e001c0addf4c4207207f3f6fbd01227` |
+| `chore/issue-357` | `1c1472a0c81c05cd7aaa711de9e5e5deee50bee3` |
+| `chore/issue-359` | `cec56fda6b13ca6b7f92b65b7f72e7a22927b008` |
+| `chore/issue-365-bootstrap-update-9e297a267ea1` | `066ea75316873424fa54f745e14f106c8f46cd5f` |
+| `chore/issue-375` | `f8ae80dfbff5e894b9afd230833974712048f2a1` |
+| `ci/issue-319-bound-voxpipe-image-loading` | `579bc3c8b5f7b5630295819afe4ee4903f80afcd` |
+| `docs/issue-373-live-roadmap-reconciliation` | `f5835739983b1cd82e81efbd3caeac2e0d108e6c` |
+| `feat/issue-248-push-token-client-mainline` | `4b4d3d230bc966164e375d1b299d7fbbfacd1403` |
+| `feat/issue-248-push-token-client-mainline-reconciled` | `a610f4a4b841285a91db51fd0e4fc89a41e0de08` |
+| `fix/issue-299-otp-bridge-startup` | `0d78e917726b95e118a83ab3a0c5abe344f2e278` |
+| `fix/issue-318-docker-daemon-boundary-diagnostics` | `8638b8a0797bcac7f3fd0add0d909532ce621a3f` |
+| `fix/issue-346-swift-core-skip-runner` | `b1ae57a1793e2a71d86cc4ee66e50d3c19ca965b` |
+| `fix/issue-353-xctest-main-actor` | `04c0adf7e09419f232fdd1630bf86466ec65f705` |
+| `fix/issue-361-resolve-ios-simulator-destination` | `65922bdf75564836ed24e90071db136dd5709699` |
+| `fix/issue-361-xcode-valid-simulator-stacked` | `ebbaa61600e792cead8e9c171061a85fe77ed6c7` |
+| `fix/issue-369-reuse-verified-python-image` | `d13560cd3e2b7ec7356e9bb0f5feb404f4128c54` |
+| `fix/issue-371-bound-simctl-inventory-timeout` | `7b1d29e37083a065eb99264eda2020af9ed56396` |
 
 This is a live snapshot before #346/#376/#374 merge; branch refs will change during the final re-sync and cleanup. The machine-maintained pending-work state is Issue #334; do not edit it manually.
-
 ### Remaining work and hard gates
 
 1. Finish #346 and #376 exact-head Release Preflight; merge #346 and #376 when their checks pass.
