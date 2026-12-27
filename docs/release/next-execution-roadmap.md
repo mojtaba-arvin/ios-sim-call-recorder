@@ -8,8 +8,9 @@
 - #346 Swift Core runner correction: head `b1ae57a1793e2a71d86cc4ee66e50d3c19ca965b`; Draft, exact-head Release Preflight running. The circular acceptance wording was corrected: #346 can merge after its own required checks; post-merge macOS and docs-only Ubuntu path proofs are tracked in #381.
 - #376 Bootstrap v1.1.3 update: head `f8ae80dfbff5e894b9afd230833974712048f2a1`; branch-name enforcement and Bootstrap adoption verification pass; Auto Merge enabled, exact-head Release Preflight running. The target-owned validator, tests and branch-name workflow are preserved; local `cancel-in-progress: true` remains.
 - #374 roadmap PR: head `this docs branch (PR #374)`; this branch contains the current documentation reconciliation.
+- #383 VoxPipe image-load fix: head `be7181dd3bad2e2673f9146593baf5d7632ab683`, Draft child of #349; 35-minute bounded Docker load / 45-minute step timeout, exact-head Preflight dispatched through GH-001 request #18138.
 - #349 high-risk integration parent: head `a610f4a4b841285a91db51fd0e4fc89a41e0de08`; exact-head Release Preflight is queued and an intermediate Product E2E run is in progress. This run is not final stack acceptance.
-- Stacked child heads currently synchronize as #352 `0d78e917726b95e118a83ab3a0c5abe344f2e278` → #354 `04c0adf7e09419f232fdd1630bf86466ec65f705` → #363 `ebbaa61600e792cead8e9c171061a85fe77ed6c7` → #370 `d13560cd3e2b7ec7356e9bb0f5feb404f4128c54` → #372 `7b1d29e37083a065eb99264eda2020af9ed56396`. Re-sync this chain after #346/#376/#374 merge.
+- Stacked child heads currently synchronize as #352 `0d78e917726b95e118a83ab3a0c5abe344f2e278` → #354 `04c0adf7e09419f232fdd1630bf86466ec65f705` → #363 `ebbaa61600e792cead8e9c171061a85fe77ed6c7` → #370 `d13560cd3e2b7ec7356e9bb0f5feb404f4128c54` → #372 `ff790999f5ceee7c4924eac21d3980f53e675112`. Re-sync this chain after #346/#376/#374 merge.
 
 ### Required execution order
 
@@ -21,9 +22,9 @@
 6. Do not merge #349 to main until independent human security review #313 is recorded. Do not claim AI self-review as a substitute.
 7. After replacement merges and issue closure, delete superseded branches through Gateway GH-005. GH-005 qualification #18125 succeeded; use batch authorization, exact ref/default SHAs, explicit `DISCARD` evidence and read-after-delete verification.
 
-### Complete current branch inventory — 17 refs
+### Complete current branch inventory — 18 refs
 
-The live repository currently has main plus 16 non-default refs: `chore/issue-357`, `chore/issue-359`, `chore/issue-365-bootstrap-update-9e297a267ea1`, `chore/issue-375`, `ci/issue-319-bound-voxpipe-image-loading`, `docs/issue-373-live-roadmap-reconciliation`, `feat/issue-248-push-token-client-mainline`, `feat/issue-248-push-token-client-mainline-reconciled`, `fix/issue-299-otp-bridge-startup`, `fix/issue-318-docker-daemon-boundary-diagnostics`, `fix/issue-346-swift-core-skip-runner`, `fix/issue-353-xctest-main-actor`, `fix/issue-361-resolve-ios-simulator-destination`, `fix/issue-361-xcode-valid-simulator-stacked`, `fix/issue-369-reuse-verified-python-image`, and `fix/issue-371-bound-simctl-inventory-timeout`. Superseded refs remain until replacement merge and GH-005 verification; Issue #334 is the machine-maintained pending-work state.
+The live repository currently has main plus 17 non-default refs: `chore/issue-357`, `chore/issue-359`, `chore/issue-365-bootstrap-update-9e297a267ea1`, `chore/issue-375`, `ci/issue-319-bound-voxpipe-image-loading`, `docs/issue-373-live-roadmap-reconciliation`, `feat/issue-248-push-token-client-mainline`, `feat/issue-248-push-token-client-mainline-reconciled`, `fix/issue-299-otp-bridge-startup`, `fix/issue-318-docker-daemon-boundary-diagnostics`, `fix/issue-346-swift-core-skip-runner`, `fix/issue-353-xctest-main-actor`, `fix/issue-361-resolve-ios-simulator-destination`, `fix/issue-361-xcode-valid-simulator-stacked`, `fix/issue-369-reuse-verified-python-image`, and `fix/issue-371-bound-simctl-inventory-timeout`, and `fix/issue-382-extend-voxpipe-image-load-timeout`. Superseded refs remain until replacement merge and GH-005 verification; Issue #334 is the machine-maintained pending-work state.
 
 ### Release blockers and external acceptance
 
