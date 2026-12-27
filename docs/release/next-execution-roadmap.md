@@ -1,36 +1,39 @@
 # Release Readiness Roadmap — Live Reconciliation
 
-## Current live reconciliation — 2026-12-26
+## Current live reconciliation — 2026-12-27
 
-**Protected main:** `38e6df693fb5bb620a346104f1225566dcd816a3`. The application/work branch inventory contains 15 refs (main plus 14 non-default); the temporary documentation branch for PR #374 is intentionally excluded and is expected to auto-delete on merge. Older sections below are historical audit records and must not be used as current evidence.
+### Mainline and active PRs
 
-### Live PRs and required order
+- `main`: `db09e4170e001c0addf4c4207207f3f6fbd01227`.
+- #346 Swift Core runner correction: head `b1ae57a1793e2a71d86cc4ee66e50d3c19ca965b`; Draft, exact-head Release Preflight running. The circular acceptance wording was corrected: #346 can merge after its own required checks; post-merge macOS and docs-only Ubuntu path proofs are tracked in #381.
+- #376 Bootstrap v1.1.3 update: head `f8ae80dfbff5e894b9afd230833974712048f2a1`; branch-name enforcement and Bootstrap adoption verification pass; Auto Merge enabled, exact-head Release Preflight running. The target-owned validator, tests and branch-name workflow are preserved; local `cancel-in-progress: true` remains.
+- #374 roadmap PR: head `e2be647...`; this branch contains the current documentation reconciliation.
+- #349 high-risk integration parent: head `a610f4a4b841285a91db51fd0e4fc89a41e0de08`; exact-head Release Preflight is queued and an intermediate Product E2E run is in progress. This run is not final stack acceptance.
+- Stacked child heads currently synchronize as #352 `0d78e917726b95e118a83ab3a0c5abe344f2e278` → #354 `04c0adf7e09419f232fdd1630bf86466ec65f705` → #363 `ebbaa61600e792cead8e9c171061a85fe77ed6c7` → #370 `d13560cd3e2b7ec7356e9bb0f5feb404f4128c54` → #372 `7b1d29e37083a065eb99264eda2020af9ed56396`. Re-sync this chain after #346/#376/#374 merge.
 
-- **#372 / #371:** CoreSimulator inventory timeout repair, head `cea31bf30de9bb1a0f07e3eb40eb7b55b1c9a84f`, stacked on #370. Release Preflight #51996954183 has passed all required jobs: repository policy, Audio Analyzer, Terraform, PostgreSQL 16/17, Swift Core, iPhone 16 and iPhone 16 Pro. Product E2E #51997000930 has passed pinned VoxPipe image build, destination/timeout guardrails, diagnostic/redaction tests, native Simulator app build and UI tests; Docker Desktop setup is in progress before backend startup.
-- **#370 / #369:** reuse the attested VoxPipe workflow-worker image for the E2E fault proxy, head `0512c59af22647abb05cd834b34bfc0066ccfd69`, stacked on #363. Product E2E #51995314940 failed before Docker startup because `simctl list devices available -j` exceeded its 30-second timeout. Release Preflight #51995227351 had the iPhone 16 job cancelled, so it is not a full pass. #372 is the current combined validation head.
-- **#363 / #361 and #364:** Xcode-valid simulator selection and current Product E2E baseline, head `65fcf906b2794661b15770ff2ca40adbf4462ee7`, stacked on #354.
-- **#354 / #353:** XCTest MainActor isolation, head `4e2709ba9491756c4d68620672a2d27ba0072a39`, stacked on #352.
-- **#352 / #299:** OTP bridge startup, head `2d9aeb6ff12804d5cc161104a72141953bfa5029`. It is 11 commits ahead / 9 behind current #349; after child integration, synchronize with #349 through Gateway GH-020 and rerun both exact-head gates.
-- **#349 / #248:** optional Ghif push-token API client, head `170473ed6179e1e6ac386faa6340f3082533577b`. Final exact-head Release Preflight and Product E2E are required after child integration. Independent human security review #313 on the final diff is mandatory; no Auto Merge.
-- **#366 / #365:** Draft Bootstrap update, head `066ea75316873424fa54f745e14f106c8f46cd5f`. Preflight #51995528507 is not a pass (Swift Core and iPhone 16 cancelled; iPhone 16 Pro passed); fresh exact-head Preflight #52000407291 is running. Gateway PR #17592 corrected the GH-021 catalog prose and merged at `83ced4a3ff79c9140a729031418d258c9e069470`; current executor is `feeaea4ca92399f527e3857094e8434a9b3bf192` after the execution API fix. GH-022 #17618 returned `GATEWAY_INSTANCE_QUALIFIED`; predecessor qualification #17596 covered `83ced4a3ff79c9140a729031418d258c9e069470`. The current GH-021 primary Template Update source is Bootstrap v1.1.3 release commit `944e2a687ca46dd47eab3f801056e1f9c04024bc` (functional source `80f02e80e00934e672d614608c3f5565108ccd50`, Gateway child v0.4.0 at `1adf15e1a814099b07c9430b4a83ce0162de8e26`). Existing PR #366 can use v1.0.15 and v1.1.0 only as compatibility sources with the exact existing-PR binding. The prior v1.0.15 Preview was blocked by managed-path drift and made no writes; the ownership classification is now corrected. The structured catalog parameters and free-form notes now both pin v1.1.3 after Gateway PR #17592 merged. GH-022 #17596 qualified the current executor. No current Preview/Apply has been run.
-- **#346 / #346:** Draft Swift Core conditional runner, head `38c955afa2453bb1a0e35f573cc453f522ebbeaa`, 4 ahead / 1 behind current main. It depends on #366's Bootstrap update; synchronize after #366 merges. Keep open until a real Swift-changing PR and a subsequent real docs-only PR prove both execution paths.
-- **#315 and #318:** closed unmerged historical PRs; retain their branches until replacement content is merged and exact GH-005 path disposition is proven. PR #368 / Issue #367 is merged into #366's branch; close #367 only after #366 reaches main.
+### Required execution order
 
-### Complete branch inventory
+1. Finish exact-head Release Preflight on #346 and #376; merge the independent low-risk PRs when all required checks pass.
+2. Refresh #374 from the resulting main, validate the docs, and merge.
+3. Refresh #349 from main, then GH-020 update #352, #354, #363, #370 and #372 in dependency order. Each update must pass expected-head preconditions and read-after-write verification.
+4. Through qualified Gateway GH-001, dispatch `.github/workflows/release-preflight.yml` and `.github/workflows/ghif-product-e2e.yml` on the final #372 ref, with `gateway_request_id` correlation. GH-001 qualification #18133 succeeded (`actions:write`, `contents:read`); target Gateway pin is `8b0b156156411db9cc4ba964e71cbe420a0dc75a` / Skill 0.3.3 and deployed runtime is `d6259a785fa2799c16df17b128de2ea0cba9ed22`.
+5. Only after final Product E2E passes, merge #372 → #370 → #363 → #354 → #352 into #349, preserving merge ancestry. Re-run exact-head Preflight on the final #349 head.
+6. Do not merge #349 to main until independent human security review #313 is recorded. Do not claim AI self-review as a substitute.
+7. After replacement merges and issue closure, delete superseded branches through Gateway GH-005. GH-005 qualification #18125 succeeded; use batch authorization, exact ref/default SHAs, explicit `DISCARD` evidence and read-after-delete verification.
 
-15 refs are present. No non-default branch is currently eligible for deletion; see [Executable Product Roadmap](../engineering/executable-product-roadmap.md) for the complete table with exact head SHAs and per-branch disposition.
+### Complete current branch inventory — 17 refs
 
-### Remaining delivery gates
+The live repository currently has main plus 16 non-default refs: `chore/issue-357`, `chore/issue-359`, `chore/issue-365-bootstrap-update-9e297a267ea1`, `chore/issue-375`, `ci/issue-319-bound-voxpipe-image-loading`, `docs/issue-373-live-roadmap-reconciliation`, `feat/issue-248-push-token-client-mainline`, `feat/issue-248-push-token-client-mainline-reconciled`, `fix/issue-299-otp-bridge-startup`, `fix/issue-318-docker-daemon-boundary-diagnostics`, `fix/issue-346-swift-core-skip-runner`, `fix/issue-353-xctest-main-actor`, `fix/issue-361-resolve-ios-simulator-destination`, `fix/issue-361-xcode-valid-simulator-stacked`, `fix/issue-369-reuse-verified-python-image`, and `fix/issue-371-bound-simctl-inventory-timeout`. Superseded refs remain until replacement merge and GH-005 verification; Issue #334 is the machine-maintained pending-work state.
 
-1. Complete #372 exact-head Release Preflight and Product E2E, including OTP, WAV upload, transcript projection, restart restoration, sanitized evidence and cleanup.
-2. Integrate #372 → #370 → #363 → #354 → #352 in order, revalidating each exact head.
-3. Synchronize #352 with #349 through Gateway GH-020 (11 ahead / 9 behind), rerun final-head checks, then integrate into #349.
-4. Obtain independent human security review #313 on the final #349 diff before merge.
-5. Complete #366 Preflight, run read-only Bootstrap v1.1.3 Preview, Apply only if READY with exact digest/base/idempotency binding, verify read-back and rerun Preflight.
-6. After #366, reconcile #346 from current main and prove both Swift-changing and subsequent docs-only paths.
-7. After #366 reaches main, close Issues #365 and #367. After the #349 stack reaches main, close Issues #248/#299/#319/#353/#361/#364/#369/#371 and close #313 only after independent human review. Retire eligible refs through Gateway GH-005 with exact-SHA path disposition/read-after-delete evidence, and refresh machine-managed Issue #334 through its workflow.
+### Release blockers and external acceptance
 
-Physical SIM/cellular/audio, carrier, accessory, market/legal, provider/cloud staging, signing, TestFlight and marketplace acceptance remain separate external gates. The local companion remains an offline audio-file import/library/playback/export product; no Phone.app/SIM audio-interception claim is made.
+- #313: independent human security review of the final push-token/session/device-token diff.
+- #380: physical-device Data Protection assertion remains unverified; Simulator does not expose `.protectionKey`.
+- #2, #3, #18, #20: physical SIM/Bluetooth/call capture and acoustic acceptance.
+- #121–#123 and #149–#150: staging/production credentials, billing/provider accounts, live alert delivery and secret rotation.
+- #48 and #127: pilot/customer and carrier/SIM evidence.
+- #190: wait for the independently versioned Remote Vault contract/service.
+- API-only push-token handling is not APNs/FCM delivery and does not grant OS notification permission or Phone.app call recording.
 
 ## Current live reconciliation — 2026-12-22
 
