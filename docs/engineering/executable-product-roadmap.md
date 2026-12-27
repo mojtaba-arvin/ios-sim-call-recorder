@@ -12,12 +12,12 @@
 | #376 | `f8ae80dfbff5e894b9afd230833974712048f2a1` | Bootstrap v1.1.3 refresh; branch-name enforcement and Bootstrap adoption checks pass; Auto Merge enabled, waiting on Release Preflight. |
 | #374 | `this docs branch (PR #374)` | Roadmap/documentation PR; content refreshed in this branch. |
 | #349 | `a610f4a4b841285a91db51fd0e4fc89a41e0de08` | High-risk parent integration PR; exact-head Release Preflight and intermediate Product E2E are running. Independent human review #313 remains mandatory. |
-| #383 | `be7181dd3bad2e2673f9146593baf5d7632ab683` | 35-minute bounded VoxPipe image-load fix, stacked on #349; exact-head Release Preflight dispatched via Gateway GH-001 request #18138. |
+| #383 | `35169c8e386aac80d28c8be8c2735aa6a557867f` | 35-minute bounded VoxPipe image-load fix, stacked on #349; exact-head Release Preflight dispatched via Gateway GH-001 request #18138. |
 | #352 | `0d78e917726b95e118a83ab3a0c5abe344f2e278` | OTP bridge child of #349. |
 | #354 | `04c0adf7e09419f232fdd1630bf86466ec65f705` | XCTest/main-actor child of #352. |
 | #363 | `ebbaa61600e792cead8e9c171061a85fe77ed6c7` | Simulator destination child of #354. |
 | #370 | `d13560cd3e2b7ec7356e9bb0f5feb404f4128c54` | Verified Python image/fault-proxy child of #363. |
-| #372 | `ff790999f5ceee7c4924eac21d3980f53e675112` | Final Product E2E/simctl-timeout child of #370; exact-head dispatch follows the independent PR merges and final re-sync. |
+| #372 | `bcfca73ed664d7dc980a0ce29baa5857d8a86d01` | Final Product E2E/simctl-timeout child of #370; exact-head dispatch follows the independent PR merges and final re-sync. |
 
 PR #366 is closed as superseded by #376. Its unique branch-validator regression test and repository-owned manifest overrides were transferred to #376.
 
@@ -41,8 +41,8 @@ PR #366 is closed as superseded by #376. Its unique branch-validator regression 
 | `fix/issue-361-resolve-ios-simulator-destination` | `65922bdf75564836ed24e90071db136dd5709699` |
 | `fix/issue-361-xcode-valid-simulator-stacked` | `ebbaa61600e792cead8e9c171061a85fe77ed6c7` |
 | `fix/issue-369-reuse-verified-python-image` | `d13560cd3e2b7ec7356e9bb0f5feb404f4128c54` |
-| `fix/issue-371-bound-simctl-inventory-timeout` | `ff790999f5ceee7c4924eac21d3980f53e675112` |
-| `fix/issue-382-extend-voxpipe-image-load-timeout` | `be7181dd3bad2e2673f9146593baf5d7632ab683` |
+| `fix/issue-371-bound-simctl-inventory-timeout` | `bcfca73ed664d7dc980a0ce29baa5857d8a86d01` |
+| `fix/issue-382-extend-voxpipe-image-load-timeout` | `35169c8e386aac80d28c8be8c2735aa6a557867f` |
 
 This is a live snapshot before #346/#376/#374 merge; branch refs will change during the final re-sync and cleanup. The machine-maintained pending-work state is Issue #334; do not edit it manually.
 ### Remaining work and hard gates
