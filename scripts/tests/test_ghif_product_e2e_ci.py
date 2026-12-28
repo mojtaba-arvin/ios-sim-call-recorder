@@ -54,7 +54,7 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertRegex(source_pin, r"^[0-9a-f]{40}$")
         self.assertNotEqual(source_pin, "c270a71cde5d30244af0e0b09ee2bda34d98392f")
         self.assertIn("ref: ${{ env.VOXPIPE_SOURCE_SHA }}", workflow)
-        self.assertIn('GHIF_PRODUCT_START_TIMEOUT_SECONDS: "600"', workflow)
+        self.assertIn('GHIF_PRODUCT_START_TIMEOUT_SECONDS: "900"', workflow)
         self.assertIn("docker/setup-buildx-action@", workflow)
         self.assertIn("build-voxpipe-images:", workflow)
         self.assertIn("needs: build-voxpipe-images", workflow)
@@ -85,8 +85,8 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         start_step_start = workflow.index("- name: Start integrated backend and verify readiness")
         start_step_end = workflow.index("\\n      - name:", start_step_start + 1)
         start_step = workflow[start_step_start:start_step_end]
-        self.assertIn("timeout-minutes: 12", start_step)
-        self.assertIn('GHIF_PRODUCT_START_TIMEOUT_SECONDS: "600"', start_step)
+        self.assertIn("timeout-minutes: 18", start_step)
+        self.assertIn('GHIF_PRODUCT_START_TIMEOUT_SECONDS: "900"', start_step)
         self.assertIn("capture_ghif_product_e2e_diagnostics.py", workflow)
         run_script = (ROOT / "scripts/ios/run_ghif_product_e2e.sh").read_text(encoding="utf-8")
         self.assertIn('"ghif_api_image": os.environ.get("GHIF_API_IMAGE")', run_script)
@@ -296,14 +296,14 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
     def test_startup_runner_accepts_extended_bounded_deadline(self) -> None:
         process = Mock()
         process.wait.return_value = 0
-        with patch.dict(os.environ, {"GHIF_PRODUCT_START_TIMEOUT_SECONDS": "600"}):
+        with patch.dict(os.environ, {"GHIF_PRODUCT_START_TIMEOUT_SECONDS": "900"}):
             with patch.object(sys, "argv", ["run_ghif_product_backend.py", "start"]):
                 with patch.object(backend.subprocess, "Popen", return_value=process):
                     self.assertEqual(backend.main(), 0)
-        process.wait.assert_called_once_with(timeout=600)
+        process.wait.assert_called_once_with(timeout=900)
 
     def test_startup_runner_rejects_deadlines_above_the_hard_bound(self) -> None:
-        with patch.dict(os.environ, {"GHIF_PRODUCT_START_TIMEOUT_SECONDS": "601"}):
+        with patch.dict(os.environ, {"GHIF_PRODUCT_START_TIMEOUT_SECONDS": "901"}):
             with patch.object(sys, "argv", ["run_ghif_product_backend.py", "start"]):
                 with self.assertRaises(SystemExit):
                     backend.main()
