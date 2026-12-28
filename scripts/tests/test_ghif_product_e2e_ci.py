@@ -293,6 +293,21 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertTrue(popen.call_args.kwargs["start_new_session"])
         killpg.assert_called_once_with(1234, backend.signal.SIGTERM)
 
+    def test_startup_runner_accepts_extended_bounded_deadline(self) -> None:
+        process = Mock()
+        process.wait.return_value = 0
+        with patch.dict(os.environ, {"GHIF_PRODUCT_START_TIMEOUT_SECONDS": "600"}):
+            with patch.object(sys, "argv", ["run_ghif_product_backend.py", "start"]):
+                with patch.object(backend.subprocess, "Popen", return_value=process):
+                    self.assertEqual(backend.main(), 0)
+        process.wait.assert_called_once_with(timeout=600)
+
+    def test_startup_runner_rejects_deadlines_above_the_hard_bound(self) -> None:
+        with patch.dict(os.environ, {"GHIF_PRODUCT_START_TIMEOUT_SECONDS": "601"}):
+            with patch.object(sys, "argv", ["run_ghif_product_backend.py", "start"]):
+                with self.assertRaises(SystemExit):
+                    backend.main()
+
     def test_startup_runner_returns_real_exit_status(self) -> None:
         process = Mock()
         process.wait.return_value = 7
