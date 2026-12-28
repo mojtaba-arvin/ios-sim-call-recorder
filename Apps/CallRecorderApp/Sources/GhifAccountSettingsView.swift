@@ -232,7 +232,7 @@ struct GhifAccountSettingsView: View {
                 showStatus("Recording accepted by Ghif. Waiting for the transcript result.")
             }
             await refreshRecordingResult(waitForCompletion: true)
-            if let cleanupWarning {
+            if let cleanupWarning, !status.contains(cleanupWarning) {
                 showError(status + " " + cleanupWarning)
             }
         } catch {
