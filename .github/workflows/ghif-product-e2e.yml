@@ -491,24 +491,38 @@ jobs:
           DERIVED_DATA_PATH: ${{ runner.temp }}/GhifIOSProductE2E
           RESULT_BUNDLE: ${{ runner.temp }}/GhifIOSProductE2E.xcresult
         run: |
+          set -o pipefail
           RAW_LOG="$RUNNER_TEMP/ghif-ios-product-e2e.raw.log"
           SANITIZED_LOG="$RUNNER_TEMP/ghif-ios-product-e2e.log"
-          if bash scripts/ios/run_ghif_product_e2e.sh > "$RAW_LOG" 2>&1; then
-            status=0
-          else
-            status=$?
+          set +e
+          bash scripts/ios/run_ghif_product_e2e.sh 2>&1 \
+            | tee "$RAW_LOG" \
+            | python3 scripts/ios/sanitize_ghif_product_e2e_log.py \
+                --stream \
+                --fixture Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json \
+            | tee "$SANITIZED_LOG"
+          pipeline_status=("${PIPESTATUS[@]}")
+          set -e
+          script_status="${pipeline_status[0]}"
+          raw_tee_status="${pipeline_status[1]}"
+          sanitizer_status="${pipeline_status[2]}"
+          sanitized_tee_status="${pipeline_status[3]}"
+          if [[ "$sanitizer_status" -ne 0 ]]; then
+            rm -f "$SANITIZED_LOG"
+            echo "Sanitization failed; sanitized E2E log withheld." >&2
+            exit "$sanitizer_status"
           fi
-          python3 scripts/ios/sanitize_ghif_product_e2e_log.py \
-            --raw "$RAW_LOG" \
-            --fixture Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json \
-            --output "$SANITIZED_LOG"
+          if [[ "$raw_tee_status" -ne 0 || "$sanitized_tee_status" -ne 0 ]]; then
+            echo "E2E log tee failed." >&2
+            exit 1
+          fi
           if [ -f "$RUNNER_TEMP/ghif-local-otp-bridge.raw.log" ]; then
             python3 scripts/ios/sanitize_ghif_product_e2e_log.py \
               --raw "$RUNNER_TEMP/ghif-local-otp-bridge.raw.log" \
               --fixture Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json \
               --output "$RUNNER_TEMP/ghif-local-otp-bridge.log"
           fi
-          exit "$status"
+          exit "$script_status"
 
       - name: Verify successful E2E source manifest matches exact pins
         if: success()

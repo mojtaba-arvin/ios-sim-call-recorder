@@ -137,10 +137,54 @@ DEVICE_ID="$(python3 scripts/ios/resolve_ghif_product_simulator.py \
   --selection-file "$SIMULATOR_DESTINATION_FILE" \
   --reuse-selection)"
 
+echo "Booting selected iOS Simulator after backend readiness (device_id=$DEVICE_ID)."
+python3 - "$DEVICE_ID" "${GHIF_PRODUCT_SIMULATOR_BOOT_TIMEOUT_SECONDS:-180}" <<'PY'
+import json
+import subprocess
+import sys
+
+device_id = sys.argv[1]
+boot_timeout = int(sys.argv[2])
+
+def run(command, timeout):
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False)
+    except subprocess.TimeoutExpired as exc:
+        print(f"Command timed out after {timeout}s: {' '.join(command)}", file=sys.stderr)
+        if exc.stdout:
+            print(exc.stdout, file=sys.stderr, end="" if exc.stdout.endswith("\n") else "\n")
+        if exc.stderr:
+            print(exc.stderr, file=sys.stderr, end="" if exc.stderr.endswith("\n") else "\n")
+        raise SystemExit(124)
+    if result.stdout:
+        print(result.stdout, end="" if result.stdout.endswith("\n") else "\n")
+    if result.stderr:
+        print(result.stderr, file=sys.stderr, end="" if result.stderr.endswith("\n") else "\n")
+    if result.returncode:
+        raise SystemExit(result.returncode)
+    return result.stdout
+
+devices = json.loads(run(["xcrun", "simctl", "list", "devices", "available", "-j"], 30))
+device = next(
+    (item for group in devices.get("devices", {}).values() for item in group if item.get("udid") == device_id),
+    None,
+)
+if device is None:
+    raise SystemExit(f"Selected Simulator {device_id} is absent from the available-device inventory.")
+state = device.get("state")
+print(f"Selected Simulator state before explicit boot: {state}.")
+if state not in {"Booted", "Booting"}:
+    run(["xcrun", "simctl", "boot", device_id], 60)
+run(["xcrun", "simctl", "bootstatus", device_id, "-b"], boot_timeout)
+print(f"Simulator {device_id} is Booted and ready after backend readiness.")
+PY
+
 rm -rf "$RESULT_BUNDLE"
 mkdir -p "$(dirname "$RESULT_BUNDLE")"
 set +e
-GHIF_LOCAL_PRODUCT_E2E_REQUIRED=1 xcodebuild -quiet \
+python3 scripts/ios/run_bounded_command.py \
+  --timeout-seconds "${GHIF_PRODUCT_E2E_XCODEBUILD_TIMEOUT_SECONDS:-1800}" \
+  -- env GHIF_LOCAL_PRODUCT_E2E_REQUIRED=1 xcodebuild \
   -project CallRecorder.xcodeproj \
   -scheme Ghif \
   -configuration "Ghif Debug" \

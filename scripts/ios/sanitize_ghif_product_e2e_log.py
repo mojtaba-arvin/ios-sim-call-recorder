@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -58,15 +59,38 @@ def sanitize_text(content: str, fixture: dict[str, Any] | None = None) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--raw", required=True, type=Path)
-    parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--raw", type=Path)
+    parser.add_argument("--output", type=Path)
     parser.add_argument("--fixture", type=Path)
+    parser.add_argument("--stream", action="store_true")
     args = parser.parse_args()
 
-    fixture = None
-    if args.fixture and args.fixture.is_file():
-        fixture = json.loads(args.fixture.read_text(encoding="utf-8"))
+    def load_fixture() -> dict[str, Any] | None:
+        if args.fixture and args.fixture.is_file():
+            try:
+                return json.loads(args.fixture.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                return None
+        return None
 
+    if args.stream:
+        for line in sys.stdin:
+            current_fixture = load_fixture()
+            sanitized_line = sanitize_text(line, current_fixture)
+            if current_fixture:
+                for field in _FIXTURE_FIELDS:
+                    value = current_fixture.get(field)
+                    if isinstance(value, str) and value and value in sanitized_line:
+                        raise SystemExit(f"Sanitization failed for fixture field: {field}")
+            sys.stdout.write(sanitized_line)
+            sys.stdout.flush()
+        print("Sanitized local-product diagnostics; fixture credentials and tokens redacted.")
+        return 0
+
+    if not args.raw or not args.output:
+        parser.error("--raw and --output are required unless --stream is used")
+
+    fixture = load_fixture()
     raw = args.raw.read_text(encoding="utf-8", errors="replace")
     sanitized = sanitize_text(raw, fixture)
     if fixture:
