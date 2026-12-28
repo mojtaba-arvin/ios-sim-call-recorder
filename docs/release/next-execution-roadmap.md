@@ -22,10 +22,9 @@ Old PRs #349/#352/#354/#363/#370/#372 are closed unmerged as superseded. Their r
 
 - Main Release Preflight #52228826235 passed all 11 jobs.
 - Docs-only PR #387 Release Preflight #52228597386 passed all 11 jobs, with the expected Ubuntu Swift Core no-op.
-- PR #388 Release Preflight #52230205934: commit-message, commit-identity, repository-policy, Swift Core, PostgreSQL 16/17, audio analyzer and Terraform passed; iPhone 16 is running and iPhone 16 Pro is queued.
-- PR #388 Product E2E #52230205931 is in progress; its Release Preflight #52230205934 is in progress with iPhone 16 passed and iPhone 16 Pro running.
-- PR #393 exact-head Product E2E #52231582922 is in progress in the native iOS simulator stage; exact-head Release Preflight #52231598279 is in progress with iPhone 16 passed and iPhone 16 Pro running.
-- Final PR #398 exact-head Release Preflight #52233336552 is queued (Swift Core, PostgreSQL 16/17, Terraform, audio analyzer and repository policy passed; iPhone 16 / iPhone 16 Pro queued). Product E2E #52233351265 is in progress building the pinned VoxPipe image.
+- PR #388 Release Preflight #52230205934 passed all 11 jobs, including commit-message, commit-identity, repository policy, Swift Core, PostgreSQL 16/17, audio analyzer, Terraform and both iPhone simulators. Product E2E #52230205931 remains in progress.
+- PR #393 exact-head Release Preflight #52231598279 passed all 11 applicable jobs, including both iPhone simulators. Product E2E #52231582922 remains in progress in the native iOS simulator stage.
+- Final PR #398 exact-head Release Preflight #52233336552 has passed Swift Core, PostgreSQL 16/17, Terraform, audio and repository policy; both iPhone jobs are queued. Product E2E #52233351265 completed image packaging; live iOS E2E is queued.
 
 ### Required execution order
 
