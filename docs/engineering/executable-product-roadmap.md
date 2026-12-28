@@ -22,10 +22,10 @@ Old PRs #349/#352/#354/#363/#370/#372 were closed unmerged as superseded. All si
 
 - Main Release Preflight #52228826235 passed all 11 jobs after PR #387 merged.
 - Docs-only PR #387 Release Preflight #52228597386 passed all 11 jobs. The `swift-core` job ran on `ubuntu-latest`, the unrelated-change skip succeeded and Swift package tests were correctly skipped.
-- PR #388 Release Preflight #52230205934: commit-message, commit-identity, repository-policy, Swift Core, PostgreSQL 16/17, audio analyzer and Terraform validation passed. XCTest iPhone 16 is in progress; iPhone 16 Pro is queued.
-- PR #388 Product E2E #52230205931 is in progress in the pinned VoxPipe image-build stage.
-- PR #393 exact-head Product E2E #52231582922 is in progress (native iOS simulator app/UI-test stage); exact-head Release Preflight #52231598279 is in progress, with iPhone 16 passed and iPhone 16 Pro running. These validate the stack through #393, not the later cleanup change.
-- PR #398 exact-head Release Preflight #52233336552 is queued: Swift Core, PostgreSQL 16/17, Terraform, audio analyzer and repository policy have passed; iPhone 16 and iPhone 16 Pro are queued. Exact-head Product E2E #52233351265 is in progress in the pinned VoxPipe image-build stage. These are the final runs for the cleanup change.
+- PR #388 Release Preflight #52230205934 passed all 11 jobs, including commit-message, commit-identity, repository-policy, Swift Core, PostgreSQL 16/17, audio analyzer, Terraform and both iPhone 16 / iPhone 16 Pro XCTest jobs.
+- PR #388 Product E2E #52230205931 remains in progress in the pinned VoxPipe / native iOS E2E path.
+- PR #393 exact-head Release Preflight #52231598279 passed all 11 applicable jobs, including Swift Core, PostgreSQL 16/17, Terraform, audio analyzer, repository policy and both iPhone simulator jobs. Product E2E #52231582922 remains in progress in the native iOS simulator app/UI-test stage. These validate the stack through #393, not the later cleanup change.
+- PR #398 exact-head Release Preflight #52233336552 has passed Swift Core, PostgreSQL 16/17, Terraform, audio analyzer and repository policy; iPhone 16 and iPhone 16 Pro jobs are queued. Exact-head Product E2E #52233351265 completed pinned image packaging successfully; the live iOS E2E job is queued. These are the final runs for the cleanup change.
 
 ### Complete branch inventory — 18 refs (excluding this docs PR source branch)
 
