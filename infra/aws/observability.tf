@@ -170,7 +170,7 @@ resource "aws_cloudwatch_log_metric_filter" "api" {
   metric_transformation {
     name          = each.value.metric_name
     namespace     = "${local.name}/API"
-    value         = each.key == "rate_limit_rejected" || each.key == "rate_limit_unavailable" || each.key == "authentication_rejected" || each.key == "request_failed" ? "1" : "0"
+    value         = "1"
     default_value = 0
   }
 }
