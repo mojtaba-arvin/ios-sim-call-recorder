@@ -1,6 +1,6 @@
 # Executable Product Roadmap
 
-## Current live reconciliation — 2026-12-28 (verified GitHub state)
+## Current live reconciliation — 2026-12-28 09:38 UTC (verified GitHub state)
 
 **Protected `main`:** `a506c12df936f82f4fa0734c527ed9224d611014`. PR #387 merged the previous documentation reconciliation; Issue #373 is closed and its obsolete source branch is absent. This section supersedes earlier live snapshots. The inventory below excludes this documentation PR's own source branch, which is deleted after merge. The superseded docs PR #395 branch was deleted by Gateway GH-005 #18338 and read-after-delete returned 404.
 
@@ -14,7 +14,7 @@
 | #391 | `3bde10461db6bd03452553911b51d74f962e3780` | #390 branch | Xcode-valid simulator child; exact tree match to superseded #363. |
 | #392 | `79de8ed625c996818925ea36951dbeeb14bc5fe0` | #391 branch | Verified VoxPipe image / fault-proxy child; exact tree match to superseded #370. |
 | #393 | `a73edd6d3adb38feb8d2b0d2bf2bd314d8c3e5e3` | #392 branch | Bounded CoreSimulator inventory and 2100-second image-load child; exact tree match to superseded #372. |
-| #398 | `455eaf4d4e46b49b9dd41aaa2ea80280de17a4b8` | #393 branch | Pending-upload cleanup hardening; explicit deletion outcome and user warning; Issue #397. |
+| #398 | `95aa32a863be8bad2e070dc3da63b853e229d862` | #393 branch | 11 conventional commits; single pending retry copy, accurate cleanup states, one-shot VoxPipe diagnostics, cache-order assertion; Issue #397 / #364. Fresh exact-head Release Preflight #52267677220 queued through Gateway. |
 
 Old PRs #349/#352/#354/#363/#370/#372 were closed unmerged as superseded. All six replacement branches were created without force-pushing; each has the exact same Git tree as its predecessor and a single Conventional Commit. The old PRs' implementation/test content is preserved.
 
@@ -24,7 +24,7 @@ Old PRs #349/#352/#354/#363/#370/#372 were closed unmerged as superseded. All si
 - Docs-only PR #387 Release Preflight #52228597386 passed all 11 jobs. The `swift-core` job ran on `ubuntu-latest`, the unrelated-change skip succeeded and Swift package tests were correctly skipped.
 - PR #388 Release Preflight #52230205934 passed all 11 jobs, including commit-message, commit-identity, repository-policy, Swift Core, PostgreSQL 16/17, audio analyzer, Terraform and both iPhone 16 / iPhone 16 Pro XCTest jobs. Product E2E #52230205931 was cancelled and is not acceptance evidence.
 - PR #393 exact-head Release Preflight #52231598279 passed all 11 applicable jobs, including Swift Core, PostgreSQL 16/17, Terraform, audio analyzer, repository policy and both iPhone simulator jobs. Product E2E #52231582922 was cancelled and is not acceptance evidence. These validate the stack through #393, not the later cleanup change.
-- Predecessor PR #398 head `ffd003d1eec6c806ce863319df893a4b9ae4a143` passed Release Preflight #52233336552; Product E2E #52233351265 was cancelled and is not acceptance evidence. Final head `455eaf4d4e46b49b9dd41aaa2ea80280de17a4b8` passed Release Preflight #52238070752; exact-head Product E2E #52238133528 is in progress after runner queueing. Native simulator build and guardrail tests passed; Docker Desktop setup is in progress. Do not claim final validation until the Product E2E succeeds.
+- Predecessor PR #398 head `ffd003d1eec6c806ce863319df893a4b9ae4a143` passed Release Preflight #52233336552; Product E2E #52233351265 was cancelled. Predecessor head `455eaf4d4e46b49b9dd41aaa2ea80280de17a4b8` passed Release Preflight #52238070752; Product E2E #52238133528 attempt 2 remains in progress on that predecessor at attestation/source-revision verification and VoxPipe image loading. Current PR #398 head is `95aa32a863be8bad2e070dc3da63b853e229d862`; branch-name enforcement passed and fresh exact-head Release Preflight #52267677220 is queued through Gateway. The new head also adds single-pending-copy UI state, truthful cleanup outcomes, one-shot VoxPipe init-service diagnostics, and the explicit simulator cache-order test. Do not treat predecessor E2E as current-head acceptance.
 - Issues #381 and #380 are closed: the exact-head macOS Swift Core run and both simulator XCTest jobs passed; the simulator/device protection distinction is implemented. Physical-device Data Protection evidence remains under #18.
 
 ### Complete branch inventory — 18 refs (excluding this docs PR source branch)
@@ -47,8 +47,12 @@ Old PRs #349/#352/#354/#363/#370/#372 were closed unmerged as superseded. All si
 | `fix/issue-369-reuse-verified-python-image-v2` | `79de8ed625c996818925ea36951dbeeb14bc5fe0` | Active PR #392 |
 | `fix/issue-371-bound-simctl-inventory-timeout` | `45844b7cace9ccf906877d106d4a3cbcddce4eb2` | Superseded #372 source; retain until parent PR #388 merges to protected main, then GH-005 exact per-path verify against the merged replacement PR |
 | `fix/issue-371-bound-simctl-inventory-timeout-v2` | `a73edd6d3adb38feb8d2b0d2bf2bd314d8c3e5e3` | Active PR #393 |
-| `fix/issue-397-surface-pending-upload-cleanup` | `455eaf4d4e46b49b9dd41aaa2ea80280de17a4b8` | Active PR #398 |
+| `fix/issue-397-surface-pending-upload-cleanup` | `95aa32a863be8bad2e070dc3da63b853e229d862` | Active PR #398 |
 | `fix/issue-382-extend-voxpipe-image-load-timeout` | `35169c8e386aac80d28c8be8c2735aa6a557867f` | Historical source; retain until parent PR #388 merges to protected main, then GH-005 exact per-path verify against the merged replacement PR |
+
+### Documentation reconciliation
+
+PR #396 now updates four documentation files, including the legacy `docs/EXECUTION_PLAN.md` supersession pointer. The earlier exact-head docs Release Preflight #52263805167 passed on predecessor docs head `6673e5d6`; the latest docs head must pass its own Release Preflight after all current edits.
 
 ### Gateway branch lifecycle
 
@@ -60,7 +64,7 @@ Old PRs #349/#352/#354/#363/#370/#372 were closed unmerged as superseded. All si
 ### Remaining work and hard gates
 
 1. PR #388's exact-head Release Preflight #52230205934 passed; Product E2E #52230205931 was cancelled. The final top-of-stack Product E2E is running on PR #398.
-2. Final exact-head Release Preflight #52238070752 passed on PR #398 head `455eaf4d4e46b49b9dd41aaa2ea80280de17a4b8`; Product E2E #52238133528 is in progress. PR #393's E2E was cancelled and is predecessor evidence only.
+2. Fresh exact-head Release Preflight #52267677220 is queued through Gateway on PR #398 head `95aa32a863be8bad2e070dc3da63b853e229d862`. Product E2E #52238133528 is still running on predecessor head `455eaf4d`; dispatch a new Product E2E only after the current run is terminal and the new-head Preflight passes. PR #393's E2E was cancelled and is predecessor evidence only.
 3. If #398 passes, merge #398 → #393 → #392 → #391 → #390 → #389 into #388 in dependency order, then rerun exact-head Release Preflight and Product E2E on the consolidated #388 head.
 4. Do not merge high-risk parent #388 to main until an independent human security reviewer completes Issue #313. AI self-review is not a substitute; Auto Merge remains disabled.
 5. Keep superseded child and historical source refs until parent PR #388 merges to protected main. After that merge, close implementation Issues only against the merged main SHA and successful CI evidence, then retire old refs through Gateway GH-005 using merged #388 as the replacement and exact per-ref verification.
