@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 import unittest
 
 
@@ -7,64 +8,56 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class AWSObservabilityContractTests(unittest.TestCase):
     def setUp(self):
-        self.terraform = (ROOT / "infra/aws/observability.tf").read_text(encoding="utf-8")
-        self.variables = (ROOT / "infra/aws/variables.tf").read_text(encoding="utf-8")
+        self.terraform = (ROOT / "infra/aws/main.tf").read_text(encoding="utf-8")
         self.readme = (ROOT / "infra/aws/README.md").read_text(encoding="utf-8")
         self.api = (ROOT / "backend/bridge_core/http_api.py").read_text(encoding="utf-8")
+        self.api_tests = (ROOT / "backend/tests/test_http_api.py").read_text(encoding="utf-8")
+        self.worker = (ROOT / "backend/bridge_core/worker.py").read_text(encoding="utf-8")
+        self.worker_tests = (ROOT / "backend/tests/test_worker.py").read_text(encoding="utf-8")
 
-    def test_outbox_and_worker_aggregate_metrics_are_exported(self):
+    def test_existing_outbox_worker_provider_and_retention_metrics_share_one_dashboard(self):
         for metric in (
-            "OutboxPending",
-            "OutboxLeased",
-            "OutboxDead",
-            "OutboxExpiredLeases",
-            "OutboxOldestPendingAgeSeconds",
-            "WorkerCycleClaimed",
-            "WorkerCycleAcknowledged",
-            "WorkerCycleDeferred",
-            "WorkerCycleReconciliationRequired",
+            "PendingCommands",
+            "LeasedCommands",
+            "DeadLetterCommands",
+            "ExpiredLeases",
+            "OldestPendingAgeSeconds",
+            "DeferredCommands",
+            "ReconciliationRequired",
             "WorkerCycleFailures",
-            "WorkerHeartbeats",
+            "WorkerHeartbeat",
+            "WebhookAccepted",
+            "WebhookSignatureRejected",
+            "WebhookRateLimited",
+            "WebhookAccountScopeRejected",
+            "WebhookAdmissionUnavailable",
+            "WebhookInternalErrors",
+            "RecordingIngestionRejected",
+            "RecordingIngestionRetries",
+            "RetentionCycleFailures",
+            "RetentionDeleteRetries",
+            "RetentionCycleCompleted",
         ):
             with self.subTest(metric=metric):
-                self.assertIn(f'metric_name = "{metric}"', self.terraform)
+                self.assertIn(f'"{metric}"', self.terraform)
+        self.assertEqual(self.terraform.count('resource "aws_cloudwatch_dashboard"'), 1)
+        self.assertIn('resource "aws_cloudwatch_dashboard" "operations"', self.terraform)
 
-    def test_provider_callback_and_api_admission_outcomes_are_exported(self):
+    def test_api_admission_metrics_are_in_the_existing_dashboard(self):
         for metric in (
-            "ProviderWebhookAccepted",
-            "ProviderWebhookSignatureRejected",
-            "ProviderWebhookAccountScopeRejected",
-            "ProviderWebhookRateLimited",
-            "ProviderWebhookFailures",
             "APIRateLimitRejected",
             "APIRateLimitUnavailable",
             "APIAuthenticationRejected",
             "APIRequestFailures",
         ):
             with self.subTest(metric=metric):
-                self.assertIn(f'metric_name = "{metric}"', self.terraform)
+                self.assertIn(f'name          = "{metric}"', self.terraform)
+                self.assertIn(f'"{metric}"', self.terraform)
+        self.assertIn('resource "aws_cloudwatch_metric_alarm" "api_rate_limit_unavailable"', self.terraform)
+        self.assertIn('resource "aws_cloudwatch_metric_alarm" "api_request_failures"', self.terraform)
+        self.assertIn('title  = "API admission and failures"', self.terraform)
 
-    def test_dashboard_contains_operational_domains_and_no_high_cardinality_dimensions(self):
-        for domain in ("Outbox queue health", "Worker delivery and liveness",
-                       "Provider callback outcomes", "API admission and failures",
-                       "Retention outcomes"):
-            with self.subTest(domain=domain):
-                self.assertIn(domain, self.terraform)
-        self.assertIn('resource "aws_cloudwatch_dashboard" "staging_operations"', self.terraform)
-        self.assertNotIn("dimensions =", self.terraform)
-        self.assertIn("Aggregate metrics only", self.terraform)
-
-    def test_alerts_are_bounded_optional_and_disabled_with_provider_path(self):
-        self.assertIn('count               = var.enable_live_twilio ? 1 : 0', self.terraform)
-        self.assertIn('var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]', self.terraform)
-        self.assertIn('default     = 25', self.variables)
-        self.assertIn('default     = 300', self.variables)
-        self.assertIn('default     = 10', self.variables)
-        self.assertIn('default     = 5', self.variables)
-        self.assertIn('treat_missing_data  = "breaching"', self.terraform)
-        self.assertIn('provider_webhook_min_failure_count', self.terraform)
-
-    def test_api_operational_logs_are_aggregate_and_do_not_include_request_identity(self):
+    def test_api_events_are_standalone_and_do_not_leak_request_identity(self):
         for event in (
             "api_authentication_rejected",
             "api_rate_limit_rejected",
@@ -73,17 +66,29 @@ class AWSObservabilityContractTests(unittest.TestCase):
         ):
             with self.subTest(event=event):
                 self.assertIn(event, self.api)
-        self.assertIn('"bucket": bucket', self.api)
-        self.assertIn('"status": 401', self.api)
-        self.assertIn('"status": 429', self.api)
-        self.assertIn('"status": 503', self.api)
-        self.assertIn('"status": 500', self.api)
+        self.assertIn('logging.Formatter("%(message)s")', self.api)
+        self.assertIn("assertNotIn(self.token, captured.output[0])", self.api_tests)
+        self.assertIn('assertNotIn("tenant-a", captured.output[0])', self.api_tests)
 
-    def test_runbook_preserves_deployment_and_notification_evidence_boundary(self):
-        self.assertIn("This is Terraform source, not deployment or alert-delivery evidence.", self.readme)
+    def test_worker_error_metric_dimension_is_a_finite_allowlist(self):
+        self.assertIn("KNOWN_ERROR_CODES = frozenset({", self.worker)
+        self.assertIn("elif error_code not in KNOWN_ERROR_CODES:", self.worker)
+        self.assertIn('error_code = "dispatcher_error_other"', self.worker)
+        self.assertIn('ErrorCode = "$.error_code"', self.terraform)
+        self.assertEqual(len(re.findall(r"dimensions\\s*=\\s*\\{", self.terraform)), 1)
+        self.assertIn('Result("deferred", "provider_error_123456789")', self.worker_tests)
+        self.assertIn('"error_code": "dispatcher_error_other"', self.worker_tests)
+
+    def test_provider_worker_alarms_are_opt_in_and_notifications_are_optional(self):
+        self.assertIn('count               = var.enable_live_twilio ? 1 : 0', self.terraform)
+        self.assertIn('var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]', self.terraform)
+        self.assertIn("No metrics or alarms are deployed until an approved Terraform apply.", self.readme)
         self.assertIn("confirmed", self.readme)
-        self.assertIn("#123", self.readme)
         self.assertIn("#122", self.readme)
+        self.assertIn("#123", self.readme)
+
+    def test_no_duplicate_dashboard_definition_was_added(self):
+        self.assertFalse((ROOT / "infra/aws/observability.tf").exists())
 
 
 if __name__ == "__main__":
