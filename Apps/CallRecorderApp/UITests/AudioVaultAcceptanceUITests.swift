@@ -115,18 +115,24 @@ final class AudioVaultAcceptanceUITests: XCTestCase {
 
         let playbackToggle = app.buttons["library.playbackToggleButton"]
         XCTAssertTrue(playbackToggle.waitForExistence(timeout: 5))
-        XCTAssertEqual(playbackToggle.label, "Pause playback")
+        let pausePredicate = NSPredicate(format: "label == %@", "Pause playback")
+        expectation(for: pausePredicate, evaluatedWith: playbackToggle)
+        waitForExpectations(timeout: 5)
+
+        // Pause immediately: the seeded clip is intentionally short, and extra
+        // accessibility-tree queries here can consume most of its playback time.
+        playbackToggle.tap()
+        let resumePredicate = NSPredicate(format: "label == %@", "Resume playback")
+        expectation(for: resumePredicate, evaluatedWith: playbackToggle)
+        waitForExpectations(timeout: 5)
+
+        playbackToggle.tap()
+        expectation(for: pausePredicate, evaluatedWith: playbackToggle)
+        waitForExpectations(timeout: 5)
+
         let status = app.descendants(matching: .any)
             .matching(identifier: "library.status").firstMatch
         XCTAssertTrue(status.label.contains("Playing selected recording"))
-
-        playbackToggle.tap()
-        XCTAssertEqual(playbackToggle.label, "Resume playback")
-        playbackToggle.tap()
-        let pauseAgain = app.buttons.matching(
-            NSPredicate(format: "identifier == %@ AND label == %@", "library.playbackToggleButton", "Pause playback")
-        ).firstMatch
-        XCTAssertTrue(pauseAgain.waitForExistence(timeout: 5))
     }
 
     func testOutgoingShareSheetCanBeOpenedAndDismissedWithoutDeletingRecording() {
