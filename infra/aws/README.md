@@ -207,6 +207,20 @@ The API session layer emits standalone JSON events for authentication rejection,
 read/write rate-limit rejection or unavailability, and internal request failures.
 Only the bounded event category, read/write bucket and HTTP status are logged;
 no tenant/session IDs, bearer tokens, URLs, request payloads or exception text
+are included. The existing operations dashboard includes these API admission
+metrics. Rate-limit-store unavailability and repeated internal errors have
+actionable alarms; expected 401/429 rejections remain dashboard signals rather
+than paging conditions.
+
+The API metric filters and alarms are source configuration only. Staging apply
+remains gated by the approved #123 budget/notification settings and #122 account
+prerequisites. Verify synthetic event extraction and SNS delivery before treating
+these alerts as operational.
+
+The API session layer emits standalone JSON events for authentication rejection,
+read/write rate-limit rejection or unavailability, and internal request failures.
+Only the bounded event category, read/write bucket and HTTP status are logged;
+no tenant/session IDs, bearer tokens, URLs, request payloads or exception text
 are included. The existing operations dashboard now includes these API
 admission metrics. Rate-limit-store unavailability and repeated internal errors
 have actionable alarms; expected 401/429 rejections remain dashboard signals,
