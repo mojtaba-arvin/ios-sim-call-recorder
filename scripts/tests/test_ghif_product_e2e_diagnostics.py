@@ -107,6 +107,55 @@ class GhifProductE2EDiagnosticsTests(unittest.TestCase):
         self.assertIn("Docker storage summary", output)
 
     @patch("scripts.ios.capture_ghif_product_e2e_diagnostics.subprocess.run")
+    def test_one_shot_voxpipe_init_services_include_exit_state_and_logs(self, run):
+        services = (
+            "voxpipe-bootstrap",
+            "voxpipe-storage-init",
+            "voxpipe-model-volume-init",
+            "voxpipe-model-init",
+        )
+        identifiers = {service: f"{chr(97 + index)}" * 64 for index, service in enumerate(services)}
+
+        def fake_run(command, **kwargs):
+            if command[:2] == ["docker", "ps"]:
+                output = "\n".join(
+                    f"{identifiers[service]}|ghif-product-{service}-1|Exited (1)|{service}|ghif-product"
+                    for service in services
+                )
+                return subprocess.CompletedProcess(command, 0, stdout=output, stderr="")
+            if command[:2] == ["docker", "inspect"]:
+                return subprocess.CompletedProcess(
+                    command, 0,
+                    stdout="\n".join(
+                        f"name=/{service} service={service} status=exited exit_code=1 oom_killed=false"
+                        for service in services
+                    ),
+                    stderr="",
+                )
+            if command[:2] == ["docker", "logs"]:
+                service = next(name for name, identifier in identifiers.items() if identifier == command[-1])
+                return subprocess.CompletedProcess(command, 0, stdout=f"{service} initialization failure detail", stderr="")
+            if command[:2] == ["docker", "stats"]:
+                return subprocess.CompletedProcess(command, 0, stdout="container stats", stderr="")
+            return subprocess.CompletedProcess(command, 0, stdout="diagnostic", stderr="")
+
+        run.side_effect = fake_run
+        with tempfile.TemporaryDirectory() as directory:
+            output = capture_diagnostics(Path(directory), per_command_timeout=5, logs_timeout=10)
+
+        commands = [call.args[0] for call in run.call_args_list]
+        for service, identifier in identifiers.items():
+            self.assertTrue(any(
+                command[:2] == ["docker", "logs"] and command[-1] == identifier
+                for command in commands
+            ), service)
+            self.assertIn(f"Container logs for {service}", output)
+            self.assertIn(f"{service} initialization failure detail", output)
+            self.assertIn(f"service={service}", output)
+        self.assertIn("exit_code=1", output)
+        self.assertIn("oom_killed=false", output)
+
+    @patch("scripts.ios.capture_ghif_product_e2e_diagnostics.subprocess.run")
     def test_one_hung_container_log_does_not_skip_later_services(self, run):
         postgres_id = "c" * 64
         api_id = "d" * 64
