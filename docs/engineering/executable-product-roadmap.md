@@ -1,6 +1,6 @@
 # Executable Product Roadmap
 
-## Current live reconciliation — 2026-12-28 09:45 UTC (verified GitHub state)
+## Current live reconciliation — 2026-12-28 09:47 UTC (verified GitHub state)
 
 **Protected `main`:** `a506c12df936f82f4fa0734c527ed9224d611014`. PR #387 merged the previous documentation reconciliation; Issue #373 is closed and its obsolete source branch is absent. This section supersedes earlier live snapshots. The inventory below excludes this documentation PR's own source branch, which is deleted after merge. The superseded docs PR #395 branch was deleted by Gateway GH-005 #18338 and read-after-delete returned 404.
 
@@ -53,7 +53,7 @@ Old PRs #349/#352/#354/#363/#370/#372 were closed unmerged as superseded. All si
 
 ### Documentation reconciliation
 
-PR #396 now updates four documentation files, including the legacy `docs/EXECUTION_PLAN.md` supersession pointer. The earlier exact-head docs Release Preflight #52263805167 passed on predecessor docs head `6673e5d6`; the latest docs head must pass its own Release Preflight after all current edits.
+PR #396 now updates four documentation files, including the legacy `docs/EXECUTION_PLAN.md` supersession pointer. Predecessor docs head `addb2afde9ab6dad0ed52b2fd533f0e286e27151` passed Release Preflight #52268141211 and Branch name enforcement #52268141365; subsequent reconciliation commits have advanced the docs branch, so its latest head requires fresh exact-head checks.
 
 ### Gateway branch lifecycle
 
