@@ -9,6 +9,27 @@ from time import monotonic_ns
 
 LOGGER = logging.getLogger("bridge.worker")
 
+KNOWN_ERROR_CODES = frozenset({
+    "provider_adapter_unavailable",
+    "participant_reference_invalid",
+    "conference_recording_mode_invalid",
+    "provider_reconciliation_invalid",
+    "provider_outcome_unknown",
+    "provider_conference_sid_missing",
+    "provider_call_sid_missing",
+    "provider_conference_or_participant_sid_missing",
+    "dispatcher_internal_error",
+    "participant_address_unavailable",
+    "participant_address_invalid",
+    "provider_participant_mapping_ambiguous",
+    "provider_command_unsupported",
+    "provider_conference_sid_invalid",
+    "provider_call_sid_invalid",
+    "twilio_temporarily_unavailable",
+    "twilio_request_rejected",
+    "twilio_transport_error",
+})
+
 
 @dataclass(frozen=True, slots=True)
 class WorkerCycle:
@@ -81,9 +102,13 @@ class SupervisedOutboxWorker:
                 or any(ch not in "abcdefghijklmnopqrstuvwxyz0123456789_.-" for ch in error_code)
             ):
                 error_code = "dispatcher_error_code_invalid"
+            elif error_code not in KNOWN_ERROR_CODES:
+                # The CloudWatch ErrorCode dimension must stay finite even if a
+                # future adapter returns an unfamiliar provider-specific value.
+                error_code = "dispatcher_error_other"
             error_counts[error_code] = error_counts.get(error_code, 0) + 1
         for error_code, count in sorted(error_counts.items()):
-            # Stable, bounded error categories are useful for alert triage. Never
+            # Allowlisted, bounded error categories are useful for alert triage. Never
             # emit command/session IDs, provider responses or exception text.
             LOGGER.warning(json.dumps({
                 "event": "worker_error_category",
