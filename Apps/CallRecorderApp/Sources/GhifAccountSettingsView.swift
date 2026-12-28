@@ -66,10 +66,13 @@ struct GhifAccountSettingsView: View {
                     Text("Upload a WAV recording through the versioned Ghif API. The app never connects to VoxPipe directly.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                    Text("Only one retry copy can be pending at a time. Resume or finish it before choosing another WAV.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                     Button("Choose WAV recording") {
                         isImportingRecording = true
                     }
-                    .disabled(isWorking)
+                    .disabled(isWorking || pendingUploadURL != nil)
                     .accessibilityIdentifier("ghif.chooseRecording")
                     if pendingUploadURL != nil {
                         Button("Resume pending upload") {
@@ -239,8 +242,14 @@ struct GhifAccountSettingsView: View {
                 showError(status + " " + cleanupWarning)
             }
         } catch {
-            loadPendingUploadReference()
-            showError("The upload did not finish. The private retry copy and idempotency key were retained; retry to resume from stored parts.")
+            let cleanupSucceeded = loadPendingUploadReference()
+            if !cleanupSucceeded {
+                showError(status + " The upload did not finish. The retry file may remain unbound on disk; its session binding and idempotency keys were cleared, so another account cannot resume it. Cleanup will retry on the next sign-in.")
+            } else if pendingUploadURL != nil {
+                showError("The upload did not finish. The protected, backup-excluded retry copy and idempotency key remain bound to this account; resume to continue from stored parts.")
+            } else {
+                showError("The upload did not finish. No resumable retry copy is available; choose the WAV again to retry.")
+            }
         }
     }
 
@@ -300,7 +309,8 @@ struct GhifAccountSettingsView: View {
         try mutableURL.setResourceValues(resourceValues)
     }
 
-    private func loadPendingUploadReference() {
+    @discardableResult
+    private func loadPendingUploadReference() -> Bool {
         guard let sessionID,
               GhifPendingUploadQueueBinding.matches(sessionID: sessionID, defaults: .standard),
               let directory = try? pendingUploadDirectory(),
@@ -308,13 +318,15 @@ struct GhifAccountSettingsView: View {
                 at: directory,
                 includingPropertiesForKeys: nil
               ) else {
-            if !clearPendingUploadQueue() {
+            let removed = clearPendingUploadQueue()
+            if !removed {
                 showError("A previous pending upload copy could not be deleted. Its session binding was removed, so another account cannot resume it; cleanup will retry on the next sign-in.")
             }
             pendingUploadURL = nil
-            return
+            return removed
         }
         pendingUploadURL = files.first { $0.pathExtension.lowercased() == "wav" }
+        return true
     }
 
     @discardableResult
