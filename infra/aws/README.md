@@ -3,7 +3,7 @@
 This directory contains Terraform for an isolated AWS staging environment:
 Application Load Balancer (HTTPS), ECS Fargate API/worker/retention services,
 private PostgreSQL RDS, encrypted S3 media storage, KMS, Secrets Manager,
-CloudWatch logs/alarms, ECR and GitHub Actions OIDC deployment.
+CloudWatch logs, aggregate metrics, an operations dashboard and alarms, ECR and GitHub Actions OIDC deployment.
 
 ## Safety defaults
 
@@ -133,6 +133,36 @@ must be handled with narrowly scoped exclusions, not by disabling the ACL.
 WAF sampled requests and WAF logging are disabled in this baseline to avoid
 retaining request metadata by default. CloudWatch aggregate rule metrics remain
 enabled. AWS WAF incurs additional usage charges; review pricing before apply.
+
+## Outbox and provider operations dashboard
+
+`observability.tf` defines a staging dashboard for aggregate outbox queue health,
+worker delivery/liveness, provider callback outcomes, API admission decisions,
+retention outcomes and API CPU. Metric filters consume only the worker's bounded
+JSON fields, the API's bounded JSON event categories and the webhook ingress's
+stable outcome strings. They do not create dimensions from tenant/session IDs,
+command IDs, phone numbers, provider SIDs, URLs, request payloads or exception
+text.
+
+The staging defaults alert on a sustained pending queue (25 commands), oldest
+pending age (300 seconds), any dead-letter command, missing worker heartbeat,
+worker-cycle failures, API rate-limit-store unavailability, repeated API internal
+errors, and a provider webhook failure rate above 10% after at least five failures
+in a five-minute window. These are conservative starting thresholds, not
+production SLOs; tune them only after observing an approved staging workload.
+
+Worker/provider metric filters and their alarms are created only when
+`enable_live_twilio = true`. API admission metrics and the dashboard are defined
+independently. Alarm and recovery notifications are sent only when
+`alarm_sns_topic_arn` points to an approved SNS topic with a confirmed,
+actively monitored subscription. A null topic means alarms evaluate without
+sending notifications.
+
+This is Terraform source, not deployment or alert-delivery evidence. No
+dashboard, metric filter, alarm or notification is provisioned until an
+owner-approved staging plan is applied after the #123 cost guardrails and #122
+staging prerequisites are satisfied. Verify delivery with synthetic events
+before treating any alarm as operational.
 
 ## Retention worker alarms
 
