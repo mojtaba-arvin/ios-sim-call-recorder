@@ -48,7 +48,7 @@ Old parent branch #349 has been deleted by GH-005 #18339 after all four old-head
 - **#2/#3/#18/#20:** physical SIM, Bluetooth, call-path and acoustic evidence.
 - **#121–#123/#149–#150:** staging/production credentials, provider accounts/billing, alert delivery and secret-rotation validation.
 - **#48/#127:** pilot/customer and carrier/SIM evidence.
-- **#190:** independently versioned Remote Vault contract/service.
+- **#190:** independently versioned Remote Vault contract/service remains draft `1.0.0-draft.7` at upstream main `251a906b65823953a0e695efdd265d0f384ea077`; no GitHub Release exists. Stable v1 and production/security gates are external.
 
 The API-only push-token client does not claim APNs/FCM delivery, OS notification permission or Phone.app call recording.
 
