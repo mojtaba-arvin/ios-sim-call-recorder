@@ -56,6 +56,14 @@ class StableMatrixCheckTests(unittest.TestCase):
         self.assertIn("name: swift-core", block)
         self.assertIn("timeout-minutes: 30", block)
 
+    def test_xcodegen_install_is_pinned_and_checksum_verified(self) -> None:
+        block = job_block(self.workflow, "xctest")
+        self.assertIn('archive="$RUNNER_TEMP/xcodegen-2.49.1.zip"', block)
+        self.assertIn("https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip", block)
+        self.assertIn("85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b", block)
+        self.assertIn("shasum -a 256 -c -", block)
+        self.assertNotIn("brew install xcodegen", block)
+
     def test_classifier_and_required_policy_contexts_run_on_metadata_edits(self) -> None:
         classify = job_block(self.workflow, "classify")
         identity = job_block(self.workflow, "commit-identity")
