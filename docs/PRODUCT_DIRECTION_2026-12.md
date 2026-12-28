@@ -10,7 +10,7 @@
 - Clean child PRs #389–#393 preserve the exact trees of superseded PRs #352/#354/#363/#370/#372 and use conventional commit messages. Security hardening PR #398 (Issue #397) is stacked on #393 and surfaces pending-upload deletion failure without allowing another account to resume the stale file. Old PRs were closed unmerged; the clean stack is the active review and validation path. Gateway GH-005 #18339 deleted the superseded #349 parent branch after all old-head workflows were cancelled; exact per-path equality with #388 was verified and read-after-delete returned HTTP 404.
 - PR #388 Release Preflight #52230205934 passed all 11 jobs, including commit-message, commit-identity, repository policy, Swift Core, PostgreSQL, audio, Terraform and both iPhone simulators. Product E2E #52230205931 remains in progress.
 - PR #393 exact-head Release Preflight #52231598279 passed all 11 applicable jobs, including both iPhone simulators; Product E2E #52231582922 remains in progress.
-- Final PR #398 exact-head Release Preflight #52233336552 has passed Swift Core, PostgreSQL, Terraform, audio and policy; both iPhone jobs are queued. Product E2E #52233351265 completed image packaging; live iOS E2E is queued. No final #398 E2E pass is claimed yet.
+- Final PR #398 exact-head Release Preflight #52233336552 passed all 11 jobs, including both iPhone simulators. Product E2E #52233351265 completed image packaging, GHif guardrail/unit tests and native app/UI-test build; Docker Desktop setup on the Intel macOS runner is in progress. No final #398 E2E pass is claimed yet.
 - Main Release Preflight #52228826235 and docs-only PR #387 Release Preflight #52228597386 passed. The latter confirmed the expected Ubuntu Swift Core no-op path.
 
 ### Merge and security gate
