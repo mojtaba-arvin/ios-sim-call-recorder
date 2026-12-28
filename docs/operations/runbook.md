@@ -70,7 +70,7 @@
 - Real Twilio account acceptance and actual recording/deletion.
 - Physical iPhone/SIM carrier merge tests if claiming native SIM-call support.
 - Counsel approval, paid-pilot evidence and selected launch market.
-- Secret rotation procedure and alerts for outbox age/dead letters, webhook failures, unknown reconciliation, recording verification failures, retention backlog, API 5xx and spend.
+- Apply and verify the source-defined outbox/worker/provider/API/recording/retention alert catalog in approved staging, including SNS delivery and spend monitoring; see [outbox-worker-runbook.md](outbox-worker-runbook.md).
 - AWS resources have not been provisioned. Terraform is a reviewed source artifact, not a deployed staging environment.
 
 
@@ -86,18 +86,26 @@ The retention worker emits the following sanitized events:
 
 Do not add exception messages, provider SIDs, object keys, signed URLs, phone numbers, claim tokens or audio to these events. The worker logs one cycle outcome and continues its scheduled loop; a logged failure is not an alert.
 
-### CloudWatch alerting still required
+### CloudWatch alerting — source configured, staging verification pending
 
-After AWS staging exists and the retention log group is confirmed:
+Terraform source now defines the outbox, worker, provider webhook, API admission,
+recording-ingestion and retention metric filters, dashboard widgets and
+actionable alarms. The authoritative threshold, severity, accountable role and
+first-response catalog is in
+[`outbox-worker-runbook.md`](outbox-worker-runbook.md).
 
-1. Create metric filters for retention_cycle_failed and retention_delete_retry_scheduled.
-2. Alarm on any cycle failure in a short evaluation window; alert on repeated retry scheduling (choose a threshold after observing normal staging behavior).
-3. Add a worker-heartbeat/missing-cycle alarm so a stopped container is detected even when it emits no error.
-4. Route alarms to an approved SNS/incident destination; confirm subscription and delivery.
-5. Trigger controlled test events in staging and verify alarm state transitions and notification receipt.
-6. Document owner, response target, runbook link and recovery steps.
+After #122 account/region prerequisites and the #123 cost/notification budget
+are approved:
 
-No metric filters, alarms, SNS topic, notification subscription or AWS resources are claimed as provisioned by this repository change.
+1. Review and apply the exact Terraform plan in the dedicated staging account.
+2. Confirm the API, webhook, worker and retention log groups receive the expected sanitized events.
+3. Confirm each metric filter extracts its bounded event/category and the alarm enters the expected state.
+4. Configure the approved SNS destination and verify subscription confirmation.
+5. Trigger controlled synthetic events for dead-letter, worker heartbeat, provider rejection, rate-limit-store outage, API internal failure and retention retry paths.
+6. Read back the SNS delivery receipt and alarm state transitions; record timestamps and sanitized evidence in the staging acceptance issue.
+
+No AWS resource, SNS topic/subscription, alarm transition or notification delivery
+is claimed as provisioned or verified by the source changes alone.
 
 ## Provider credential rotation and revocation
 
