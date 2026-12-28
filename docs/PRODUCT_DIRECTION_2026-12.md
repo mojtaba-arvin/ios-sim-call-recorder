@@ -2,35 +2,30 @@
 
 ## Live product reconciliation — 2026-12-28 (GitHub read-back)
 
-**Verified protected main:** f16d34c465ead7c9ac9fb5b254b8a72fb44c06a1. PR #401 merged the API/outbox/worker/provider observability implementation. Post-merge Release Preflight #52311634206 passed all 11 applicable jobs, including both iPhone simulator destinations, Swift Core, PostgreSQL 16/17, Terraform, audio analysis and repository policy. The PR #401 source branch was auto-deleted. The product remains a native iOS audio-import/library companion with a separately operated app-owned backend; it is not a universal native SIM-call recorder.
+**Verified protected main:** `f16d34c465ead7c9ac9fb5b254b8a72fb44c06a1`. PR #401 merged API/outbox/worker/provider observability; post-merge Release Preflight #52311634206 passed all 11 applicable jobs. This does not claim AWS staging, SNS delivery, live Twilio, physical-device acceptance or a public release.
 
 ### Current software integration
 
-- Parent PR #388 is at 006608b817822ab43aaad034d38a3341eb30e79e, based on current main f16d34. It contains the optional Ghif account/product-service adapter and push-token lifecycle work. Its branch was synchronized through normal PR #402 because Gateway GH-020 lacks pull_requests:write; no force-push or direct ref mutation was used.
-- Child PRs #389–#393 preserve the replacement implementation and test work for the OTP bridge, XCTest actor isolation, simulator destination, verified VoxPipe image and bounded CoreSimulator/image-load path.
-- Security-hardening PR #398 (Issue #397) is at f50bec585b6d32d0dd230b51a1a9262e0b4890e4. Its base is temporarily main at the old a506c12 tip for full-stack validation. Product E2E #52306266344 is in progress on that old base; Release Preflight #52306266350 passed iPhone 16 and the other jobs, but iPhone 16 Pro was cancelled. Re-run both workflows against current main f16d34, then restore its base to #393. No current-main Product E2E pass is claimed.
-- PR #388's current Release Preflight #52314469415 has all non-Xcode checks passed; Swift Core and both simulator jobs are queued. Product E2E #52314469437 has the attested image-build job passed and live iOS E2E queued.
-- Documentation PR #396 is at 5da868af2a578d14e0ecd7552174f4abd759fce8, based on current main f16d34. Release Preflight #52315832031 and branch-name enforcement #52315487989 passed. It documents the current branch inventory, integration order, operational alert severity/owners/actions and staging evidence boundary. Sync PR #403 updated the existing docs branch; no new branch was created.
+- PR #398 is the consolidated main-targeted full-stack review/merge target at `fefdff3ad2861fd29ff5a94d2ac20dec62d0281f`, based on current main `f16d34c465ead7c9ac9fb5b254b8a72fb44c06a1` (36 commits ahead, zero behind; 49 files). It contains the implementation histories from supporting PRs #388–#393, pending-upload cleanup #397 and deterministic playback acceptance #399. The supporting PRs are not to be merged separately while #398 is the final integration target.
+- PR #398 exact-head Release Preflight #52344982756 and Product E2E #52344982760 are still running. The new E2E head defers Simulator boot until after backend readiness to reduce overlap with Docker startup; the earlier HTTP 503/MinIO/PostgreSQL failure is not counted as a pass.
+- PR #396 is documentation-only and is being refreshed to reflect the live consolidated PR and branch inventory; its prior exact-head checks passed, and the refreshed head must be revalidated.
+- The playback pause fix for Issue #399 is already in #398 via PR #400; the duplicate PR #406 was closed without merging.
 
 ### Merge and security gate
 
-After #398 passes current-head Product E2E, restore its base to #393 and merge #398 → #393 → #392 → #391 → #390 → #389 into #388. Then rerun Release Preflight and Product E2E on the consolidated #388 head.
-
-**Independent human security review #313 remains mandatory before merging #388 to main.** CODEOWNERS currently lists only @mojtaba-arvin; no different authorized human reviewer is configured or recorded. AI self-review, CI, static analysis and an author-authored review cannot substitute. Auto Merge remains disabled.
+**Independent human security review #313 remains mandatory before merging PR #398.** CODEOWNERS names only @mojtaba-arvin and no different authorized human reviewer is recorded. AI self-review, CI, static analysis and author-authored reviews are not substitutes. Auto Merge remains disabled until a different authorized human reviews the exact final #398 diff and records a GitHub review.
 
 ### Product separation and external acceptance
 
-- The local companion remains user-mediated import, library, playback, export and deletion. It does not intercept Phone.app audio or claim native SIM-call capture.
-- The Ghif push-token integration is API-only and optional. It does not claim APNs/FCM delivery or OS notification permission. Account deletion receipts are intentionally not implemented by this client; logout revokes the current session and device-token registrations only.
-- #380's Simulator/device distinction is complete and closed. Real-device Data Protection evidence remains under Issue #18; Simulator success cannot establish physical-device .protectionKey behavior.
+- The local companion remains user-mediated import, app-private library, playback, export and deletion. It does not intercept Phone.app audio or claim native SIM-call capture.
+- The Ghif push-token client is optional and API-only; it does not claim APNs/FCM delivery or OS notification permission. Account deletion receipts are not implemented by this client; logout revokes the current session and device-token registrations only.
+- #380's Simulator/device distinction is complete and closed. Real-device Data Protection evidence remains under #18; Simulator success cannot establish physical-device .protectionKey behavior.
 - #2/#3/#18/#20 require physical SIM/Bluetooth/call-path/acoustic evidence.
 - #121–#123 and #149–#150 require live staging/production credentials, provider accounts/billing, alert delivery and secret-rotation validation. PR #401 supplies source telemetry and alert definitions, not an applied AWS stack or delivered notifications.
 - #48/#127 require external pilot/customer and carrier/SIM evidence.
-- #190 remains deferred: upstream remote-vault-contract main is 251a906b65823953a0e695efdd265d0f384ea077, still declares 1.0.0-draft.7, and has no GitHub Release. Do not enable production sync until stable immutable v1 and its production/security gates are published.
+- #190 remains deferred: upstream Remote Vault contract main is `251a906b65823953a0e695efdd265d0f384ea077`, still declares 1.0.0-draft.7, and has no GitHub Release. Do not enable production sync until stable immutable v1 and its production/security gates are published.
 
 No carrier, provider, commercial, legal, physical-device or production acceptance is inferred from source presence, unit tests, simulator builds or CI success.
-
-## Product separation
 
 ## Historical Ghif integration reconciliation — 2026-12-14
 
