@@ -112,7 +112,7 @@ variable "alarm_sns_topic_arn" {
   type        = string
   default     = null
   nullable    = true
-  description = "Optional pre-created SNS topic ARN for retention CloudWatch alarm notifications."
+  description = "Optional pre-created SNS topic ARN for operational CloudWatch alarm and recovery notifications."
   validation {
     condition     = var.alarm_sns_topic_arn == null || startswith(var.alarm_sns_topic_arn, "arn:")
     error_message = "alarm_sns_topic_arn must be null or an SNS topic ARN."
@@ -152,5 +152,46 @@ variable "cost_anomaly_threshold_usd" {
   validation {
     condition     = var.cost_anomaly_threshold_usd > 0
     error_message = "cost_anomaly_threshold_usd must be greater than zero and explicitly approved by the account owner."
+  }
+}
+
+
+variable "outbox_pending_alarm_threshold" {
+  type        = number
+  default     = 25
+  description = "Staging alert threshold for the aggregate pending outbox count."
+  validation {
+    condition     = var.outbox_pending_alarm_threshold >= 1 && var.outbox_pending_alarm_threshold == floor(var.outbox_pending_alarm_threshold)
+    error_message = "outbox_pending_alarm_threshold must be a positive integer."
+  }
+}
+
+variable "outbox_oldest_pending_alarm_seconds" {
+  type        = number
+  default     = 300
+  description = "Staging alert threshold for the age of the oldest pending outbox command."
+  validation {
+    condition     = var.outbox_oldest_pending_alarm_seconds >= 30 && var.outbox_oldest_pending_alarm_seconds == floor(var.outbox_oldest_pending_alarm_seconds)
+    error_message = "outbox_oldest_pending_alarm_seconds must be an integer of at least 30 seconds."
+  }
+}
+
+variable "provider_webhook_error_rate_percent" {
+  type        = number
+  default     = 10
+  description = "Staging provider-webhook failure-rate alert threshold, evaluated only after the minimum failure count."
+  validation {
+    condition     = var.provider_webhook_error_rate_percent > 0 && var.provider_webhook_error_rate_percent <= 100
+    error_message = "provider_webhook_error_rate_percent must be greater than zero and at most 100."
+  }
+}
+
+variable "provider_webhook_min_failure_count" {
+  type        = number
+  default     = 5
+  description = "Minimum provider webhook failures in five minutes before the failure-rate alarm evaluates."
+  validation {
+    condition     = var.provider_webhook_min_failure_count >= 1 && var.provider_webhook_min_failure_count == floor(var.provider_webhook_min_failure_count)
+    error_message = "provider_webhook_min_failure_count must be a positive integer."
   }
 }
