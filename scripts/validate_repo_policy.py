@@ -26,7 +26,7 @@ WRITE_PERMISSION_EXCEPTIONS = {
     },
     ".github/workflows/pending-actions.yml": {
         "issues": "Publishes the machine-maintained bootstrap:state issue after a verified repository inventory."
-    }
+    },
 }
 JOB_WRITE_PERMISSION_EXCEPTIONS = {
     ".github/workflows/ghif-product-e2e.yml": {

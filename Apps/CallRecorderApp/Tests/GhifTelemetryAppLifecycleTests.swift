@@ -47,6 +47,34 @@ final class GhifTelemetryAppLifecycleTests: XCTestCase {
             hasAuthenticatedSession: true
         ))
     }
+
+    @MainActor
+    func testPendingEventsArePurgedBeforeRenewedConsent() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("GhifTelemetryConsentBoundary-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let storageURL = root.appendingPathComponent("queue.json")
+        let queue = try GhifTelemetryQueue(storageURL: storageURL, enabled: true)
+        try await queue.bindAccount("account-a")
+        _ = try await queue.enqueue(
+            eventType: .appOpened,
+            appVersion: "1.2.3",
+            properties: ["launch_source": "launcher"]
+        )
+        let before = await queue.snapshot()
+        XCTAssertEqual(before.pendingEventCount, 1)
+
+        try await GhifTelemetryAppServices.purgePendingEventsBeforeOptIn(queue: queue)
+
+        let after = await queue.snapshot()
+        XCTAssertEqual(after.pendingEventCount, 0)
+        do {
+            _ = try await queue.nextBatch(for: "account-a")
+            XCTFail("The previous account binding must be removed at the consent boundary.")
+        } catch GhifTelemetryQueueError.accountNotBound {
+            // Expected: no pre-consent event can be flushed after re-enabling.
+        }
+    }
     #if os(iOS)
     func testTelemetryQueueStorageIsProtectedAndExcludedFromBackup() async throws {
         let root = FileManager.default.temporaryDirectory
