@@ -9,6 +9,12 @@ from .domain import BridgeSession, InvalidTransition, SessionState
 from .persistence import RateLimitStoreUnavailable, SessionIdempotencyConflict
 
 LOGGER = logging.getLogger("bridge.api")
+LOGGER.setLevel(logging.INFO)
+if not LOGGER.handlers:
+    _handler = logging.StreamHandler()
+    _handler.setFormatter(logging.Formatter("%(message)s"))
+    LOGGER.addHandler(_handler)
+LOGGER.propagate = False
 
 class BearerTokenAuthenticator:
     def __init__(self, token_hashes):
