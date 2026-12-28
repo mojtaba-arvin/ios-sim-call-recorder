@@ -1,6 +1,6 @@
 # iOS product direction and delivery plan (2026-12)
 
-## Live product reconciliation — 2026-12-28 09:45 UTC
+## Live product reconciliation — 2026-12-28 09:47 UTC
 
 **Verified protected main:** `a506c12df936f82f4fa0734c527ed9224d611014`. PR #387 merged the previous documentation reconciliation; Issue #373 is closed. The product remains a native iOS audio-import/library companion with a separately operated app-owned backend. It is not a universal native SIM-call recorder.
 
