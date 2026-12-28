@@ -44,6 +44,7 @@ class AWSObservabilityContractTests(unittest.TestCase):
 
     def test_api_admission_metrics_are_in_the_existing_dashboard(self):
         for metric in (
+            "APIRateLimitAllowed",
             "APIRateLimitRejected",
             "APIRateLimitUnavailable",
             "APIAuthenticationRejected",
@@ -59,6 +60,7 @@ class AWSObservabilityContractTests(unittest.TestCase):
     def test_api_events_are_standalone_and_do_not_leak_request_identity(self):
         for event in (
             "api_authentication_rejected",
+            "api_rate_limit_allowed",
             "api_rate_limit_rejected",
             "api_rate_limit_unavailable",
             "api_request_failed",
