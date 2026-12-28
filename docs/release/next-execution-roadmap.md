@@ -1,6 +1,6 @@
 # Release Readiness Roadmap — Live Reconciliation
 
-## Current live reconciliation — 2026-12-28 09:38 UTC
+## Current live reconciliation — 2026-12-28 09:45 UTC
 
 **Protected `main`:** `a506c12df936f82f4fa0734c527ed9224d611014`. PR #387 merged the previous docs reconciliation and Issue #373 is closed. Superseded docs PR #395 was closed and its source branch deleted by Gateway GH-005 #18338. No public product release, release tag or external product acceptance is authorized by this software work.
 
@@ -22,15 +22,15 @@ Old PRs #349/#352/#354/#363/#370/#372 are closed unmerged as superseded. Their r
 
 - Main Release Preflight #52228826235 passed all 11 jobs.
 - Docs-only PR #387 Release Preflight #52228597386 passed all 11 jobs, with the expected Ubuntu Swift Core no-op.
-- PR #388 Release Preflight #52230205934 passed all 11 jobs, including commit-message, commit-identity, repository policy, Swift Core, PostgreSQL 16/17, audio analyzer, Terraform and both iPhone simulators. Product E2E #52230205931 was cancelled and is not acceptance evidence.
+- PR #388 Release Preflight #52230205934 and later exact-head run #52232885295 passed all 11 jobs. A later body-edit run #52264786493 ended with three macOS jobs cancelled after 15 minutes without a runner assigned (empty runner identity); the other eight jobs passed. Treat this as runner-capacity/queue failure, not a code regression. Product E2E #52230205931 was cancelled and is not acceptance evidence.
 - PR #393 exact-head Release Preflight #52231598279 passed all 11 applicable jobs, including both iPhone simulators. Product E2E #52231582922 was cancelled and is not acceptance evidence.
-- Predecessor PR #398 head `ffd003d1eec6c806ce863319df893a4b9ae4a143` passed Release Preflight #52233336552; Product E2E #52233351265 was cancelled. Predecessor head `455eaf4d4e46b49b9dd41aaa2ea80280de17a4b8` passed Release Preflight #52238070752; Product E2E #52238133528 attempt 2 remains in progress on that predecessor at attestation/source-revision verification and VoxPipe image loading. Current PR #398 head `95aa32a863be8bad2e070dc3da63b853e229d862` passed branch-name enforcement; fresh exact-head Release Preflight #52267677220 is queued through Gateway. No current-head Product E2E pass is claimed.
+- Predecessor PR #398 head `ffd003d1eec6c806ce863319df893a4b9ae4a143` passed Release Preflight #52233336552; Product E2E #52233351265 was cancelled. Predecessor head `455eaf4d4e46b49b9dd41aaa2ea80280de17a4b8` passed Release Preflight #52238070752; Product E2E #52238133528 attempt 2 remains in progress on that predecessor at integrated-backend startup/readiness. Image attestation/load, MinIO readiness and backend preparation have passed. Current PR #398 head `95aa32a863be8bad2e070dc3da63b853e229d862` passed branch-name enforcement; fresh exact-head Release Preflight #52267677220 is queued through Gateway. No current-head Product E2E pass is claimed.
 
 ### Required execution order
 
-- Issues #381 and #380 are closed: exact-head macOS Swift Core and both simulator XCTest checks passed; the Simulator/device Data Protection distinction is implemented. Physical-device evidence remains under #18. PR #396 also supersedes the stale `docs/EXECUTION_PLAN.md` snapshots and points to the current executable engineering and release roadmaps; the prior docs Preflight #52263805167 passed on predecessor docs head, so the latest docs head still needs exact-head validation.
+- Issues #381 and #380 are closed: exact-head macOS Swift Core and both simulator XCTest checks passed; the Simulator/device Data Protection distinction is implemented. Physical-device evidence remains under #18. PR #396 also supersedes the stale `docs/EXECUTION_PLAN.md` snapshots and points to the current executable engineering and release roadmaps; current docs head `addb2afde9ab6dad0ed52b2fd533f0e286e27151` passed Release Preflight #52268141211 and Branch name enforcement #52268141365.
 
-1. PR #388 Release Preflight passed; its Product E2E was cancelled. The current final-stack Product E2E is running on PR #398.
+1. PR #388 exact head passed all 11 jobs in #52232885295. Later body-edit run #52264786493 failed because three macOS jobs had no runner assigned. The predecessor Product E2E on PR #398 is still in progress and does not validate current head `95aa32a8`.
 2. Fresh exact-head Release Preflight #52267677220 is queued on current PR #398 head `95aa32a863be8bad2e070dc3da63b853e229d862`. Product E2E #52238133528 is still running on predecessor head `455eaf4d`; after it terminates and the new-head Preflight passes, dispatch a fresh Product E2E through Gateway. PR #393's Product E2E was cancelled and is not final evidence.
 3. If #398 passes, merge #398 → #393 → #392 → #391 → #390 → #389 into #388 in dependency order.
 4. Rerun Release Preflight and Product E2E against the consolidated #388 head, including the 2100-second image-load fix.
