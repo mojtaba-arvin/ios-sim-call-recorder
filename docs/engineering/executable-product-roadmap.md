@@ -14,7 +14,7 @@
 | #391 | `3bde10461db6bd03452553911b51d74f962e3780` | #390 branch | Xcode-valid simulator child; exact tree match to superseded #363. |
 | #392 | `79de8ed625c996818925ea36951dbeeb14bc5fe0` | #391 branch | Verified VoxPipe image / fault-proxy child; exact tree match to superseded #370. |
 | #393 | `a73edd6d3adb38feb8d2b0d2bf2bd314d8c3e5e3` | #392 branch | Bounded CoreSimulator inventory and 2100-second image-load child; exact tree match to superseded #372. |
-| #398 | `ffd003d1eec6c806ce863319df893a4b9ae4a143` | #393 branch | Pending-upload cleanup hardening; explicit deletion outcome and user warning; Issue #397. |
+| #398 | `455eaf4d4e46b49b9dd41aaa2ea80280de17a4b8` | #393 branch | Pending-upload cleanup hardening; explicit deletion outcome and user warning; Issue #397. |
 
 Old PRs #349/#352/#354/#363/#370/#372 were closed unmerged as superseded. All six replacement branches were created without force-pushing; each has the exact same Git tree as its predecessor and a single Conventional Commit. The old PRs' implementation/test content is preserved.
 
@@ -25,7 +25,7 @@ Old PRs #349/#352/#354/#363/#370/#372 were closed unmerged as superseded. All si
 - PR #388 Release Preflight #52230205934 passed all 11 jobs, including commit-message, commit-identity, repository-policy, Swift Core, PostgreSQL 16/17, audio analyzer, Terraform and both iPhone 16 / iPhone 16 Pro XCTest jobs.
 - PR #388 Product E2E #52230205931 remains in progress in the pinned VoxPipe / native iOS E2E path.
 - PR #393 exact-head Release Preflight #52231598279 passed all 11 applicable jobs, including Swift Core, PostgreSQL 16/17, Terraform, audio analyzer, repository policy and both iPhone simulator jobs. Product E2E #52231582922 remains in progress in the native iOS simulator app/UI-test stage. These validate the stack through #393, not the later cleanup change.
-- PR #398 exact-head Release Preflight #52233336552 passed all 11 jobs, including XCTest on iPhone 16 and iPhone 16 Pro. Exact-head Product E2E #52233351265 completed pinned image packaging, GHif guardrail/unit tests, native app/UI-test build, Docker Desktop setup and Docker runtime verification; it is pulling and verifying attested GHif API/worker images. These are the final runs for the cleanup change.
+- Predecessor PR #398 head `ffd003d1eec6c806ce863319df893a4b9ae4a143` passed Release Preflight #52233336552 (all 11 jobs); Product E2E #52233351265 is verifying/loading the attested VoxPipe images. A final stale-queue isolation guard is now on top head `455eaf4d4e46b49b9dd41aaa2ea80280de17a4b8`; fresh exact-head GH-001 requests #18358/#18359 are pending. Do not claim final validation until those new runs pass.
 
 ### Complete branch inventory — 18 refs (excluding this docs PR source branch)
 
@@ -47,7 +47,7 @@ Old PRs #349/#352/#354/#363/#370/#372 were closed unmerged as superseded. All si
 | `fix/issue-369-reuse-verified-python-image-v2` | `79de8ed625c996818925ea36951dbeeb14bc5fe0` | Active PR #392 |
 | `fix/issue-371-bound-simctl-inventory-timeout` | `45844b7cace9ccf906877d106d4a3cbcddce4eb2` | Superseded #372 source; retain until content is consolidated in default-base PR #388, then GH-005 exact per-path verify |
 | `fix/issue-371-bound-simctl-inventory-timeout-v2` | `a73edd6d3adb38feb8d2b0d2bf2bd314d8c3e5e3` | Active PR #393 |
-| `fix/issue-397-surface-pending-upload-cleanup` | `ffd003d1eec6c806ce863319df893a4b9ae4a143` | Active PR #398 |
+| `fix/issue-397-surface-pending-upload-cleanup` | `455eaf4d4e46b49b9dd41aaa2ea80280de17a4b8` | Active PR #398 |
 | `fix/issue-382-extend-voxpipe-image-load-timeout` | `35169c8e386aac80d28c8be8c2735aa6a557867f` | Historical source; retain until replacement reaches main |
 
 ### Gateway branch lifecycle
