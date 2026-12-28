@@ -61,7 +61,7 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertRegex(source_pin, r"^[0-9a-f]{40}$")
         self.assertNotEqual(source_pin, "c270a71cde5d30244af0e0b09ee2bda34d98392f")
         self.assertIn("ref: ${{ env.VOXPIPE_SOURCE_SHA }}", workflow)
-        self.assertIn('GHIF_PRODUCT_START_TIMEOUT_SECONDS: "420"', workflow)
+        self.assertIn('GHIF_PRODUCT_START_TIMEOUT_SECONDS: "900"', workflow)
         self.assertIn("docker/setup-buildx-action@", workflow)
         self.assertIn("build-voxpipe-images:", workflow)
         self.assertIn("needs: build-voxpipe-images", workflow)
