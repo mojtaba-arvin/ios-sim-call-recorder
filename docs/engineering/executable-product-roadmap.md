@@ -2,7 +2,7 @@
 
 ## Current live reconciliation — 2026-12-28 (verified GitHub state)
 
-**Protected `main`:** `a506c12df936f82f4fa0734c527ed9224d611014`. PR #387 merged the previous documentation reconciliation; Issue #373 is closed and its obsolete source branch is absent. This section supersedes earlier live snapshots. The inventory below excludes this documentation PR's own source branch, which is deleted after merge.
+**Protected `main`:** `a506c12df936f82f4fa0734c527ed9224d611014`. PR #387 merged the previous documentation reconciliation; Issue #373 is closed and its obsolete source branch is absent. This section supersedes earlier live snapshots. The inventory below excludes this documentation PR's own source branch, which is deleted after merge. The superseded docs PR #395 branch was deleted by Gateway GH-005 #18338 and read-after-delete returned 404.
 
 ### Clean integration PR stack
 
@@ -14,6 +14,7 @@
 | #391 | `3bde10461db6bd03452553911b51d74f962e3780` | #390 branch | Xcode-valid simulator child; exact tree match to superseded #363. |
 | #392 | `79de8ed625c996818925ea36951dbeeb14bc5fe0` | #391 branch | Verified VoxPipe image / fault-proxy child; exact tree match to superseded #370. |
 | #393 | `a73edd6d3adb38feb8d2b0d2bf2bd314d8c3e5e3` | #392 branch | Bounded CoreSimulator inventory and 2100-second image-load child; exact tree match to superseded #372. |
+| #398 | `ffd003d1eec6c806ce863319df893a4b9ae4a143` | #393 branch | Pending-upload cleanup hardening; explicit deletion outcome and user warning; Issue #397. |
 
 Old PRs #349/#352/#354/#363/#370/#372 were closed unmerged as superseded. All six replacement branches were created without force-pushing; each has the exact same Git tree as its predecessor and a single Conventional Commit. The old PRs' implementation/test content is preserved.
 
@@ -23,9 +24,10 @@ Old PRs #349/#352/#354/#363/#370/#372 were closed unmerged as superseded. All si
 - Docs-only PR #387 Release Preflight #52228597386 passed all 11 jobs. The `swift-core` job ran on `ubuntu-latest`, the unrelated-change skip succeeded and Swift package tests were correctly skipped.
 - PR #388 Release Preflight #52230205934: commit-message, commit-identity, repository-policy, Swift Core, PostgreSQL 16/17, audio analyzer and Terraform validation passed. XCTest iPhone 16 is in progress; iPhone 16 Pro is queued.
 - PR #388 Product E2E #52230205931 is in progress in the pinned VoxPipe image-build stage.
-- Final top-of-stack GH-001 requests #18319/#18320 target PR #393. They are currently leased by an older Gateway queue executor (execution SHA `5484aa5ddc64cf4005db0bc8d3e926ad8c95addf` while current Gateway main is `5f9c102d987d20cffa84170080029ab291f865fa`); dispatch authorization is deferred until the stale lease expires and the current executor re-evaluates. No final #393 E2E pass is claimed yet.
+- PR #393 exact-head Product E2E #52231582922 is in progress (native iOS simulator app/UI-test stage); exact-head Release Preflight #52231598279 is in progress, with iPhone 16 passed and iPhone 16 Pro running. These validate the stack through #393, not the later cleanup change.
+- Final top-of-stack GH-001 requests #18334/#18335 target PR #398 head `ffd003d1eec6c806ce863319df893a4b9ae4a143`. They are leased by a stale Gateway queue executor (execution SHA `5f9c102d987d20cffa84170080029ab291f865fa` while current Gateway main is `c086ed8a3013e93e18720a4abdfbda40d96b2e7a`); dispatch is fail-closed until the lease expires and current executor re-evaluates. No #398 final E2E pass is claimed yet.
 
-### Complete branch inventory — 18 refs (excluding this docs PR source branch)
+### Complete branch inventory — 19 refs (excluding this docs PR source branch)
 
 | Branch | Exact head | Disposition |
 |---|---|---|
@@ -46,19 +48,20 @@ Old PRs #349/#352/#354/#363/#370/#372 were closed unmerged as superseded. All si
 | `fix/issue-369-reuse-verified-python-image-v2` | `79de8ed625c996818925ea36951dbeeb14bc5fe0` | Active PR #392 |
 | `fix/issue-371-bound-simctl-inventory-timeout` | `45844b7cace9ccf906877d106d4a3cbcddce4eb2` | Superseded #372 source; retain until replacement reaches main |
 | `fix/issue-371-bound-simctl-inventory-timeout-v2` | `a73edd6d3adb38feb8d2b0d2bf2bd314d8c3e5e3` | Active PR #393 |
+| `fix/issue-397-surface-pending-upload-cleanup` | `ffd003d1eec6c806ce863319df893a4b9ae4a143` | Active PR #398 |
 | `fix/issue-382-extend-voxpipe-image-load-timeout` | `35169c8e386aac80d28c8be8c2735aa6a557867f` | Historical source; retain until replacement reaches main |
 
 ### Gateway branch lifecycle
 
 - Gateway GH-005 deleted `chore/issue-357`, `chore/issue-359`, `chore/issue-365` and the superseded docs branch from PR #374; each deletion was verified with read-after-delete HTTP 404. PR #387's own branch was auto-deleted on merge.
-- GH-005 #18311 did not mutate the old #349 parent branch because queued workflow run #52230752344 still referenced that exact ref/head. Cancellation request #18321 is pending; retry retirement only after the run is confirmed cancelled.
+- GH-005 #18311/#18337 did not mutate the old #349 parent branch. All four old-head workflow runs (#52230752344, #52229714225, #52229714226, #52229714287) are now cancelled by Gateway GH-002 and verified through GitHub read-back. New GH-005 request #18339 is queued; its initial lease was created by an executor one Gateway commit behind current main, so retry/authorization is deferred until the lease expires.
 - GH-005 #18312–#18316 did not mutate the old child refs. The replacement PRs are stacked on non-default branches or bounded history inspection could not prove full lifecycle evidence. Keep these refs until replacement content reaches protected main; do not use DISCARD to bypass preservation.
 - The older #315/#318/#319/#361/#382 source refs remain retained under their issue-specific preservation audits. Do not edit machine-managed Issue #334.
 
 ### Remaining work and hard gates
 
 1. Complete PR #388's iPhone 16 / iPhone 16 Pro Release Preflight and Product E2E; resolve failures.
-2. Complete final exact-head Release Preflight and full GHif Product E2E on #393 after Gateway GH-001 authorization is re-evaluated under current Gateway main.
+2. Complete final exact-head Release Preflight and full GHif Product E2E on #398 after Gateway GH-001 authorization is re-evaluated under current Gateway main. PR #393's current exact-head runs are predecessor evidence only.
 3. If #393 passes, merge #393 → #392 → #391 → #390 → #389 into #388 in dependency order, then rerun exact-head Release Preflight and Product E2E on the consolidated #388 head.
 4. Do not merge high-risk parent #388 to main until an independent human security reviewer completes Issue #313. AI self-review is not a substitute; Auto Merge remains disabled.
 5. After mainline merge, close implementation issues only against the merged main SHA and successful CI evidence, then retire historical source refs through Gateway GH-005 with exact per-ref verification.
@@ -66,7 +69,7 @@ Old PRs #349/#352/#354/#363/#370/#372 were closed unmerged as superseded. All si
 
 ### Product boundary
 
-The push-token client is optional and API-only; it does not claim APNs/FCM delivery or OS notification permission. The local companion remains usable without Ghif, accounts, push, telemetry, network access or carrier/SIM recording. No Phone.app audio interception or native SIM-call audio capture is claimed. Simulator success is not physical-device Data Protection proof.
+The push-token client is optional and API-only; it does not claim APNs/FCM delivery or OS notification permission. Account deletion receipts are intentionally not implemented by this client; logout revokes the current session and device-token registrations only. The local companion remains usable without Ghif, accounts, push, telemetry, network access or carrier/SIM recording. No Phone.app audio interception or native SIM-call audio capture is claimed. Simulator success is not physical-device Data Protection proof.
 
 ## Current delivery reconciliation — 2026-12-22
 
