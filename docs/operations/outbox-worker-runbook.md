@@ -42,18 +42,48 @@ Recording ingestion emits only:
 
 The event contract never includes recording SIDs, session/tenant IDs, phone numbers, object keys, URLs, credentials or exception messages. The same metrics aggregate events from the API callback path and the retention worker's recovery path.
 
-The operations dashboard includes a dedicated recording/retention panel. The following alarms are created only when `enable_live_twilio=true`; each routes to the pre-created `alarm_sns_topic_arn` only when that ARN is supplied and the subscription is verified:
+The operations dashboard includes dedicated outbox/worker, provider webhook, API admission, recording and retention panels.
 
-| Alarm | Threshold | Severity | Responsible role | First response |
-|---|---:|---|---|---|
-| Webhook account-scope rejection | 10 in 5 minutes | High | Twilio account operator | Compare configured account routing with the provider console; do not copy SIDs or callback bodies into logs. |
-| Recording ingestion rejected | 1 in 5 minutes | High | Service operator | Inspect the stable `error_code`, WAV/channel validation and callback path; keep the session degraded and do not bypass media validation. |
-| Recording ingestion retries | 5 in 15 minutes | Warning | Service operator | Inspect the exception class and durable retry state; reconcile provider/S3 effects before any manual replay. |
-| Retention cycle failure / delete retries | Existing threshold alarms | High / Warning | Service operator | Inspect sanitized retention events and retry state; do not clear leases or mark assets deleted manually. |
+### Alarm catalog, severity and response ownership
 
-A missing SNS destination means the CloudWatch alarm still exists but notification delivery is not configured. Do not treat Terraform plan output as proof of delivered alerts; verify delivery only in the approved staging account with synthetic events.
+All outbox/worker/provider/recording/retention alarms below are created only when
+`enable_live_twilio=true`. The two API alarms are defined independently because
+API admission remains active while provider delivery is disabled. Each alarm
+routes alarm/recovery actions to the pre-created `alarm_sns_topic_arn` only when
+that ARN is supplied and its subscription is confirmed.
 
-Metrics must use bounded labels (provider, operation, stable error code); never use session IDs, tenant IDs, phone numbers or provider SIDs as metric labels. The worker emits one `worker_error_category` event per stable error code and cycle, with an aggregate count only; it does not log the command ID or exception text.
+| Alarm | Threshold / evaluation | Severity | Responsible role | First response |
+|---|---|---|---|---|
+| Outbox dead-letter commands | At least 1 in 60 seconds | High | Service operator | Stop blind replay; inspect the stable error category and reconcile provider state before deciding whether a command is safe to retry. |
+| Oldest pending outbox command | At least 300 seconds for 2 consecutive 1-minute periods | High | Service operator | Check worker heartbeat, database contention and provider backpressure; do not raise batch size or bypass lease checks. |
+| Expired outbox leases | At least 1 in 5 minutes | High | Service operator | Inspect worker saturation and lease ownership; reconcile the remote side effect before reclaim/retry. |
+| Deferred outbox commands | At least 10 in 5 minutes | Warning | Service operator | Review bounded provider/dispatcher error categories and retry state; keep unknown outcomes in reconciliation. |
+| Worker heartbeat missing | No heartbeat for 2 consecutive 1-minute periods | Critical | Service operator | Check ECS task health, desired count, database connectivity and worker logs; do not infer a healthy idle queue. |
+| Worker cycle failure | At least 1 in 60 seconds | High | Service operator | Inspect the sanitized cycle category and database availability; verify lease state before restarting or replaying. |
+| Provider reconciliation required | At least 1 in 5 minutes | Critical | Provider operations operator | Treat the remote result as unknown; query/reconcile provider state before any retry or acknowledgement. |
+| Webhook internal errors | At least 1 in 60 seconds | High | API operator | Check API readiness and callback dependencies; preserve signature verification and fail-closed behavior. |
+| Webhook admission unavailable | At least 1 in 60 seconds | High | API operator | Restore the authoritative rate-limit/admission store; callbacks must remain fail-closed while it is unavailable. |
+| Webhook signature rejected | At least 10 in 5 minutes | Warning | Twilio security operator | Check signing-token rotation and callback configuration; never weaken signature validation to clear the alarm. |
+| Webhook account-scope rejection | At least 10 in 5 minutes | High | Twilio account operator | Compare configured account routing with the provider console; do not copy SIDs or callback bodies into logs. |
+| Recording ingestion rejected | At least 1 in 5 minutes | High | Service operator | Inspect the stable `error_code`, WAV/channel validation and callback path; keep the session degraded and do not bypass media validation. |
+| Recording ingestion retries | At least 5 in 15 minutes | Warning | Service operator | Inspect the exception class and durable retry state; reconcile provider/S3 effects before any manual replay. |
+| Retention cycle failure | At least 1 in 60 seconds | High | Service operator | Inspect sanitized retention events and durable retry state; do not clear leases or report deletion complete. |
+| Retention deletion retries | At least 3 in 15 minutes | Warning | Service operator | Verify provider-recording and object-storage deletion independently; keep the tombstone until both are confirmed. |
+| Retention worker heartbeat missing | No successful cycle for 2 consecutive 3-minute periods | High | Service operator | Check task health and scheduled-cycle execution; verify no deletion is reported complete without both provider and object-store confirmation. |
+| API rate-limit store unavailable | At least 1 in 5 minutes | High | API operator | Restore the authoritative rate-limit store; the API must continue to fail closed with 503 rather than bypass admission. |
+| API internal request failures | At least 5 in 5 minutes | Warning | API operator | Inspect sanitized event counts and service health; never add request payloads, tenant identity or exception text to logs. |
+
+API authentication rejections and expected 401/429 rate-limit rejections are
+dashboard signals, not paging alarms. The allowed/rejected/unavailable rate-limit
+decision metrics contain only bounded event, bucket and decision fields.
+
+A missing SNS destination means the CloudWatch alarm still evaluates but
+notification delivery is not configured. Do not treat Terraform plan output as
+proof of delivered alerts; verify delivery only in the approved staging account
+with synthetic events. CloudWatch custom metrics, dashboards and alarms may
+incur charges; include them in the owner-approved #123 budget before apply.
+
+Metrics must use bounded labels (provider, operation and the finite worker error-code allowlist); never use session IDs, tenant IDs, phone numbers or provider SIDs as metric labels. The worker emits one `worker_error_category` event per allowlisted error category and cycle, with an aggregate count only; unfamiliar values collapse to `dispatcher_error_other`, and command IDs/exception text are never logged.
 
 ## Safe local verification
 
