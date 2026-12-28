@@ -71,8 +71,10 @@ class StableMatrixCheckTests(unittest.TestCase):
         restore = self.workflow.index("Restore Xcode DerivedData")
         discard = self.workflow.index("Discard SDK-sensitive compiler module caches")
         simulator = self.workflow.index("Resolve required simulator destination")
+        run_tests = self.workflow.index("Run XCTest on simulator")
         self.assertLess(restore, discard)
         self.assertLess(discard, simulator)
+        self.assertLess(simulator, run_tests)
         self.assertIn('rm -rf "$RUNNER_TEMP/DerivedData/ModuleCache.noindex"', self.workflow)
         self.assertIn('rm -rf "$RUNNER_TEMP/DerivedData/Build/Intermediates.noindex/PrecompiledHeaders"', self.workflow)
     def test_required_jobs_remain_fail_safe_on_workflow_changes(self) -> None:
