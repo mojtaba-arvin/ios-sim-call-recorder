@@ -363,7 +363,8 @@ public actor GhifMobileAPIClient {
         let response = try await authenticatedRequest(path: path, method: .get)
         try requireStatus(response, expected: [200])
         let snapshot = try decode(GhifUploadSessionSnapshot.self, from: response.body)
-        guard Set(snapshot.parts.map(\.partNumber)).count == snapshot.parts.count else {
+        guard Set(snapshot.parts.map(\.partNumber)).count == snapshot.parts.count,
+              snapshot.parts.allSatisfy({ (1...snapshot.session.expectedParts).contains($0.partNumber) }) else {
             throw GhifMobileAPIModelError.invalidUploadMetadata
         }
         return snapshot
