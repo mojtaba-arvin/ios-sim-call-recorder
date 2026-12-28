@@ -22,30 +22,29 @@ Old PRs #349/#352/#354/#363/#370/#372 were closed unmerged as superseded. All si
 
 - Main Release Preflight #52228826235 passed all 11 jobs after PR #387 merged.
 - Docs-only PR #387 Release Preflight #52228597386 passed all 11 jobs. The `swift-core` job ran on `ubuntu-latest`, the unrelated-change skip succeeded and Swift package tests were correctly skipped.
-- PR #388 Release Preflight #52230205934 passed all 11 jobs, including commit-message, commit-identity, repository-policy, Swift Core, PostgreSQL 16/17, audio analyzer, Terraform and both iPhone 16 / iPhone 16 Pro XCTest jobs.
-- PR #388 Product E2E #52230205931 remains in progress in the pinned VoxPipe / native iOS E2E path.
-- PR #393 exact-head Release Preflight #52231598279 passed all 11 applicable jobs, including Swift Core, PostgreSQL 16/17, Terraform, audio analyzer, repository policy and both iPhone simulator jobs. Product E2E #52231582922 remains in progress in the native iOS simulator app/UI-test stage. These validate the stack through #393, not the later cleanup change.
-- Predecessor PR #398 head `ffd003d1eec6c806ce863319df893a4b9ae4a143` passed Release Preflight #52233336552 (all 11 jobs); Product E2E #52233351265 is verifying/loading the attested VoxPipe images. A final stale-queue isolation guard is now on top head `455eaf4d4e46b49b9dd41aaa2ea80280de17a4b8`; fresh exact-head GH-001 requests #18358/#18359 are pending. Do not claim final validation until those new runs pass.
+- PR #388 Release Preflight #52230205934 passed all 11 jobs, including commit-message, commit-identity, repository-policy, Swift Core, PostgreSQL 16/17, audio analyzer, Terraform and both iPhone 16 / iPhone 16 Pro XCTest jobs. Product E2E #52230205931 was cancelled and is not acceptance evidence.
+- PR #393 exact-head Release Preflight #52231598279 passed all 11 applicable jobs, including Swift Core, PostgreSQL 16/17, Terraform, audio analyzer, repository policy and both iPhone simulator jobs. Product E2E #52231582922 was cancelled and is not acceptance evidence. These validate the stack through #393, not the later cleanup change.
+- Predecessor PR #398 head `ffd003d1eec6c806ce863319df893a4b9ae4a143` passed Release Preflight #52233336552; Product E2E #52233351265 was cancelled and is not acceptance evidence. Final head `455eaf4d4e46b49b9dd41aaa2ea80280de17a4b8` passed Release Preflight #52238070752; exact-head Product E2E #52238133528 is in progress after runner queueing. Native simulator build and guardrail tests passed; Docker Desktop setup is in progress. Do not claim final validation until the Product E2E succeeds.
 
 ### Complete branch inventory — 18 refs (excluding this docs PR source branch)
 
 | Branch | Exact head | Disposition |
 |---|---|---|
 | `main` | `a506c12df936f82f4fa0734c527ed9224d611014` | Protected default |
-| `ci/issue-319-bound-voxpipe-image-loading` | `579bc3c8b5f7b5630295819afe4ee4903f80afcd` | Historical source; retain until content is consolidated in default-base PR #388, then GH-005 exact per-path verify |
-| `feat/issue-248-push-token-client-mainline` | `4b4d3d230bc966164e375d1b299d7fbbfacd1403` | Older #315 source; retain until content is consolidated in default-base PR #388, then GH-005 exact per-path verify |
+| `ci/issue-319-bound-voxpipe-image-loading` | `579bc3c8b5f7b5630295819afe4ee4903f80afcd` | Historical source; retain until parent PR #388 merges to protected main, then GH-005 exact per-path verify against the merged replacement PR |
+| `feat/issue-248-push-token-client-mainline` | `4b4d3d230bc966164e375d1b299d7fbbfacd1403` | Older #315 source; retain until parent PR #388 merges to protected main, then GH-005 exact per-path verify against the merged replacement PR |
 | `feat/issue-248-push-token-client-mainline-v2` | `57b3ac4687ccc1dde04d0d55cdb6518e2cc3c05a` | Active PR #388 |
-| `fix/issue-299-otp-bridge-startup` | `1cf29af84de5efb3f2ee4f6b467493d05b8766aa` | Superseded #352 source; retain until content is consolidated in default-base PR #388, then GH-005 exact per-path verify |
+| `fix/issue-299-otp-bridge-startup` | `1cf29af84de5efb3f2ee4f6b467493d05b8766aa` | Superseded #352 source; retain until parent PR #388 merges to protected main, then GH-005 exact per-path verify against the merged replacement PR |
 | `fix/issue-299-otp-bridge-startup-v2` | `bd7ffb7198b4a7cbd6bd6b252272dd7bb939a466` | Active PR #389 |
-| `fix/issue-318-docker-daemon-boundary-diagnostics` | `8638b8a0797bcac7f3fd0add0d909532ce621a3f` | Historical source; retain until content is consolidated in default-base PR #388, then GH-005 exact per-path verify |
-| `fix/issue-353-xctest-main-actor` | `dc7707efa41a4f02039e4d373a85c9cd8fb7ab1b` | Superseded #354 source; retain until content is consolidated in default-base PR #388, then GH-005 exact per-path verify |
+| `fix/issue-318-docker-daemon-boundary-diagnostics` | `8638b8a0797bcac7f3fd0add0d909532ce621a3f` | Historical source; retain until parent PR #388 merges to protected main, then GH-005 exact per-path verify against the merged replacement PR |
+| `fix/issue-353-xctest-main-actor` | `dc7707efa41a4f02039e4d373a85c9cd8fb7ab1b` | Superseded #354 source; retain until parent PR #388 merges to protected main, then GH-005 exact per-path verify against the merged replacement PR |
 | `fix/issue-353-xctest-main-actor-v2` | `5a4505e8f7db428604e770fa2929290c88787649` | Active PR #390 |
 | `fix/issue-361-resolve-ios-simulator-destination` | `65922bdf75564836ed24e90071db136dd5709699` | Historical source; retain until replacement reaches main |
-| `fix/issue-361-xcode-valid-simulator-stacked` | `c2b0e12af0b229f1aed22ed8f3c81cbaf68ff1c6` | Superseded #363 source; retain until content is consolidated in default-base PR #388, then GH-005 exact per-path verify |
+| `fix/issue-361-xcode-valid-simulator-stacked` | `c2b0e12af0b229f1aed22ed8f3c81cbaf68ff1c6` | Superseded #363 source; retain until parent PR #388 merges to protected main, then GH-005 exact per-path verify against the merged replacement PR |
 | `fix/issue-361-xcode-valid-simulator-stacked-v2` | `3bde10461db6bd03452553911b51d74f962e3780` | Active PR #391 |
-| `fix/issue-369-reuse-verified-python-image` | `a140587358f1520d03765b25b2aaccbea05079b1` | Superseded #370 source; retain until content is consolidated in default-base PR #388, then GH-005 exact per-path verify |
+| `fix/issue-369-reuse-verified-python-image` | `a140587358f1520d03765b25b2aaccbea05079b1` | Superseded #370 source; retain until parent PR #388 merges to protected main, then GH-005 exact per-path verify against the merged replacement PR |
 | `fix/issue-369-reuse-verified-python-image-v2` | `79de8ed625c996818925ea36951dbeeb14bc5fe0` | Active PR #392 |
-| `fix/issue-371-bound-simctl-inventory-timeout` | `45844b7cace9ccf906877d106d4a3cbcddce4eb2` | Superseded #372 source; retain until content is consolidated in default-base PR #388, then GH-005 exact per-path verify |
+| `fix/issue-371-bound-simctl-inventory-timeout` | `45844b7cace9ccf906877d106d4a3cbcddce4eb2` | Superseded #372 source; retain until parent PR #388 merges to protected main, then GH-005 exact per-path verify against the merged replacement PR |
 | `fix/issue-371-bound-simctl-inventory-timeout-v2` | `a73edd6d3adb38feb8d2b0d2bf2bd314d8c3e5e3` | Active PR #393 |
 | `fix/issue-397-surface-pending-upload-cleanup` | `455eaf4d4e46b49b9dd41aaa2ea80280de17a4b8` | Active PR #398 |
 | `fix/issue-382-extend-voxpipe-image-load-timeout` | `35169c8e386aac80d28c8be8c2735aa6a557867f` | Historical source; retain until replacement reaches main |
@@ -54,17 +53,17 @@ Old PRs #349/#352/#354/#363/#370/#372 were closed unmerged as superseded. All si
 
 - Gateway GH-005 deleted `chore/issue-357`, `chore/issue-359`, `chore/issue-365` and the superseded docs branch from PR #374; each deletion was verified with read-after-delete HTTP 404. PR #387's own branch was auto-deleted on merge.
 - GH-005 #18339 successfully deleted the superseded #349 parent branch after all four old-head workflow runs (#52230752344, #52229714225, #52229714226, #52229714287) were cancelled and verified through GitHub read-back. The executor verified exact per-path equality with default-base PR #388, recorded no unique content discarded, and read-after-delete returned HTTP 404.
-- GH-005 #18312–#18316 did not mutate the old child refs because their replacements were stacked on non-default branches. After #398 → #393 → #392 → #391 → #390 → #389 are consolidated into default-base PR #388, retry GH-005 for each old child ref with #388 as the replacement PR and its exact current head. Delete only when the executor proves per-path blob/mode/type equality; retain any ref whose evidence is incomplete. Do not use DISCARD to bypass preservation.
+- GH-005 #18312–#18316 did not mutate the old child refs because their replacements were stacked on non-default branches. After consolidated parent PR #388 merges to protected main and linked implementation Issues are closed, retry GH-005 for each old child ref using merged PR #388 and the final default-branch SHA. Delete only when the executor proves per-path blob/mode/type equality and read-after-delete; retain any ref whose evidence is incomplete. Do not use DISCARD to bypass preservation.
 - The older #315/#318/#319/#361/#382 source refs remain retained under their issue-specific preservation audits until their useful content is consolidated in default-base PR #388; then use #388 as replacement and require exact per-path verification. Do not edit machine-managed Issue #334.
 
 ### Remaining work and hard gates
 
-1. Complete PR #388's iPhone 16 / iPhone 16 Pro Release Preflight and Product E2E; resolve failures.
-2. Complete final exact-head Release Preflight and full GHif Product E2E on #398 after Gateway GH-001 authorization is re-evaluated under current Gateway main. PR #393's current exact-head runs are predecessor evidence only.
+1. PR #388's exact-head Release Preflight #52230205934 passed; Product E2E #52230205931 was cancelled. The final top-of-stack Product E2E is running on PR #398.
+2. Final exact-head Release Preflight #52238070752 passed on PR #398 head `455eaf4d4e46b49b9dd41aaa2ea80280de17a4b8`; Product E2E #52238133528 is in progress. PR #393's E2E was cancelled and is predecessor evidence only.
 3. If #398 passes, merge #398 → #393 → #392 → #391 → #390 → #389 into #388 in dependency order, then rerun exact-head Release Preflight and Product E2E on the consolidated #388 head.
 4. Do not merge high-risk parent #388 to main until an independent human security reviewer completes Issue #313. AI self-review is not a substitute; Auto Merge remains disabled.
-5. After the stack is consolidated into default-base PR #388, retire superseded child and historical source refs through Gateway GH-005 using #388 as the replacement and exact per-ref verification. After mainline merge, close implementation issues only against the merged main SHA and successful CI evidence.
-6. Physical-device Data Protection evidence (#380), SIM/Bluetooth/acoustic acceptance (#2/#3/#18/#20), live provider/credential/billing acceptance (#121–#123/#149–#150), pilot/carrier evidence (#48/#127) and Remote Vault (#190) remain separate acceptance lanes.
+5. Keep superseded child and historical source refs until parent PR #388 merges to protected main. After that merge, close implementation Issues only against the merged main SHA and successful CI evidence, then retire old refs through Gateway GH-005 using merged #388 as the replacement and exact per-ref verification.
+6. Physical-device Data Protection evidence (#18), SIM/Bluetooth/acoustic acceptance (#2/#3/#18/#20), live provider/credential/billing acceptance (#121–#123/#149–#150), pilot/carrier evidence (#48/#127) and Remote Vault (#190) remain separate acceptance lanes.
 
 ### Product boundary
 
