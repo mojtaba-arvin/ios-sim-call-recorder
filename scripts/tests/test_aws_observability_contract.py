@@ -68,8 +68,8 @@ class AWSObservabilityContractTests(unittest.TestCase):
             with self.subTest(event=event):
                 self.assertIn(event, self.api)
         self.assertIn('logging.Formatter("%(message)s")', self.api)
-        self.assertIn("assertNotIn(self.token, captured.output[0])", self.api_tests)
-        self.assertIn('assertNotIn("tenant-a", captured.output[0])', self.api_tests)
+        self.assertIn("assertNotIn(self.token, captured.records[0].getMessage())", self.api_tests)
+        self.assertIn('assertNotIn("tenant-a", captured.records[0].getMessage())', self.api_tests)
 
     def test_worker_error_metric_dimension_is_a_finite_allowlist(self):
         self.assertIn("KNOWN_ERROR_CODES = frozenset({", self.worker)
