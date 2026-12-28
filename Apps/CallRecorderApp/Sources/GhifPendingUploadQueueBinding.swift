@@ -20,13 +20,20 @@ enum GhifPendingUploadQueueBinding {
         idempotencyKeyPrefix + normalized(sessionID) + "." + sourceHash
     }
 
-    static func clear(defaults: UserDefaults, removeFiles: () throws -> Void) {
-        // Remove the authorization binding before best-effort deletion. If deletion
-        // fails, a later account still cannot discover or resume the old WAV.
+    @discardableResult
+    static func clear(defaults: UserDefaults, removeFiles: () throws -> Void) -> Bool {
+        // Remove the authorization binding before deletion. If deletion fails, a
+        // later account still cannot discover or resume the old WAV; callers must
+        // surface the incomplete cleanup rather than claim that the file is gone.
         defaults.removeObject(forKey: sessionKey)
         for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(idempotencyKeyPrefix) {
             defaults.removeObject(forKey: key)
         }
-        try? removeFiles()
+        do {
+            try removeFiles()
+            return true
+        } catch {
+            return false
+        }
     }
 }
