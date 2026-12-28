@@ -164,7 +164,7 @@ struct GhifAccountSettingsView: View {
 
     @MainActor
     private func uploadRecording(from sourceURL: URL?, copyToQueue: Bool) async {
-        guard let apiClient, sessionID != nil, let sourceURL else { return }
+        guard let apiClient, let uploadSessionID = sessionID, let sourceURL else { return }
         isWorking = true
         defer { isWorking = false }
         let hasSecurityScope = copyToQueue && sourceURL.startAccessingSecurityScopedResource()
@@ -173,14 +173,27 @@ struct GhifAccountSettingsView: View {
         }
 
         do {
+            if copyToQueue && !GhifPendingUploadQueueBinding.matches(sessionID: uploadSessionID, defaults: .standard) {
+                clearPendingUploadQueue()
+            }
             let directory = try pendingUploadDirectory()
             let sourceHash = try GhifMobileAPIClient.sha256(of: sourceURL)
             let queuedURL = directory.appendingPathComponent(sourceHash + ".wav")
             if copyToQueue && !FileManager.default.fileExists(atPath: queuedURL.path) {
-                try FileManager.default.copyItem(at: sourceURL, to: queuedURL)
+                do {
+                    try FileManager.default.copyItem(at: sourceURL, to: queuedURL)
+                } catch {
+                    // copyItem may leave a partial destination; never resume it as a valid upload.
+                    try? FileManager.default.removeItem(at: queuedURL)
+                    throw error
+                }
             }
             let uploadURL = copyToQueue ? queuedURL : sourceURL
-            let keyName = idempotencyKeyPrefix + sourceHash
+            try protectPendingUploadFile(uploadURL)
+            let keyName = GhifPendingUploadQueueBinding.idempotencyKeyName(sourceHash: sourceHash, sessionID: uploadSessionID)
+            if copyToQueue {
+                GhifPendingUploadQueueBinding.bind(sessionID: uploadSessionID, defaults: .standard)
+            }
             let idempotencyKey = UserDefaults.standard.string(forKey: keyName) ?? UUID().uuidString.lowercased()
             UserDefaults.standard.set(idempotencyKey, forKey: keyName)
 
@@ -209,8 +222,12 @@ struct GhifAccountSettingsView: View {
             recordingID = recording.id
             UserDefaults.standard.set(recording.id.uuidString, forKey: lastRecordingIDKey)
             UserDefaults.standard.removeObject(forKey: keyName)
-            try? FileManager.default.removeItem(at: uploadURL)
-            pendingUploadURL = nil
+            if copyToQueue {
+                clearPendingUploadQueue()
+            } else {
+                try? FileManager.default.removeItem(at: uploadURL)
+                pendingUploadURL = nil
+            }
             showStatus("Recording accepted by Ghif. Waiting for the transcript result.")
             await refreshRecordingResult(waitForCompletion: true)
         } catch {
@@ -252,17 +269,38 @@ struct GhifAccountSettingsView: View {
         ).first else {
             throw GhifMobileAPIError.invalidResponse
         }
-        let directory = support.appendingPathComponent("GhifUploads", isDirectory: true)
+        var directory = support.appendingPathComponent("GhifUploads", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes(
+            [.protectionKey: FileProtectionType.complete],
+            ofItemAtPath: directory.path
+        )
+        var resourceValues = URLResourceValues()
+        resourceValues.isExcludedFromBackup = true
+        try directory.setResourceValues(resourceValues)
         return directory
     }
 
+    private func protectPendingUploadFile(_ url: URL) throws {
+        try FileManager.default.setAttributes(
+            [.protectionKey: FileProtectionType.complete],
+            ofItemAtPath: url.path
+        )
+        var resourceValues = URLResourceValues()
+        resourceValues.isExcludedFromBackup = true
+        var mutableURL = url
+        try mutableURL.setResourceValues(resourceValues)
+    }
+
     private func loadPendingUploadReference() {
-        guard let directory = try? pendingUploadDirectory(),
+        guard let sessionID,
+              GhifPendingUploadQueueBinding.matches(sessionID: sessionID, defaults: .standard),
+              let directory = try? pendingUploadDirectory(),
               let files = try? FileManager.default.contentsOfDirectory(
                 at: directory,
                 includingPropertiesForKeys: nil
               ) else {
+            clearPendingUploadQueue()
             pendingUploadURL = nil
             return
         }
@@ -270,11 +308,14 @@ struct GhifAccountSettingsView: View {
     }
 
     private func clearPendingUploadQueue() {
-        if let directory = try? pendingUploadDirectory() {
-            try? FileManager.default.removeItem(at: directory)
-        }
-        for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix(idempotencyKeyPrefix) {
-            UserDefaults.standard.removeObject(forKey: key)
+        GhifPendingUploadQueueBinding.clear(defaults: .standard) {
+            if let support = FileManager.default.urls(
+                for: .applicationSupportDirectory,
+                in: .userDomainMask
+            ).first {
+                let directory = support.appendingPathComponent("GhifUploads", isDirectory: true)
+                try FileManager.default.removeItem(at: directory)
+            }
         }
         pendingUploadURL = nil
     }
@@ -367,7 +408,11 @@ struct GhifAccountSettingsView: View {
             case .notAuthenticated, .unauthorized:
                 if telemetryOptIn {
                     telemetryOptIn = false
-                    try? await GhifTelemetryAppServices.setOptIn(false)
+                    do {
+                        try await GhifTelemetryAppServices.setOptIn(false)
+                    } catch {
+                        showError("The Ghif session expired. Telemetry is disabled; pending events could not be deleted and will be discarded before any future opt-in.")
+                    }
                 }
             default:
                 // Preserve explicit opt-in and the account-scoped queue when
@@ -409,12 +454,32 @@ struct GhifAccountSettingsView: View {
         isWorking = true
         defer { isWorking = false }
         telemetryOptIn = false
-        try? await GhifTelemetryAppServices.setOptIn(false)
+        var telemetryPurgeFailed = false
+        do {
+            try await GhifTelemetryAppServices.setOptIn(false)
+        } catch {
+            // The preference is already false, so no further telemetry is sent.
+            // A later opt-in purges the queue again before enabling delivery.
+            telemetryPurgeFailed = true
+        }
+        let telemetryWarning = telemetryPurgeFailed
+            ? " Telemetry remains disabled; pending events could not be deleted and will be discarded before any future opt-in."
+            : ""
         do {
             try await apiClient.logoutCurrentSession()
-            showStatus("Signed out. Local recordings are unchanged.")
+            if telemetryPurgeFailed {
+                showError("Signed out." + telemetryWarning)
+            } else {
+                showStatus("Signed out. Local recordings are unchanged.")
+            }
+        } catch GhifMobileAPIError.credentialStoreFailure {
+            showError("Local credentials could not be cleared. Sign-out is incomplete; retry." + telemetryWarning)
+            return
+        } catch GhifMobileAPIError.sessionChanged {
+            showError("The account session changed during sign-out. The current session remains active." + telemetryWarning)
+            return
         } catch {
-            showError("Local credentials were cleared, but server-side logout could not be confirmed.")
+            showError("Local credentials were cleared, but server-side logout or push-token revocation could not be confirmed." + telemetryWarning)
         }
         sessionID = nil
         challenge = nil
@@ -439,5 +504,4 @@ struct GhifAccountSettingsView: View {
     }
 
     private let lastRecordingIDKey = "ghif.recording.last_id"
-    private let idempotencyKeyPrefix = "ghif.recording.upload.idempotency."
 }

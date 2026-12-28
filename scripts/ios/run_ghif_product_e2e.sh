@@ -13,28 +13,87 @@ GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER="${GHIF_REMOTE_VAULT_BACKGROUND_
 GHIF_BRAND_ID="${GHIF_BRAND_ID:-ghif}"
 GHIF_API_BASE_URL="${GHIF_API_BASE_URL:-http://127.0.0.1:8080}"
 GHIF_CLIENT_ID="${GHIF_CLIENT_ID:-ghif-ios-local}"
+GHIF_LOCAL_PHONE="${GHIF_LOCAL_PHONE:-+12025550123}"
 SIMULATOR_NAME="${SIMULATOR_NAME:-iPhone 16}"
 DERIVED_DATA_PATH="${DERIVED_DATA_PATH:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/GhifIOSProductE2E}"
 RESULT_BUNDLE="${RESULT_BUNDLE:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/GhifIOSProductE2E.xcresult}"
 
 export SIMULATOR_NAME DERIVED_DATA_PATH RESULT_BUNDLE
 
-if ! curl --fail --silent --show-error "$GHIF_API_BASE_URL/readyz" >/dev/null; then
-  echo "GHif API is not ready." >&2
+LIVENESS_STATUS="000"
+READINESS_STATUS="000"
+for attempt in {1..10}; do
+  LIVENESS_STATUS="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 1 "$GHIF_API_BASE_URL/healthz" || true)"
+  READINESS_STATUS="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 1 "$GHIF_API_BASE_URL/readyz" || true)"
+  if [[ "$READINESS_STATUS" == "200" ]]; then
+    echo "GHif API readiness confirmed (attempt=$attempt, healthz_http=$LIVENESS_STATUS, readyz_http=$READINESS_STATUS)."
+    break
+  fi
+  if [[ "$attempt" -lt 10 ]]; then
+    sleep 1
+  fi
+done
+if [[ "$READINESS_STATUS" != "200" ]]; then
+  echo "GHif API readiness failed after 10 bounded attempts (healthz_http=$LIVENESS_STATUS, readyz_http=$READINESS_STATUS)." >&2
   exit 2
 fi
 if [[ ! -s Apps/CallRecorderApp/Resources/LiveE2E/ghif-local-sample.wav ]]; then
   echo "The VoxPipe-generated WAV fixture is missing." >&2
   exit 2
 fi
-if [[ ! -s Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json ]]; then
-  echo "The fresh local OTP fixture is missing." >&2
+rm -f Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json
+
+TEST_BUNDLE="$(find "$DERIVED_DATA_PATH/Build/Products" -type d -name "CallRecorderAppUITests.xctest" -print -quit)"
+if [[ -z "$TEST_BUNDLE" ]]; then
+  echo "The built CallRecorderApp UI-test bundle was not found." >&2
   exit 2
 fi
 
-TEST_BUNDLE="$(find "$DERIVED_DATA_PATH/Build/Products" -type d -name "CallRecorderAppUITests.xctest" -print -quit)"
-if [[ -z "$TEST_BUNDLE" || ! -s "$TEST_BUNDLE/ghif-local-auth.json" ]]; then
-  echo "The fresh OTP fixture was not staged in the built UI-test bundle." >&2
+BRIDGE_HOST="127.0.0.1"
+BRIDGE_PORT="8765"
+BRIDGE_URL="http://$BRIDGE_HOST:$BRIDGE_PORT/fixture"
+BRIDGE_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+python3 - "$TEST_BUNDLE/ghif-local-otp-bridge.json" "$BRIDGE_URL" "$BRIDGE_TOKEN" <<'PY'
+import json
+import os
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+path.write_text(json.dumps({"url": sys.argv[2], "token": sys.argv[3]}) + "\n", encoding="utf-8")
+path.chmod(0o600)
+PY
+
+BRIDGE_LOG="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/ghif-local-otp-bridge.raw.log"
+GHIF_LOCAL_OTP_BRIDGE_TOKEN="$BRIDGE_TOKEN" \
+GHIF_LOCAL_PHONE="$GHIF_LOCAL_PHONE" \
+GHIF_PRODUCT_GHIF_DIR="$ROOT/ghif" \
+GHIF_LOCAL_OTP_BRIDGE_HOST="$BRIDGE_HOST" \
+GHIF_LOCAL_OTP_BRIDGE_PORT="$BRIDGE_PORT" \
+GHIF_OTP_HTTP_TIMEOUT_SECONDS="${GHIF_OTP_HTTP_TIMEOUT_SECONDS:-90}" \
+GHIF_OTP_DOCKER_EXEC_TIMEOUT_SECONDS="${GHIF_OTP_DOCKER_EXEC_TIMEOUT_SECONDS:-60}" \
+GHIF_OTP_DOCKER_EXEC_ATTEMPTS="${GHIF_OTP_DOCKER_EXEC_ATTEMPTS:-2}" \
+GHIF_OTP_DOCKER_EXEC_RETRY_DELAY_SECONDS="${GHIF_OTP_DOCKER_EXEC_RETRY_DELAY_SECONDS:-2}" \
+  python3 scripts/ios/ghif_local_otp_bridge.py > "$BRIDGE_LOG" 2>&1 &
+BRIDGE_PID=$!
+cleanup_otp_bridge() {
+  if [[ -n "${BRIDGE_PID:-}" ]]; then
+    kill "$BRIDGE_PID" 2>/dev/null || true
+    wait "$BRIDGE_PID" 2>/dev/null || true
+  fi
+}
+trap cleanup_otp_bridge EXIT
+
+BRIDGE_HEALTH_STATUS="000"
+for attempt in {1..10}; do
+  BRIDGE_HEALTH_STATUS="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 1 "http://$BRIDGE_HOST:$BRIDGE_PORT/healthz" || true)"
+  if [[ "$BRIDGE_HEALTH_STATUS" == "200" ]]; then
+    break
+  fi
+  sleep 1
+done
+if [[ "$BRIDGE_HEALTH_STATUS" != "200" ]]; then
+  echo "The loopback-only GHif OTP fixture bridge did not become ready." >&2
   exit 2
 fi
 
@@ -57,7 +116,8 @@ fi
 
 rm -rf "$RESULT_BUNDLE"
 mkdir -p "$(dirname "$RESULT_BUNDLE")"
-xcodebuild -quiet \
+set +e
+GHIF_LOCAL_PRODUCT_E2E_REQUIRED=1 xcodebuild -quiet \
   -project CallRecorder.xcodeproj \
   -scheme Ghif \
   -configuration "Ghif Debug" \
@@ -77,6 +137,47 @@ xcodebuild -quiet \
   "GHIF_CLIENT_ID=$GHIF_CLIENT_ID" \
   -only-testing:CallRecorderAppUITests/GhifLocalProductE2ETests/testNativeSimulatorUploadsRealVoxPipeAudioAndRestoresTranscriptAfterRestart \
   test-without-building
+xcodebuild_status=$?
+set -e
+
+if [[ -d "$RESULT_BUNDLE" ]]; then
+  echo "=== XCTest result bundle metadata ==="
+  ls -ld "$RESULT_BUNDLE"
+  xcrun xcresulttool version || true
+  echo "=== Sanitizable XCTest result details ==="
+  TESTS_JSON="$(xcrun xcresulttool get test-results tests --path "$RESULT_BUNDLE" --format json 2>&1 || true)"
+  printf '%s\n' "$TESTS_JSON"
+  xcrun xcresulttool get test-results summary --path "$RESULT_BUNDLE" --format json || true
+  while IFS= read -r test_id; do
+    [[ -n "$test_id" ]] || continue
+    echo "=== Failed XCTest details: $test_id ==="
+    xcrun xcresulttool get test-results test-details --path "$RESULT_BUNDLE" --test-id "$test_id" --format json || true
+    xcrun xcresulttool get test-results activities --path "$RESULT_BUNDLE" --test-id "$test_id" --format json || true
+  done < <(python3 -c '
+import json
+import sys
+
+def walk(value):
+    if isinstance(value, dict):
+        if value.get("nodeType") == "Test Case" and str(value.get("result", "")).lower() == "failed":
+            identifier = value.get("nodeIdentifier")
+            if identifier:
+                print(identifier)
+        for child in value.values():
+            walk(child)
+    elif isinstance(value, list):
+        for child in value:
+            walk(child)
+
+try:
+    walk(json.loads(sys.stdin.read()))
+except json.JSONDecodeError:
+    pass
+' <<< "$TESTS_JSON")
+fi
+if [[ "$xcodebuild_status" -ne 0 ]]; then
+  exit "$xcodebuild_status"
+fi
 
 python3 - <<'PY'
 import json

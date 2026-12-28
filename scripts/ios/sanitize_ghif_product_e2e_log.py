@@ -30,8 +30,18 @@ def sanitize_text(content: str, fixture: dict[str, Any] | None = None) -> str:
         content,
     )
     content = re.sub(
-        r"(?i)([\"']?(?:access_token|refresh_token|id_token|authorization|otp|challenge_id|phone)[\"']?\s*[:=]\s*[\"']?)[^\"'\s,}]+",
-        r"\1[REDACTED]",
+        r"(?i)([\"']?(?:access_token|refresh_token|id_token|authorization|otp|challenge_id|phone)[\"']?\s*[:=]\s*)(?:\"[^\"]*\"|'[^']*'|[^,\r\n}\s]+)",
+        r"\1\"[REDACTED]\"",
+        content,
+    )
+    content = re.sub(
+        r"(?i)([\"']?[A-Z0-9_]*(?:ACCESS[_-]?KEY|SECRET|PASSWORD|PEPPER|PRIVATE[_-]?KEY|TOKEN|API[_-]?KEY)[A-Z0-9_]*[\"']?\s*[:=]\s*)(?:\"[^\"]*\"|'[^']*'|[^,\r\n}\s]+)",
+        r"\1\"[REDACTED]\"",
+        content,
+    )
+    content = re.sub(
+        r"(?i)([a-z][a-z0-9+.-]*://[^:/\s]+:)[^@\s/]+(@)",
+        r"\1[REDACTED]\2",
         content,
     )
     content = re.sub(
@@ -39,6 +49,10 @@ def sanitize_text(content: str, fixture: dict[str, Any] | None = None) -> str:
         "[REDACTED_JWT]",
         content,
     )
+    content = re.sub(r"(?<![A-Za-z0-9._-])/Users/[^/\s]+(?:/[^\s]*)?", "/Users/[REDACTED]", content)
+    content = re.sub(r"(?<![A-Za-z0-9._-])/private/var/folders/[^/\s]+(?:/[^\s]*)?", "/private/var/folders/[REDACTED]", content)
+    content = re.sub(r"(?<![A-Za-z0-9._-])/var/folders/[^/\s]+(?:/[^\s]*)?", "/var/folders/[REDACTED]", content)
+    content = re.sub(r"(?<![A-Za-z0-9._-])/Volumes/[^/\s]+(?:/[^\s]*)?", "/Volumes/[REDACTED]", content)
     return content
 
 

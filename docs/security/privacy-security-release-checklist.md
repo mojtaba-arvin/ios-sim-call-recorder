@@ -33,7 +33,7 @@
 | P14 | Provider and object deletion | Coordinated Twilio/S3 deletion state machine and retention worker | IMPLEMENTED — CODE | Real provider + S3 deletion evidence and backlog monitoring |
 | P15 | Local iOS file protection | Complete file protection, app-private storage and backup exclusion | IMPLEMENTED — CODE | Locked-device, reboot-before-first-unlock and backup tests on physical iPhone |
 | P16 | Catalog and import integrity | Atomic catalog writes, validated backup, streaming SHA-256 and fail-closed recovery | CI VERIFIED — commit-scoped; verify the exact current head in the execution record | Physical storage pressure/process termination acceptance |
-| P17 | Log and telemetry minimization | Sanitized errors and metadata-only audit design | IMPLEMENTED — CODE | Review deployed logs, traces, crash reports and support tooling |
+| P17 | Log and telemetry minimization | Sanitized errors and metadata-only audit design; iOS telemetry is off-by-default, allowlisted, bounded, app-private and backup-excluded; opt-out and every renewed opt-in purge the queue before further delivery | IMPLEMENTED — CODE | Exact-head consent-boundary tests; review deployed logs, traces, crash reports and support tooling |
 | P18 | Secrets and least privilege | Secrets Manager and ECS task roles defined in Terraform | BLOCKED-ACCESS | AWS IAM policy read-back, secret rotation and OIDC trust review |
 | P19 | Network and edge security | HTTPS ALB, private RDS and WAF in Terraform | BLOCKED-ACCESS | AWS deployment, TLS/DNS, WAF metrics and external scan |
 | P20 | Backups and recovery | Database backup and media lifecycle settings in Terraform | NOT VERIFIED | Restore drill, RPO/RTO evidence and deletion lifecycle review |

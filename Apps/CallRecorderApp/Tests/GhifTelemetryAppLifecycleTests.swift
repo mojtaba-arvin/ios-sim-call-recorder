@@ -1,5 +1,6 @@
 import XCTest
 @testable import CallRecorder
+@testable import GhifMobileClient
 
 final class GhifTelemetryAppLifecycleTests: XCTestCase {
     func testStandaloneBuildNeverStartsTelemetry() {
@@ -46,4 +47,66 @@ final class GhifTelemetryAppLifecycleTests: XCTestCase {
             hasAuthenticatedSession: true
         ))
     }
+
+    @MainActor
+    func testPendingEventsArePurgedBeforeRenewedConsent() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("GhifTelemetryConsentBoundary-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let storageURL = root.appendingPathComponent("queue.json")
+        let queue = try GhifTelemetryQueue(storageURL: storageURL, enabled: true)
+        try await queue.bindAccount("account-a")
+        _ = try await queue.enqueue(
+            eventType: .appOpened,
+            appVersion: "1.2.3",
+            properties: ["launch_source": "launcher"]
+        )
+        let before = await queue.snapshot()
+        XCTAssertEqual(before.pendingEventCount, 1)
+
+        try await GhifTelemetryAppServices.purgePendingEventsBeforeOptIn(queue: queue)
+
+        let after = await queue.snapshot()
+        XCTAssertEqual(after.pendingEventCount, 0)
+        do {
+            _ = try await queue.nextBatch(for: "account-a")
+            XCTFail("The previous account binding must be removed at the consent boundary.")
+        } catch GhifTelemetryQueueError.accountNotBound {
+            // Expected: no pre-consent event can be flushed after re-enabling.
+        }
+    }
+    #if os(iOS)
+    func testTelemetryQueueStorageIsProtectedAndExcludedFromBackup() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("GhifTelemetryProtection-\\(UUID().uuidString)", isDirectory: true)
+        let storageURL = root.appendingPathComponent("GhifTelemetry", isDirectory: true)
+            .appendingPathComponent("queue.json")
+        let queue = try GhifTelemetryQueue(storageURL: storageURL, enabled: true)
+        try await queue.bindAccount("account-a")
+        _ = try await queue.enqueue(
+            eventType: .appOpened,
+            appVersion: "1.2.3",
+            properties: ["launch_source": "other"]
+        )
+
+        XCTAssertTrue(FileManager.default.fileExists(atPath: storageURL.path))
+        let fileValues = try storageURL.resourceValues(forKeys: [.isExcludedFromBackupKey])
+        XCTAssertEqual(fileValues.isExcludedFromBackup, true)
+
+        let directory = storageURL.deletingLastPathComponent()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: directory.path))
+        let directoryValues = try directory.resourceValues(forKeys: [.isExcludedFromBackupKey])
+        XCTAssertEqual(directoryValues.isExcludedFromBackup, true)
+
+        #if !targetEnvironment(simulator)
+        // The Simulator filesystem does not expose iOS Data Protection metadata.
+        // Keep the strict protection-key assertions for physical iOS devices.
+        let fileAttributes = try FileManager.default.attributesOfItem(atPath: storageURL.path)
+        XCTAssertEqual(fileAttributes[.protectionKey] as? FileProtectionType, .complete)
+        let directoryAttributes = try FileManager.default.attributesOfItem(atPath: directory.path)
+        XCTAssertEqual(directoryAttributes[.protectionKey] as? FileProtectionType, .complete)
+        #endif
+    }
+    #endif
+
 }

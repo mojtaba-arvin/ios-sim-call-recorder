@@ -25,6 +25,7 @@ These modes must remain distinct in product copy, API contracts and release clai
 - Outbox payloads carry opaque participant references, not phone numbers, provider credentials or media URLs.
 - Twilio webhook ingress verifies the exact configured HTTPS URL and original request body before decoding; event IDs and payload digests are persisted, not raw callback bodies.
 - S3 media objects use tenant-derived opaque prefixes, UUID session/media IDs, server-side KMS encryption and short-lived presigned downloads. The caller must authorize the tenant before issuing a URL.
+- iOS telemetry is off by default and requires explicit opt-in. Its bounded, app-private, backup-excluded queue contains only allowlisted app metadata; it must not contain recordings, phone numbers, contacts, transcripts, filenames or credentials. Opt-out disables delivery before queue cleanup; every later opt-in purges and unbinds the queue before enabling delivery, so pre-consent events cannot cross a consent boundary. If the queue cannot be purged, opt-in fails closed.
 - Recording media is downloaded with RequestedChannels=2, structurally validated, and accepted only when both stereo PCM16 channels contain measurable activity. Only two-participant sessions are supported by this mapping.
 
 ## Consent invariants
@@ -39,6 +40,7 @@ These modes must remain distinct in product copy, API contracts and release clai
 8. If participant identity, consent, signature, event ordering or provider state is uncertain, the operation fails closed or is held for reconciliation.
 9. A session is marked COMPLETED only after a completed recording is retrieved, two-channel validation passes and encrypted object storage succeeds. Rejected media results in DEGRADED.
 10. Media deletion is not complete until both the Twilio recording and S3 object have been deleted.
+11. Telemetry consent is separate from recording consent. Telemetry is off by default; opt-out disables delivery and discards queued events; any later opt-in starts from an empty, unbound queue. Failure to clear the queue fails closed.
 
 ## Required legal/product decisions before launch
 
