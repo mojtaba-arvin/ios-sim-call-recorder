@@ -263,6 +263,7 @@ jobs:
           GHIF_CLIENT_ID: ghif-ios-local
           GHIF_API_ALLOW_LOCAL_HTTP: "true"
           GHIF_LOCAL_PHONE: "+12025550123"
+          GHIF_PRODUCT_E2E_BOOT_SIMULATOR: "false"
           SIMULATOR_NAME: iPhone 16
           DERIVED_DATA_PATH: ${{ runner.temp }}/GhifIOSProductE2E
         run: bash scripts/ios/build_ghif_product_e2e.sh

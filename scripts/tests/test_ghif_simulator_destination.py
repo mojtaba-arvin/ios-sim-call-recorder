@@ -157,18 +157,32 @@ class SimulatorDestinationTests(unittest.TestCase):
         selected = select_destination(payload, output, "iPhone 16")
         self.assertEqual(selected["udid"], DEVICE_B)
 
-    def test_native_simulator_build_and_boot_precede_docker_startup(self):
+    def test_native_simulator_build_precedes_docker_and_boot_is_deferred_until_product_test(self):
         repository_root = Path(__file__).resolve().parents[2]
         workflow = (repository_root / ".github/workflows/ghif-product-e2e.yml").read_text(
             encoding="utf-8"
         )
-        build_step = workflow.index("name: Build native iOS Simulator app and UI tests")
+        build_start = workflow.index("- name: Build native iOS Simulator app and UI tests")
+        build_end = workflow.index("\n      - name:", build_start + 1)
         docker_step = workflow.index("name: Set up Docker Desktop on the Intel macOS runner")
         backend_step = workflow.index("name: Start integrated backend and verify readiness")
         product_step = workflow.index("name: Run native iOS Simulator product E2E")
-        self.assertLess(build_step, docker_step)
+        self.assertLess(build_start, docker_step)
         self.assertLess(docker_step, backend_step)
         self.assertLess(backend_step, product_step)
+
+        build_step = workflow[build_start:build_end]
+        self.assertIn('GHIF_PRODUCT_E2E_BOOT_SIMULATOR: "false"', build_step)
+        build_script = (repository_root / "scripts/ios/build_ghif_product_e2e.sh").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('BOOT_SIMULATOR="${GHIF_PRODUCT_E2E_BOOT_SIMULATOR:-true}"', build_script)
+        self.assertIn("Simulator boot deferred until GHif product E2E execution", build_script)
+        self.assertIn("xcrun simctl bootstatus", build_script)
+        run_script = (repository_root / "scripts/ios/run_ghif_product_e2e.sh").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("test-without-building", run_script)
 
     def test_product_e2e_shell_scripts_pass_bash_syntax_check(self):
         repository_root = Path(__file__).resolve().parents[2]

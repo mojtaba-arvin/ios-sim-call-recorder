@@ -58,7 +58,19 @@ xcodebuild -quiet \
   "GHIF_CLIENT_ID=$GHIF_CLIENT_ID" \
   build-for-testing
 
-if ! xcrun simctl list devices available | grep -F "$DEVICE_ID" | grep -q '(Booted)'; then
-  xcrun simctl boot "$DEVICE_ID"
-fi
-xcrun simctl bootstatus "$DEVICE_ID" -b
+BOOT_SIMULATOR="${GHIF_PRODUCT_E2E_BOOT_SIMULATOR:-true}"
+case "$BOOT_SIMULATOR" in
+  true|1)
+    if ! xcrun simctl list devices available | grep -F "$DEVICE_ID" | grep -q '(Booted)'; then
+      xcrun simctl boot "$DEVICE_ID"
+    fi
+    xcrun simctl bootstatus "$DEVICE_ID" -b
+    ;;
+  false|0)
+    echo "Simulator boot deferred until GHif product E2E execution (device=$DEVICE_ID)."
+    ;;
+  *)
+    echo "GHIF_PRODUCT_E2E_BOOT_SIMULATOR must be true or false." >&2
+    exit 2
+    ;;
+esac
