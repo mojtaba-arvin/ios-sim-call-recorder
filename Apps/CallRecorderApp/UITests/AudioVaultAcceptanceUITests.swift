@@ -131,16 +131,16 @@ final class AudioVaultAcceptanceUITests: XCTestCase {
         )
         XCTAssertEqual(XCTWaiter.wait(for: [paused], timeout: 5), .completed)
 
-        let status = app.descendants(matching: .any)
-            .matching(identifier: "library.status").firstMatch
-        XCTAssertTrue(status.label.contains("Playing selected recording"))
-
         playbackToggle.tap()
         let resumed = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "label == %@", "Pause playback"),
             object: playbackToggle
         )
         XCTAssertEqual(XCTWaiter.wait(for: [resumed], timeout: 5), .completed)
+
+        let status = app.descendants(matching: .any)
+            .matching(identifier: "library.status").firstMatch
+        XCTAssertTrue(status.label.contains("Playing selected recording"))
     }
 
     func testOutgoingShareSheetCanBeOpenedAndDismissedWithoutDeletingRecording() {
