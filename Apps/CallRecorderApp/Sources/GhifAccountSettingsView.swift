@@ -223,12 +223,18 @@ struct GhifAccountSettingsView: View {
             UserDefaults.standard.set(recording.id.uuidString, forKey: lastRecordingIDKey)
             UserDefaults.standard.removeObject(forKey: keyName)
             let retryCopyRemoved = clearPendingUploadQueue()
-            if retryCopyRemoved {
-                showStatus("Recording accepted by Ghif. Waiting for the transcript result.")
+            let cleanupWarning = retryCopyRemoved
+                ? nil
+                : "The local retry copy could not be deleted. Its session binding was cleared, so another account cannot resume it; the protected, backup-excluded file may remain on disk and cleanup will retry on the next sign-in."
+            if let cleanupWarning {
+                showError("Recording accepted by Ghif. " + cleanupWarning)
             } else {
-                showError("Recording accepted by Ghif, but the local retry copy could not be deleted. Its session binding was cleared, so another account cannot resume it; the protected, backup-excluded file may remain on disk and cleanup will retry on the next sign-in.")
+                showStatus("Recording accepted by Ghif. Waiting for the transcript result.")
             }
             await refreshRecordingResult(waitForCompletion: true)
+            if let cleanupWarning {
+                showError(status + " " + cleanupWarning)
+            }
         } catch {
             loadPendingUploadReference()
             showError("The upload did not finish. The private retry copy and idempotency key were retained; retry to resume from stored parts.")
