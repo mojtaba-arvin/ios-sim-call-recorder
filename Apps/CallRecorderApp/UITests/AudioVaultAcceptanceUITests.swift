@@ -115,18 +115,32 @@ final class AudioVaultAcceptanceUITests: XCTestCase {
 
         let playbackToggle = app.buttons["library.playbackToggleButton"]
         XCTAssertTrue(playbackToggle.waitForExistence(timeout: 5))
-        XCTAssertEqual(playbackToggle.label, "Pause playback")
+        let playing = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label == %@", "Pause playback"),
+            object: playbackToggle
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [playing], timeout: 5), .completed)
+
+        // Pause immediately after playback becomes active: the seeded clip is
+        // intentionally short, so unrelated accessibility queries must not
+        // consume the playback window before the pause interaction.
+        playbackToggle.tap()
+        let paused = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label == %@", "Resume playback"),
+            object: playbackToggle
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [paused], timeout: 5), .completed)
+
         let status = app.descendants(matching: .any)
             .matching(identifier: "library.status").firstMatch
         XCTAssertTrue(status.label.contains("Playing selected recording"))
 
         playbackToggle.tap()
-        XCTAssertEqual(playbackToggle.label, "Resume playback")
-        playbackToggle.tap()
-        let pauseAgain = app.buttons.matching(
-            NSPredicate(format: "identifier == %@ AND label == %@", "library.playbackToggleButton", "Pause playback")
-        ).firstMatch
-        XCTAssertTrue(pauseAgain.waitForExistence(timeout: 5))
+        let resumed = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label == %@", "Pause playback"),
+            object: playbackToggle
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [resumed], timeout: 5), .completed)
     }
 
     func testOutgoingShareSheetCanBeOpenedAndDismissedWithoutDeletingRecording() {
