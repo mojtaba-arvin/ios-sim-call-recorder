@@ -105,6 +105,7 @@ class BridgeSessionsASGI:
                 extra_headers=[(b"retry-after", str(max(1, retry_after)).encode("ascii"))],
             )
             return
+        LOGGER.info(json.dumps({"event": "api_rate_limit_allowed", "bucket": bucket, "decision": "allowed"}, sort_keys=True))
         try:
             if len(parts) == 4 and parts[:2] == ['v1', 'participants'] and parts[3] == 'address':
                 participant_ref = parts[2]
