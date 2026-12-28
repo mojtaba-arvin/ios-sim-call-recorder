@@ -12,6 +12,9 @@ from typing import Any
 
 UUID_RE = re.compile(r"^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$")
 
+SIMCTL_DISCOVERY_TIMEOUT_SECONDS = 120
+XCODE_DESTINATION_TIMEOUT_SECONDS = 120
+
 
 def parse_simctl_devices(payload: dict[str, Any], simulator_name: str) -> dict[str, dict[str, Any]]:
     """Return available devices with the requested exact name, keyed by UDID."""
@@ -136,7 +139,7 @@ def resolve(args: argparse.Namespace) -> str:
         ["xcrun", "simctl", "list", "devices", "available", "-j"],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=SIMCTL_DISCOVERY_TIMEOUT_SECONDS,
         check=False,
     )
     if simctl_result.returncode:
@@ -157,7 +160,7 @@ def resolve(args: argparse.Namespace) -> str:
         else:
             xcode_output = run_command(
                 xcode_destination_command(args.project, args.scheme, args.configuration),
-                120,
+                XCODE_DESTINATION_TIMEOUT_SECONDS,
             )
             selected = select_destination(simctl_payload, xcode_output, args.name)
     except ValueError as error:
