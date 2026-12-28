@@ -125,18 +125,37 @@ class HTTPAPITests(unittest.IsolatedAsyncioTestCase):
         })
         self.app.rate_limits = {"read": (100, 1.0), "write": (2, 0.01)}
         body = {"participant_refs": ["opaque-a", "opaque-b"]}
-        for key in ("limit-a", "limit-b"):
+        with self.assertLogs("bridge.api", level="INFO") as allowed_logs:
             status, _ = await self.request(
                 "POST", "/v1/bridge-sessions", token=self.token,
-                body=body, idempotency_key=key,
+                body=body, idempotency_key="limit-a",
             )
-            self.assertEqual(status, 201)
-        status, payload = await self.request(
+        self.assertEqual(status, 201)
+        allowed_event = json.loads(allowed_logs.records[0].getMessage())
+        self.assertEqual(allowed_event, {
+            "event": "api_rate_limit_allowed", "bucket": "write", "decision": "allowed",
+        })
+        self.assertNotIn(self.token, allowed_logs.records[0].getMessage())
+        self.assertNotIn("tenant-a", allowed_logs.records[0].getMessage())
+
+        status, _ = await self.request(
             "POST", "/v1/bridge-sessions", token=self.token,
-            body=body, idempotency_key="limit-c",
+            body=body, idempotency_key="limit-b",
         )
+        self.assertEqual(status, 201)
+        with self.assertLogs("bridge.api", level="WARNING") as captured:
+            status, payload = await self.request(
+                "POST", "/v1/bridge-sessions", token=self.token,
+                body=body, idempotency_key="limit-c",
+            )
         self.assertEqual(status, 429)
         self.assertEqual(payload, {"error": "rate_limit_exceeded"})
+        event = json.loads(captured.records[0].getMessage())
+        self.assertEqual(event, {
+            "event": "api_rate_limit_rejected", "bucket": "write", "status": 429,
+        })
+        self.assertNotIn(self.token, captured.records[0].getMessage())
+        self.assertNotIn("tenant-a", captured.records[0].getMessage())
 
         status, _ = await self.request(
             "POST", "/v1/bridge-sessions", token=other_token,
@@ -150,11 +169,17 @@ class HTTPAPITests(unittest.IsolatedAsyncioTestCase):
                 raise RuntimeError("database unavailable")
 
         self.app.repository = UnavailableRepository()
-        status, payload = await self.request(
-            "GET", "/v1/bridge-sessions/unknown", token=self.token,
-        )
+        with self.assertLogs("bridge.api", level="ERROR") as captured:
+            status, payload = await self.request(
+                "GET", "/v1/bridge-sessions/unknown", token=self.token,
+            )
         self.assertEqual(status, 503)
         self.assertEqual(payload, {"error": "rate_limit_unavailable"})
+        event = json.loads(captured.records[0].getMessage())
+        self.assertEqual(event, {
+            "event": "api_rate_limit_unavailable", "bucket": "read", "status": 503,
+        })
+        self.assertNotIn(self.token, captured.records[0].getMessage())
 
     async def test_health_endpoints_are_available_without_tenant_credentials(self):
         status, payload = await self.request("GET", "/health/live")
@@ -166,9 +191,13 @@ class HTTPAPITests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(payload["status"], "ready")
 
     async def test_authentication_required(self):
-        status, payload = await self.request("GET", "/v1/bridge-sessions/unknown")
+        with self.assertLogs("bridge.api", level="INFO") as captured:
+            status, payload = await self.request("GET", "/v1/bridge-sessions/unknown")
         self.assertEqual(status, 401)
         self.assertEqual(payload["error"], "unauthorized")
+        event = json.loads(captured.records[0].getMessage())
+        self.assertEqual(event, {"event": "api_authentication_rejected", "status": 401})
+        self.assertNotIn(self.token, captured.records[0].getMessage())
 
     async def test_create_read_and_cancel_are_tenant_scoped(self):
         status, created = await self.request(
