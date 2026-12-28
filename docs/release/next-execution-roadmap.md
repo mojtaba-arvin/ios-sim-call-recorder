@@ -1,47 +1,58 @@
 # Release Readiness Roadmap — Live Reconciliation
 
-## Current live reconciliation — 2026-12-25 (updated after Product E2E investigation)
+## Current live reconciliation — 2026-12-28
 
-**Protected `main`:** `8c9cc424ab3a6870292a6b57e47bda3a1e634749`. This is the latest live main SHA observed for this refresh. Historical sections below remain audit records, not current state.
+### Mainline and active PRs
 
-### Live PRs and required order
+- Protected `main`: `e075faed7ae2c44a2d03a210e77be8d6e22468c9`.
+- Seven PRs are open: #349, #352, #354, #363, #370, #372 and #386.
+- Integration stack: #349 `12e4fe87a9fe5e810c740257b12619cbf8d4cdb1` → #352 `c3a00ea0cd0f6d4aac67edddbf06ee99275c6cc1` → #354 `7c7da373d755fb7965db097e6748df3ab64e9792` → #363 `f5aa56e78826cc5f393eecbcefc38174de1ff884` → #370 `375c7050cde490f38d0827097182b0c2fc6cdfb6` → #372 `a4a30e30a74f48b5cf7fdd6d7d119f411b1f7464`. All six branches are synchronized with their current parent and current main through two-parent merge commits; no force-push was used.
+- #386 is the documentation PR on `docs/issue-373-live-roadmap-reconciliation-v2`, head `current PR #386 head (see PR metadata)`, base `main`.
+- PR #346 merged at `9bd3da16556912665d61fcf593d1a6bc14568bb8`; PR #385 merged at `eb7130d06e822a38da5f896c731af00f264ceac4`; PR #376 merged at `e075faed7ae2c44a2d03a210e77be8d6e22468c9`. Their source refs are absent. PR #366 and #383 closed unmerged as superseded; #383's 2100-second image-load budget and 45-minute step bound are carried by #372.
+- The #372 branch fixes the CoreSimulator inventory timeout and aligns both CI guardrail tests with the 2100-second Docker image-load budget. Exact-head Release Preflight run #52228276354 is queued; the final Product E2E GH-001 request is pending dispatch/read-back.
+- Main Release Preflight #52180535078 completed successfully: all 11 jobs passed, including Swift Core and both iPhone 16 / iPhone 16 Pro simulator jobs. This validates the merged #346/#385 runner-path correction; the docs-only Ubuntu path proof is still pending #386's final check.
 
-- **#354 / #353 — XCTest actor-isolation repair:** head `3d59ef227d98ebe7ba942fc4c0e24b01c487b562`, stacked on #352. The test method and UI interaction helper are MainActor-isolated; fixture acquisition remains async. Gateway Product E2E request [#16270](https://github.com/mojtaba-arvin/github-agent-gateway/issues/16270) is pending; no run success is claimed.
-- **#352 / #299 — OTP bridge repair:** head `34144d31dfbffb21bb5708e2052d2f07ae0c6547`. Run [#51776454892](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/51776454892) proved the bridge starts and serves the real OTP, but native XCTest failed with a main-thread exception. #354 addresses this separate failure. Do not merge #352 before #354 and a passing full Product E2E.
-- **#349 / #248 — current parent candidate:** head `f58ab5d7b7d75f833aa294a012ce8533f4463d03`. Exact-head Release Preflight [#51778106100](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/51778106100) passed. The Product E2E result on #352 is not exact-head #349 evidence. Independent security review #313 remains mandatory; no auto-merge.
-- **#315 — original parent PR:** retain unchanged until #349 passes review and merges; then close as superseded after exact content-preservation checks.
-- **#346 — Swift Core conditional runner:** Draft at `38c955afa2453bb1a0e35f573cc453f522ebbeaa`. Latest run [#51780320378](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/51780320378) had Swift Core and iPhone XCTest cancelled; not passed. Reconcile and validate after #349.
-- **#348 — roadmap refresh:** merged 2026-12-24.
+### Required execution order
 
-### Live branch inventory
+1. Complete #372's exact-head Release Preflight and full GHif Product E2E. Resolve failures and rerun against the final exact head.
+2. Merge #372 → #370 → #363 → #354 → #352 into #349 in dependency order. Run exact-head Release Preflight and Product E2E on the consolidated #349 head.
+3. Do not merge high-risk parent #349 to main until an independent human reviewer completes security review #313. AI self-review is not a substitute.
+4. Complete final documentation validation for #386, merge it, then close Issue #373.
+5. Retire superseded refs only after replacement content is proven and linked work is reconciled. Use Gateway GH-005 with exact branch/default SHAs, explicit disposition and read-after-delete verification. Issue #200's old branch inventory was updated; machine-maintained Issue #334 must not be edited manually.
+6. After mainline merge, close implementation Issues only when the merged main SHA and successful CI evidence confirm the change.
 
-Nine refs were observed: `main` plus eight non-default branches, including this temporary documentation PR branch.
+### Complete current branch inventory — 16 refs
 
-| Branch | SHA | Relationship | Lifecycle |
-|---|---|---|---|
-| `main` | `8c9cc424ab3a6870292a6b57e47bda3a1e634749` | Protected default | Preserve. |
-| `feat/issue-248-push-token-client-mainline` | `4b4d3d230bc966164e375d1b299d7fbbfacd1403` | Original PR #315 | Preserve until #349 accepted; then exact preservation and GH-005. |
-| `feat/issue-248-push-token-client-mainline-reconciled` | `f58ab5d7b7d75f833aa294a012ce8533f4463d03` | PR #349 | Active parent. |
-| `fix/issue-299-otp-bridge-startup` | `34144d31dfbffb21bb5708e2052d2f07ae0c6547` | PR #352 | Active stacked parent. |
-| `fix/issue-353-xctest-main-actor` | `3d59ef227d98ebe7ba942fc4c0e24b01c487b562` | PR #354 | Active child repair. |
-| `fix/issue-346-swift-core-skip-runner` | `38c955afa2453bb1a0e35f573cc453f522ebbeaa` | Draft PR #346 | Preserve; parent-first. |
-| `fix/issue-318-docker-daemon-boundary-diagnostics` | `8638b8a0797bcac7f3fd0add0d909532ce621a3f` | Superseded PR #318 | Preserve until #349 merge and exact preservation proof. |
-| `ci/issue-319-bound-voxpipe-image-loading` | `579bc3c8b5f7b5630295819afe4ee4903f80afcd` | Issue #319 | Preserve until #349 merge and exact preservation proof. |
-| `docs/issue-355-reconcile-live-roadmap` | this PR's current head (self-updating) | PR #356 / Issue #355 | Temporary roadmap refresh; allow normal checks/merge, then verify automatic branch deletion. |
+The current inventory is protected `main` plus 15 non-default refs:
 
-No non-default branch is safe to delete now. All active PR branches remain live, and #315/#318/#319 require exact tree-preservation evidence after #349 merges. Use Gateway GH-005 only, with exact branch/default SHAs and read-after-delete verification.
+| Branch | Exact head | Current disposition |
+|---|---|---|
+| `main` | `e075faed7ae2c44a2d03a210e77be8d6e22468c9` | Protected default |
+| `chore/issue-357` | `1c1472a0c81c05cd7aaa711de9e5e5deee50bee3` | Superseded template candidate; GH-005 pending |
+| `chore/issue-359` | `cec56fda6b13ca6b7f92b65b7f72e7a22927b008` | Superseded template candidate; GH-005 pending |
+| `chore/issue-365-bootstrap-update-9e297a267ea1` | `066ea75316873424fa54f745e14f106c8f46cd5f` | Superseded by #376; GH-005 pending |
+| `ci/issue-319-bound-voxpipe-image-loading` | `579bc3c8b5f7b5630295819afe4ee4903f80afcd` | Preserve until #349 merge and path audit |
+| `docs/issue-373-live-roadmap-reconciliation-v2` | `current PR #386 head (see PR metadata)` | Active #386 |
+| `feat/issue-248-push-token-client-mainline` | `4b4d3d230bc966164e375d1b299d7fbbfacd1403` | Closed #315 source; preserve until replacement audit |
+| `feat/issue-248-push-token-client-mainline-reconciled` | `12e4fe87a9fe5e810c740257b12619cbf8d4cdb1` | Active #349 |
+| `fix/issue-299-otp-bridge-startup` | `c3a00ea0cd0f6d4aac67edddbf06ee99275c6cc1` | Active #352 |
+| `fix/issue-318-docker-daemon-boundary-diagnostics` | `8638b8a0797bcac7f3fd0add0d909532ce621a3f` | Closed #318 source; preserve until replacement audit |
+| `fix/issue-353-xctest-main-actor` | `7c7da373d755fb7965db097e6748df3ab64e9792` | Active #354 |
+| `fix/issue-361-resolve-ios-simulator-destination` | `65922bdf75564836ed24e90071db136dd5709699` | Superseded candidate; preserve until #363 merge |
+| `fix/issue-361-xcode-valid-simulator-stacked` | `f5aa56e78826cc5f393eecbcefc38174de1ff884` | Active #363 |
+| `fix/issue-369-reuse-verified-python-image` | `375c7050cde490f38d0827097182b0c2fc6cdfb6` | Active #370 |
+| `fix/issue-371-bound-simctl-inventory-timeout` | `a4a30e30a74f48b5cf7fdd6d7d119f411b1f7464` | Active #372 |
+| `fix/issue-382-extend-voxpipe-image-load-timeout` | `35169c8e386aac80d28c8be8c2735aa6a557867f` | Closed #383 source; content transferred to #372 |
 
-### Remaining delivery gates
+### Release blockers and external acceptance
 
-1. Complete PR #354 Product E2E on its exact current head.
-2. Merge #354 into #352 only after all exact-head checks pass; rerun #352 and require full Product E2E success.
-3. Run #349 Product E2E on its exact final head; Release Preflight alone is insufficient.
-4. Obtain a genuine independent human security review for #313 on the exact #349 diff.
-5. Merge #349 after all gates pass; then retire #315/#318/#319 via Gateway GH-005 only after exact content preservation is proven.
-6. Reconcile #346 from new main, validate Swift and docs-only paths, then merge.
-7. Refresh machine-maintained Issue #334 after the graph changes.
-
-Physical SIM/cellular/audio, carrier, customer/legal, Twilio/AWS staging, signed distribution, TestFlight and marketplace gates remain distinct from software/Simulator acceptance. The product remains an offline audio-file import/library/playback/export companion; no Phone.app/SIM call-audio interception claim is made.
+- #313: independent human security review of the final push-token/session/device-token diff.
+- #380: physical-device Data Protection assertion remains unverified; Simulator does not expose `.protectionKey`.
+- #2, #3, #18, #20: physical SIM/Bluetooth/call capture and acoustic acceptance.
+- #121–#123 and #149–#150: staging/production credentials, billing/provider accounts, live alert delivery and secret rotation.
+- #48 and #127: pilot/customer and carrier/SIM evidence.
+- #190: wait for the independently versioned Remote Vault contract/service.
+- API-only push-token handling is not APNs/FCM delivery and does not grant OS notification permission or Phone.app call recording.
 
 ## Current live reconciliation — 2026-12-22
 
