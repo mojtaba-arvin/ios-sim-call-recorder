@@ -260,3 +260,33 @@ Do not add more recording features until the real capture pathway and initial bu
 PR #346 merged to `main` as `9bd3da16556912665d61fcf593d1a6bc14568bb8`, with parent `db09e4170e001c0addf4c4207207f3f6fbd01227`. Its exact-head Release Preflight run [#52151380294](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/52151380294) completed successfully on `b1ae57a1793e2a71d86cc4ee66e50d3c19ca965b`; all 11 jobs passed, including `swift-core`, both iPhone simulator jobs, repository policy, PostgreSQL 16/17, Terraform validation and audio analysis.
 
 The merged workflow preserves the stable `swift-core` check name and selects `macos-15` when Swift source changes; non-Swift changes retain the same required check on `ubuntu-latest` and execute the explicit no-op step. This documentation-only PR is the post-merge Ubuntu-path probe required by Issue #381. Its exact-head workflow result must be read back before that path is marked verified. The independent Swift-changing integration-stack proof remains outstanding; no physical-device or runtime acceptance is implied by either CI path.
+
+
+## Superseded execution-plan status — 2026-12-28 (authoritative current pointer)
+
+The dated snapshots above (2026-11-23 through 2026-12-27) are retained for audit/history only. They are **not** current execution instructions. The current authoritative documents are:
+
+- Product boundaries and delivery intent: `docs/PRODUCT_DIRECTION_2026-12.md`.
+- Executable engineering roadmap and live branch inventory: `docs/engineering/executable-product-roadmap.md`.
+- Release sequencing, CI evidence and external acceptance gates: `docs/release/next-execution-roadmap.md`.
+
+Current verified GitHub baseline:
+
+- Protected `main`: `a506c12df936f82f4fa0734c527ed9224d611014`.
+- Active integration stack: parent PR #388 with dependent PRs #389–#393 and security-hardening PR #398; documentation reconciliation is PR #396.
+- Live ref inventory: 19 refs total (main plus 18 non-default refs), comprising eight open PR heads and ten historical source refs. Historical refs remain preserved until the replacement parent reaches protected main and the issue-specific content-preservation audit is complete; retirement must use Gateway GH-005 with exact read-after-delete verification.
+- Issues #380 and #381 are closed after their simulator/Swift Core acceptance evidence; Issue #334 has refreshed and no longer lists them.
+- PR #398 has advanced beyond its earlier head `455eaf4d` to `95aa32a863be8bad2e070dc3da63b853e229d862`. The current Product E2E run #52238133528 is a rerun on the predecessor head, so it is not current-head acceptance. Fresh exact-head Release Preflight and Product E2E are required before integrating #398.
+- PR #396 carries the live product/engineering/release roadmap reconciliation. Its exact-head documentation Release Preflight passed before this supersession pointer was added; the new docs head must pass its own exact-head checks.
+
+### Current dependency order
+
+1. Finish exact-head Release Preflight and Product E2E for PR #398; fix failures rather than accepting predecessor evidence.
+2. Integrate #398 → #393 → #392 → #391 → #390 → #389 → #388, preserving all child changes.
+3. Run fresh exact-head Release Preflight and Product E2E on consolidated PR #388 through the qualified Gateway.
+4. Obtain the independent human security review required by Issue #313. The repository's CODEOWNERS currently names only the author; do not merge the high-risk parent or enable Auto Merge without a genuinely independent reviewer.
+5. After review and successful exact-head checks, merge #388 to protected main, verify main and close implementation issues.
+6. Synchronize PR #396 with the new main, rerun exact-head documentation checks and merge it.
+7. Only after parent integration and issue closure, use Gateway GH-005 to retire the ten historical source refs and any remaining merged PR heads.
+
+Release remains distinct from software integration. Physical-device Data Protection evidence (#18), physical SIM/Bluetooth/acoustic acceptance (#2/#3/#20), live provider/staging evidence (#121–#123 and #149–#150), customer/pilot evidence (#48/#127), and the stable Remote Vault contract (#190) remain separate external gates. No physical-device acceptance, live provider call, AWS deployment, signed IPA, TestFlight, legal approval or marketplace publication is inferred from simulator CI.
