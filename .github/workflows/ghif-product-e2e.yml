@@ -572,7 +572,9 @@ jobs:
             }
 
       - name: Upload sanitized iOS E2E evidence
+        id: upload_evidence
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: ghif-local-product-ios-e2e
@@ -586,6 +588,27 @@ jobs:
             ${{ runner.temp }}/ghif-ios-product-e2e-evidence.json
           if-no-files-found: ignore
           retention-days: 14
+
+      - name: Wait before retrying sanitized E2E evidence upload
+        if: always() && steps.upload_evidence.outcome == 'failure'
+        run: sleep 15
+
+      - name: Retry sanitized iOS E2E evidence upload
+        if: always() && steps.upload_evidence.outcome == 'failure'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ghif-local-product-ios-e2e
+          path: |
+            ${{ runner.temp }}/ghif-ios-product-e2e.log
+            ${{ runner.temp }}/ghif-ios-worker-diagnostics.log
+            ${{ runner.temp }}/ghif-local-otp-bridge.log
+            ${{ runner.temp }}/ghif-docker-before-start.log
+            ${{ runner.temp }}/ghif-docker-before-otp.log
+            ${{ runner.temp }}/ghif-docker-after-otp.log
+            ${{ runner.temp }}/ghif-ios-product-e2e-evidence.json
+          if-no-files-found: ignore
+          retention-days: 14
+          overwrite: true
 
       - name: Destroy local product stack and temporary fixtures
         if: always()
