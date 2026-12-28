@@ -277,7 +277,7 @@ Current verified GitHub baseline:
 - Live ref inventory: 19 refs total (main plus 18 non-default refs), comprising eight open PR heads and ten historical source refs. Historical refs remain preserved until the replacement parent reaches protected main and the issue-specific content-preservation audit is complete; retirement must use Gateway GH-005 with exact read-after-delete verification.
 - Issues #380 and #381 are closed after their simulator/Swift Core acceptance evidence; Issue #334 has refreshed and no longer lists them.
 - PR #398 has advanced beyond its earlier head `455eaf4d` to `95aa32a863be8bad2e070dc3da63b853e229d862`. The current Product E2E run #52238133528 is a rerun on the predecessor head, so it is not current-head acceptance. Fresh exact-head Release Preflight and Product E2E are required before integrating #398.
-- PR #396 carries the live product/engineering/release roadmap reconciliation. Its exact-head documentation Release Preflight passed before this supersession pointer was added; the new docs head must pass its own exact-head checks.
+- PR #396 carries the live product/engineering/release roadmap reconciliation. Current docs head `addb2afde9ab6dad0ed52b2fd533f0e286e27151` passed Release Preflight #52268141211 and Branch name Enforcement #52268141365; a duplicate body-edit run #52268365666 is queued on the same head.
 
 ### Current dependency order
 
