@@ -1,37 +1,31 @@
 # iOS product direction and delivery plan (2026-12)
 
-**Status:** the repository contains a local SwiftUI audio-import/library companion and a separately implemented app-owned Twilio Conference backend. It is not a production-ready universal SIM-call recorder. This document is a current decision addendum to the [executable engineering roadmap](engineering/executable-product-roadmap.md) and [release blockers roadmap](release/next-execution-roadmap.md).
+## Live product reconciliation — 2026-12-28 (GitHub read-back)
 
-## Live product reconciliation — 2026-12-28
+**Verified protected main:** `f16d34c465ead7c9ac9fb5b254b8a72fb44c06a1`. PR #401 merged API/outbox/worker/provider observability; post-merge Release Preflight #52311634206 passed all 11 applicable jobs. This does not claim AWS staging, SNS delivery, live Twilio, physical-device acceptance or a public release.
 
-**Verified main:** `e075faed7ae2c44a2d03a210e77be8d6e22468c9`. The delivery remains a native iOS companion with a separately operated backend; no APNs/FCM delivery, OS notification permission, or native Phone.app audio capture is claimed.
+### Current software integration
 
-### Current software delivery
+- PR #398 is the consolidated main-targeted full-stack review/merge target at `fefdff3ad2861fd29ff5a94d2ac20dec62d0281f`, based on current main `f16d34c465ead7c9ac9fb5b254b8a72fb44c06a1` (36 commits ahead, zero behind; 49 files). It contains the implementation histories from supporting PRs #388–#393, pending-upload cleanup #397 and deterministic playback acceptance #399. The supporting PRs are not to be merged separately while #398 is the final integration target.
+- PR #398 exact-head Release Preflight #52344982756 and Product E2E #52344982760 are still running. The new E2E head defers Simulator boot until after backend readiness to reduce overlap with Docker startup; the earlier HTTP 503/MinIO/PostgreSQL failure is not counted as a pass.
+- PR #396 is documentation-only and is being refreshed to reflect the live consolidated PR and branch inventory; its prior exact-head checks passed, and the refreshed head must be revalidated.
+- The playback pause fix for Issue #399 is already in #398 via PR #400; the duplicate PR #406 was closed without merging.
 
-- **Native integration parent — PR #349:** head `12e4fe87a9fe5e810c740257b12619cbf8d4cdb1`, synchronized to current main with a two-parent merge commit. The parent contains the optional Ghif account/product-service adapter and push-token lifecycle work. Independent human security review #313 remains a hard gate before merge to main.
-- **Stacked validation children:** #352 `c3a00ea0cd0f6d4aac67edddbf06ee99275c6cc1` → #354 `7c7da373d755fb7965db097e6748df3ab64e9792` → #363 `f5aa56e78826cc5f393eecbcefc38174de1ff884` → #370 `375c7050cde490f38d0827097182b0c2fc6cdfb6` → #372 `a4a30e30a74f48b5cf7fdd6d7d119f411b1f7464`. Each child now includes its updated parent; final #372 Release Preflight and Product E2E are being run on the exact final head.
-- **Xcode/Swift Core runner correction — PR #346:** merged at `9bd3da16556912665d61fcf593d1a6bc14568bb8`. Main Release Preflight #52180535078 passed all 11 jobs, including Swift Core and both iPhone 16 / iPhone 16 Pro simulator jobs. Issue #381 still tracks the docs-only Ubuntu path proof from #387.
-- **Release Preflight timeouts — PR #385 / Issue #384:** merged at `eb7130d06e822a38da5f896c731af00f264ceac4`; Xcode simulator matrix timeout is 45 minutes and Swift Core timeout is 30 minutes. The merged mainline run passed.
-- **Bootstrap refresh — PR #376:** merged at `e075faed7ae2c44a2d03a210e77be8d6e22468c9`, delivering Bootstrap v1.1.3 while preserving the repository-owned branch validator, its tests and enforcement workflow. PR #366 is closed as superseded.
-- **VoxPipe image-load budget — Issue #382 / PR #383:** PR #383 closed unmerged after its bounded 2100-second image-load and 45-minute step timeout were carried into #372. Both old 1500-second assertions in the CI guardrail tests were corrected to 2100 seconds.
+### Merge and security gate
 
-### Merge and acceptance gates
+**Independent human security review #313 remains mandatory before merging PR #398.** CODEOWNERS names only @mojtaba-arvin and no different authorized human reviewer is recorded. AI self-review, CI, static analysis and author-authored reviews are not substitutes. Auto Merge remains disabled until a different authorized human reviews the exact final #398 diff and records a GitHub review.
 
-1. Complete final exact-head Release Preflight and GHif Product E2E on #372; fix any failures and rerun.
-2. Merge #372 → #370 → #363 → #354 → #352 into #349 in dependency order, preserving merge ancestry.
-3. Do not merge #349 to main until independent human security review #313 is recorded.
-4. Complete #387 documentation validation and merge; close #373 after the mainline documentation commit is verified.
-5. Keep the local-companion product boundary: no Phone.app/SIM audio-interception claim, and no CI/simulator evidence presented as physical, provider, legal or production acceptance.
+### Product separation and external acceptance
 
-### Genuine external acceptance
+- The local companion remains user-mediated import, app-private library, playback, export and deletion. It does not intercept Phone.app audio or claim native SIM-call capture.
+- The Ghif push-token client is optional and API-only; it does not claim APNs/FCM delivery or OS notification permission. Account deletion receipts are not implemented by this client; logout revokes the current session and device-token registrations only.
+- #380's Simulator/device distinction is complete and closed. Real-device Data Protection evidence remains under #18; Simulator success cannot establish physical-device .protectionKey behavior.
+- #2/#3/#18/#20 require physical SIM/Bluetooth/call-path/acoustic evidence.
+- #121–#123 and #149–#150 require live staging/production credentials, provider accounts/billing, alert delivery and secret-rotation validation. PR #401 supplies source telemetry and alert definitions, not an applied AWS stack or delivered notifications.
+- #48/#127 require external pilot/customer and carrier/SIM evidence.
+- #190 remains deferred: upstream Remote Vault contract main is `251a906b65823953a0e695efdd265d0f384ea077`, still declares 1.0.0-draft.7, and has no GitHub Release. Do not enable production sync until stable immutable v1 and its production/security gates are published.
 
-- **Independent security review:** #313 remains a real human-review gate for the push-token/session/device-token client. AI self-review is not a substitute.
-- **Physical-device validation:** #380 still requires a real iPhone to verify `FileProtectionType.complete`; #2, #3, #18 and #20 require physical SIM/Bluetooth/call-path evidence that a simulator cannot provide.
-- **Staging/production:** #121–#123 and #149–#150 still require provider credentials, billing/account access and live alert/secret-rotation validation.
-- **Market and provider evidence:** #48 and #127 require external pilot/customer and carrier/SIM validation.
-- **Remote Vault:** #190 remains deferred until the independently versioned Remote Vault contract/service is published.
-
-## Product separation
+No carrier, provider, commercial, legal, physical-device or production acceptance is inferred from source presence, unit tests, simulator builds or CI success.
 
 ## Historical Ghif integration reconciliation — 2026-12-14
 
