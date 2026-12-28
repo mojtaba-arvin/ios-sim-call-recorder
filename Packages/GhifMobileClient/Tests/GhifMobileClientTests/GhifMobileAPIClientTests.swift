@@ -1004,6 +1004,28 @@ final class GhifMobileAPIClientTests: XCTestCase {
     }
 
 
+    func testUploadSessionRejectsOutOfRangeStoredPartNumber() async throws {
+        var snapshotBody = try fixtureBody("recording-upload-session-response")
+        snapshotBody["parts"] = [[
+            "part_number": 2,
+            "size": 44,
+            "sha256": String(repeating: "a", count: 64),
+            "status": "stored"
+        ]]
+        let transport = StubGhifTransport(responses: [
+            try fixtureResponse("recording-upload-session-response", bodyOverride: snapshotBody)
+        ])
+        let api = try client(transport: transport, store: MemoryGhifCredentialStore(try credentials()))
+        let sessionID = UUID(uuidString: "00000000-0000-4000-8000-000000000021")!
+
+        do {
+            _ = try await api.getRecordingUpload(sessionID: sessionID)
+            XCTFail("Stored part numbers outside the declared upload range must be rejected.")
+        } catch {
+            XCTAssertEqual(error as? GhifMobileAPIModelError, .invalidUploadMetadata)
+        }
+    }
+
     func testUploadRetryAfterInterruptedFinalizeResumesFromStoredServerParts() async throws {
         var wav = Data(repeating: 0x42, count: 44)
         wav.replaceSubrange(0..<4, with: Data("RIFF".utf8))
