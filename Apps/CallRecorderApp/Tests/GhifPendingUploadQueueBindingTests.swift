@@ -26,16 +26,34 @@ final class GhifPendingUploadQueueBindingTests: XCTestCase {
         GhifPendingUploadQueueBinding.bind(sessionID: previous, defaults: defaults)
         var bindingWasClearedBeforeRemoval = false
 
-        GhifPendingUploadQueueBinding.clear(defaults: defaults) {
+        defaults.set("stale-idempotency", forKey: GhifPendingUploadQueueBinding.idempotencyKeyPrefix + "stale")
+        let removed = GhifPendingUploadQueueBinding.clear(defaults: defaults) {
             bindingWasClearedBeforeRemoval = defaults.string(
                 forKey: GhifPendingUploadQueueBinding.sessionKey
             ) == nil
             throw CocoaError(.fileWriteUnknown)
         }
 
+        XCTAssertFalse(removed)
         XCTAssertTrue(bindingWasClearedBeforeRemoval)
         XCTAssertNil(defaults.string(forKey: GhifPendingUploadQueueBinding.sessionKey))
+        XCTAssertNil(defaults.string(forKey: GhifPendingUploadQueueBinding.idempotencyKeyPrefix + "stale"))
         XCTAssertFalse(GhifPendingUploadQueueBinding.matches(sessionID: next, defaults: defaults))
+    }
+
+    func testCleanupSuccessReturnsTrue() {
+        let defaults = isolatedDefaults()
+        let previous = UUID()
+        GhifPendingUploadQueueBinding.bind(sessionID: previous, defaults: defaults)
+        var removalAttempted = false
+
+        let removed = GhifPendingUploadQueueBinding.clear(defaults: defaults) {
+            removalAttempted = true
+        }
+
+        XCTAssertTrue(removed)
+        XCTAssertTrue(removalAttempted)
+        XCTAssertNil(defaults.string(forKey: GhifPendingUploadQueueBinding.sessionKey))
     }
 
     func testIdempotencyKeyNamesAreSessionScoped() {
