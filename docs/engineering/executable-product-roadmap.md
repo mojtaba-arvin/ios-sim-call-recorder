@@ -14,7 +14,7 @@
 | #363 | `f5aa56e78826cc5f393eecbcefc38174de1ff884` | #354 branch | Xcode-valid simulator destination child; synchronized to the updated parent. |
 | #370 | `375c7050cde490f38d0827097182b0c2fc6cdfb6` | #363 branch | Verified VoxPipe Python image / fault-proxy child; synchronized to the updated parent. |
 | #372 | `a4a30e30a74f48b5cf7fdd6d7d119f411b1f7464` | #370 branch | Final CoreSimulator inventory and bounded image-load child. Both stale 1500-second assertions were corrected to 2100 seconds. Exact-head Release Preflight and Product E2E are dispatched through Gateway GH-001; results are pending. |
-| #386 | `current PR #386 head (see PR metadata)` | `main` | This live-roadmap documentation PR; current-main synchronization is complete and the current sections are being refreshed. |
+| #387 | `current PR #387 head (see PR metadata)` | `main` | This live-roadmap documentation PR; current-main synchronization is complete and the current sections are being refreshed. |
 
 The #349 → #352 → #354 → #363 → #370 → #372 chain is now synchronized to current main. Each branch was advanced with a normal two-parent merge commit and a non-force expected-head ref update; no branch history was rewritten. The child PRs remain stacked and must be merged in dependency order after final #372 validation.
 
@@ -29,7 +29,7 @@ PR #346 merged at `9bd3da16556912665d61fcf593d1a6bc14568bb8`; PR #385 merged at 
 | `chore/issue-359` | `cec56fda6b13ca6b7f92b65b7f72e7a22927b008` | Superseded template candidate; GH-005 retirement pending |
 | `chore/issue-365-bootstrap-update-9e297a267ea1` | `066ea75316873424fa54f745e14f106c8f46cd5f` | Superseded by Bootstrap v1.1.3; GH-005 retirement pending |
 | `ci/issue-319-bound-voxpipe-image-loading` | `579bc3c8b5f7b5630295819afe4ee4903f80afcd` | Preserve until parent integration is merged and exact replacement evidence is checked |
-| `docs/issue-373-live-roadmap-reconciliation-v2` | `current PR #386 head (see PR metadata)` | Active PR #386 |
+| `docs/issue-373-live-roadmap-reconciliation-v2` | `current PR #387 head (see PR metadata)` | Active PR #387 |
 | `feat/issue-248-push-token-client-mainline` | `4b4d3d230bc966164e375d1b299d7fbbfacd1403` | Older closed PR #315 branch; preserve until #349 replacement is merged and audited |
 | `feat/issue-248-push-token-client-mainline-reconciled` | `12e4fe87a9fe5e810c740257b12619cbf8d4cdb1` | Active PR #349 |
 | `fix/issue-299-otp-bridge-startup` | `c3a00ea0cd0f6d4aac67edddbf06ee99275c6cc1` | Active PR #352 |
@@ -46,9 +46,9 @@ PR #346 merged at `9bd3da16556912665d61fcf593d1a6bc14568bb8`; PR #385 merged at 
 1. Complete exact-head Release Preflight run #52228276354 and the final Product E2E dispatch for #372. Fix any failure and rerun against the exact final head.
 2. After #372 passes, merge #372 → #370 → #363 → #354 → #352 into #349 in dependency order. Revalidate the consolidated #349 head with Release Preflight and Product E2E.
 3. Do not merge #349 to main until an independent human security reviewer completes Issue #313. AI self-review is not a substitute.
-4. Merge #386 after its final exact-head Release Preflight and branch-name enforcement checks pass; then close Issue #373.
+4. Merge #387 after its final exact-head Release Preflight and branch-name enforcement checks pass; then close Issue #373.
 5. Retire superseded refs only through Gateway GH-005 with exact branch/default SHAs, live dependency checks and read-after-delete verification. The first #357/#359/#365 attempts were rejected because open Issue text still referenced the refs; Issue #200's stale inventory text has now been reconciled. The retry is pending. Do not edit machine-managed Issue #334.
-6. Main Release Preflight #52180535078 passed all 11 jobs, including Swift Core and both iPhone 16 simulator jobs. This supplies the mainline runner proof for #381; the docs-only Ubuntu path proof remains pending the final #386 run.
+6. Main Release Preflight #52180535078 passed all 11 jobs, including Swift Core and both iPhone 16 simulator jobs. This supplies the mainline runner proof for #381; the docs-only Ubuntu path proof remains pending the final #387 run.
 
 ### Product boundary and deferred acceptance
 
