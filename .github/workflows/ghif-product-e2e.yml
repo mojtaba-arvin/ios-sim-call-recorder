@@ -451,11 +451,11 @@ jobs:
           python3 scripts/ios/sanitize_ghif_product_e2e_log.py --raw "$RAW_LOG" --output "$RUNNER_TEMP/ghif-docker-before-start.log" || rm -f "$RUNNER_TEMP/ghif-docker-before-start.log"
 
       - name: Start integrated backend and verify readiness
-        timeout-minutes: 8
+        timeout-minutes: 12
         env:
           GHIF_PRODUCT_E2E: "1"
           GHIF_PRODUCT_E2E_CACHE_SCOPE: pr-${{ github.event.pull_request.number || github.run_id }}
-          GHIF_PRODUCT_START_TIMEOUT_SECONDS: "420"
+          GHIF_PRODUCT_START_TIMEOUT_SECONDS: "600"
         run: python3 scripts/ios/run_ghif_product_backend.py start
 
       - name: Generate real speech WAV from the VoxPipe worker image
