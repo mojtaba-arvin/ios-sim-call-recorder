@@ -55,16 +55,16 @@ Old PRs #349/#352/#354/#363/#370/#372 were closed unmerged as superseded. All si
 
 - Gateway GH-005 deleted `chore/issue-357`, `chore/issue-359`, `chore/issue-365` and the superseded docs branch from PR #374; each deletion was verified with read-after-delete HTTP 404. PR #387's own branch was auto-deleted on merge.
 - GH-005 #18339 successfully deleted the superseded #349 parent branch after all four old-head workflow runs (#52230752344, #52229714225, #52229714226, #52229714287) were cancelled and verified through GitHub read-back. The executor verified exact per-path equality with default-base PR #388, recorded no unique content discarded, and read-after-delete returned HTTP 404.
-- GH-005 #18312–#18316 did not mutate the old child refs. The replacement PRs are stacked on non-default branches or bounded history inspection could not prove full lifecycle evidence. Keep these refs until replacement content reaches protected main; do not use DISCARD to bypass preservation.
-- The older #315/#318/#319/#361/#382 source refs remain retained under their issue-specific preservation audits. Do not edit machine-managed Issue #334.
+- GH-005 #18312–#18316 did not mutate the old child refs because their replacements were stacked on non-default branches. After #398 → #393 → #392 → #391 → #390 → #389 are consolidated into default-base PR #388, retry GH-005 for each old child ref with #388 as the replacement PR and its exact current head. Delete only when the executor proves per-path blob/mode/type equality; retain any ref whose evidence is incomplete. Do not use DISCARD to bypass preservation.
+- The older #315/#318/#319/#361/#382 source refs remain retained under their issue-specific preservation audits until their useful content is consolidated in default-base PR #388; then use #388 as replacement and require exact per-path verification. Do not edit machine-managed Issue #334.
 
 ### Remaining work and hard gates
 
 1. Complete PR #388's iPhone 16 / iPhone 16 Pro Release Preflight and Product E2E; resolve failures.
 2. Complete final exact-head Release Preflight and full GHif Product E2E on #398 after Gateway GH-001 authorization is re-evaluated under current Gateway main. PR #393's current exact-head runs are predecessor evidence only.
-3. If #393 passes, merge #393 → #392 → #391 → #390 → #389 into #388 in dependency order, then rerun exact-head Release Preflight and Product E2E on the consolidated #388 head.
+3. If #398 passes, merge #398 → #393 → #392 → #391 → #390 → #389 into #388 in dependency order, then rerun exact-head Release Preflight and Product E2E on the consolidated #388 head.
 4. Do not merge high-risk parent #388 to main until an independent human security reviewer completes Issue #313. AI self-review is not a substitute; Auto Merge remains disabled.
-5. After mainline merge, close implementation issues only against the merged main SHA and successful CI evidence, then retire historical source refs through Gateway GH-005 with exact per-ref verification.
+5. After the stack is consolidated into default-base PR #388, retire superseded child and historical source refs through Gateway GH-005 using #388 as the replacement and exact per-ref verification. After mainline merge, close implementation issues only against the merged main SHA and successful CI evidence.
 6. Physical-device Data Protection evidence (#380), SIM/Bluetooth/acoustic acceptance (#2/#3/#18/#20), live provider/credential/billing acceptance (#121–#123/#149–#150), pilot/carrier evidence (#48/#127) and Remote Vault (#190) remain separate acceptance lanes.
 
 ### Product boundary
