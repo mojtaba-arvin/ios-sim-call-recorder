@@ -2,7 +2,7 @@
 
 ## Current live reconciliation — 2026-12-28
 
-**Protected `main`:** `a506c12df936f82f4fa0734c527ed9224d611014`. PR #387 merged the previous docs reconciliation and Issue #373 is closed. No public product release, release tag or external product acceptance is authorized by this software work.
+**Protected `main`:** `a506c12df936f82f4fa0734c527ed9224d611014`. PR #387 merged the previous docs reconciliation and Issue #373 is closed. Superseded docs PR #395 was closed and its source branch deleted by Gateway GH-005 #18338. No public product release, release tag or external product acceptance is authorized by this software work.
 
 ### Clean integration stack
 
@@ -14,6 +14,7 @@
 | #391 | `3bde10461db6bd03452553911b51d74f962e3780` | #390 | Simulator destination child; exact tree preservation from #363 |
 | #392 | `79de8ed625c996818925ea36951dbeeb14bc5fe0` | #391 | Verified VoxPipe image child; exact tree preservation from #370 |
 | #393 | `a73edd6d3adb38feb8d2b0d2bf2bd314d8c3e5e3` | #392 | CoreSimulator inventory / 2100-second image-load child; exact tree preservation from #372 |
+| #398 | `ffd003d1eec6c806ce863319df893a4b9ae4a143` | #393 | Pending-upload cleanup hardening; explicit deletion outcome and warning; Issue #397 |
 
 Old PRs #349/#352/#354/#363/#370/#372 are closed unmerged as superseded. Their replacement PRs use one conventional commit each, exact same Git trees and no force-push. Mainline merge is still gated by independent security review #313.
 
@@ -22,13 +23,14 @@ Old PRs #349/#352/#354/#363/#370/#372 are closed unmerged as superseded. Their r
 - Main Release Preflight #52228826235 passed all 11 jobs.
 - Docs-only PR #387 Release Preflight #52228597386 passed all 11 jobs, with the expected Ubuntu Swift Core no-op.
 - PR #388 Release Preflight #52230205934: commit-message, commit-identity, repository-policy, Swift Core, PostgreSQL 16/17, audio analyzer and Terraform passed; iPhone 16 is running and iPhone 16 Pro is queued.
-- PR #388 Product E2E #52230205931 is still running in the pinned VoxPipe image-build stage.
-- Gateway GH-001 requests #18319/#18320 target the new top branch #393. They are leased by an older queue executor and await re-evaluation under current Gateway main; no final exact-head run has been confirmed yet.
+- PR #388 Product E2E #52230205931 is in progress; its Release Preflight #52230205934 is in progress with iPhone 16 passed and iPhone 16 Pro running.
+- PR #393 exact-head Product E2E #52231582922 is in progress in the native iOS simulator stage; exact-head Release Preflight #52231598279 is in progress with iPhone 16 passed and iPhone 16 Pro running.
+- Final top-of-stack GH-001 requests #18334/#18335 target PR #398 exact head `ffd003d1eec6c806ce863319df893a4b9ae4a143`. They are leased by a stale Gateway executor one commit behind current Gateway main; no #398 exact-head run has been confirmed yet.
 
 ### Required execution order
 
 1. Finish PR #388's Release Preflight and Product E2E; fix failures.
-2. Complete exact-head Release Preflight and Product E2E for #393 once Gateway GH-001 dispatch is authorized.
+2. Complete exact-head Release Preflight and Product E2E for #398 once Gateway GH-001 dispatch is authorized. PR #393's runs are predecessor evidence, not final evidence for the cleanup change.
 3. If #393 passes, merge #393 → #392 → #391 → #390 → #389 into #388 in dependency order.
 4. Rerun Release Preflight and Product E2E against the consolidated #388 head, including the 2100-second image-load fix.
 5. Keep #388 open and Auto Merge disabled until independent human security review #313 is recorded by an authorized reviewer other than the PR author.
@@ -36,9 +38,9 @@ Old PRs #349/#352/#354/#363/#370/#372 are closed unmerged as superseded. Their r
 
 ### Branch lifecycle
 
-Gateway GH-005 deleted old branches `chore/issue-357`, `chore/issue-359`, `chore/issue-365` and the old docs branch from PR #374; read-after-delete HTTP 404 was verified. PR #387's source branch was auto-deleted on merge.
+Gateway GH-005 deleted old branches `chore/issue-357`, `chore/issue-359`, `chore/issue-365`, the old docs branch from PR #374 and superseded docs branch from PR #395; read-after-delete HTTP 404 was verified. PR #387's source branch was auto-deleted on merge.
 
-Old parent branch #349 is pending cancellation of queued workflow run #52230752344 before a new GH-005 attempt. Old child refs #352/#354/#363/#370/#372 were not deleted because their replacement PRs are stacked on non-default branches or bounded lifecycle evidence is incomplete. Keep them until replacement content reaches main. Historical #315/#318/#319/#361/#382 refs remain preserved under their issue-specific audits.
+Old parent branch #349 has all four old-head workflow runs cancelled and verified by GitHub read-back. GH-005 request #18339 is queued; the stale executor lease must expire before current Gateway main can re-evaluate and authorize deletion. Old child refs #352/#354/#363/#370/#372 were not deleted because their replacement PRs are stacked on non-default branches or bounded lifecycle evidence is incomplete. Keep them until replacement content reaches main. Historical #315/#318/#319/#361/#382 refs remain preserved under their issue-specific audits.
 
 ### Genuine external acceptance
 
