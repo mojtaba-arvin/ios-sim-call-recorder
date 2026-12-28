@@ -174,7 +174,10 @@ struct GhifAccountSettingsView: View {
 
         do {
             if copyToQueue && !GhifPendingUploadQueueBinding.matches(sessionID: uploadSessionID, defaults: .standard) {
-                clearPendingUploadQueue()
+                guard clearPendingUploadQueue() else {
+                    showError("A previous pending upload copy could not be deleted. Its session binding and idempotency keys were cleared; no new upload was queued. The protected, backup-excluded file may remain on disk and cleanup will retry on the next sign-in.")
+                    return
+                }
             }
             let directory = try pendingUploadDirectory()
             let sourceHash = try GhifMobileAPIClient.sha256(of: sourceURL)
