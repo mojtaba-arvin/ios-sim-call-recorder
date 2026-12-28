@@ -27,7 +27,7 @@ The child stack must merge #393 → #392 → #391 → #390 → #389 into #388 af
 - #2/#3/#18/#20 require physical SIM/Bluetooth/call-path/acoustic evidence.
 - #121–#123 and #149–#150 require live staging/production credentials, provider accounts/billing, alert delivery and secret-rotation validation.
 - #48/#127 require external pilot/customer and carrier/SIM evidence.
-- #190 remains deferred until the independently versioned Remote Vault contract/service is published.
+- #190 remains deferred: upstream `remote-vault-contract` main is `251a906b65823953a0e695efdd265d0f384ea077`, still declares `1.0.0-draft.7`, and has no GitHub Release. Do not enable production sync until stable immutable v1 and its production/security gates are published.
 
 No carrier, provider, commercial, legal, physical-device or production acceptance is inferred from source presence, unit tests, simulator builds or CI success.
 
