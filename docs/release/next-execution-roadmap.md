@@ -22,14 +22,16 @@ Old PRs #349/#352/#354/#363/#370/#372 are closed unmerged as superseded. Their r
 
 - Main Release Preflight #52228826235 passed all 11 jobs.
 - Docs-only PR #387 Release Preflight #52228597386 passed all 11 jobs, with the expected Ubuntu Swift Core no-op.
-- PR #388 Release Preflight #52230205934 passed all 11 jobs, including commit-message, commit-identity, repository policy, Swift Core, PostgreSQL 16/17, audio analyzer, Terraform and both iPhone simulators. Product E2E #52230205931 remains in progress.
-- PR #393 exact-head Release Preflight #52231598279 passed all 11 applicable jobs, including both iPhone simulators. Product E2E #52231582922 remains in progress in the native iOS simulator stage.
-- Predecessor PR #398 head `ffd003d1eec6c806ce863319df893a4b9ae4a143` passed Release Preflight #52233336552 (all 11 jobs); Product E2E #52233351265 is verifying/loading attested VoxPipe images. A final stale-queue isolation guard is now on top head `455eaf4d4e46b49b9dd41aaa2ea80280de17a4b8`; fresh exact-head GH-001 requests #18358/#18359 are pending.
+- PR #388 Release Preflight #52230205934 passed all 11 jobs, including commit-message, commit-identity, repository policy, Swift Core, PostgreSQL 16/17, audio analyzer, Terraform and both iPhone simulators. Product E2E #52230205931 was cancelled and is not acceptance evidence.
+- PR #393 exact-head Release Preflight #52231598279 passed all 11 applicable jobs, including both iPhone simulators. Product E2E #52231582922 was cancelled and is not acceptance evidence.
+- Predecessor PR #398 head `ffd003d1eec6c806ce863319df893a4b9ae4a143` passed Release Preflight #52233336552; Product E2E #52233351265 was cancelled. Final head `455eaf4d4e46b49b9dd41aaa2ea80280de17a4b8` passed Release Preflight #52238070752; Product E2E #52238133528 is in progress. Native simulator build and guardrail tests passed; Docker Desktop setup is in progress.
 
 ### Required execution order
 
-1. Finish PR #388's Release Preflight and Product E2E; fix failures.
-2. Complete exact-head Release Preflight and Product E2E for #398 once Gateway GH-001 dispatch is authorized. PR #393's runs are predecessor evidence, not final evidence for the cleanup change.
+- Issues #381 and #380 are closed: exact-head macOS Swift Core and both simulator XCTest checks passed; the Simulator/device Data Protection distinction is implemented. Physical-device evidence remains under #18.
+
+1. PR #388 Release Preflight passed; its Product E2E was cancelled. The current final-stack Product E2E is running on PR #398.
+2. PR #398 exact-head Release Preflight #52238070752 passed; complete and inspect Product E2E #52238133528. PR #393's Product E2E was cancelled and is not final evidence.
 3. If #398 passes, merge #398 → #393 → #392 → #391 → #390 → #389 into #388 in dependency order.
 4. Rerun Release Preflight and Product E2E against the consolidated #388 head, including the 2100-second image-load fix.
 5. Keep #388 open and Auto Merge disabled until independent human security review #313 is recorded by an authorized reviewer other than the PR author.
@@ -39,12 +41,12 @@ Old PRs #349/#352/#354/#363/#370/#372 are closed unmerged as superseded. Their r
 
 Gateway GH-005 deleted old branches `chore/issue-357`, `chore/issue-359`, `chore/issue-365`, the old docs branch from PR #374 and superseded docs branch from PR #395; read-after-delete HTTP 404 was verified. PR #387's source branch was auto-deleted on merge.
 
-Old parent branch #349 has been deleted by GH-005 #18339 after all four old-head workflow runs were cancelled. Exact per-path equality with default-base replacement PR #388 was verified, no unique content was discarded, and read-after-delete returned HTTP 404. Old child refs #352/#354/#363/#370/#372 were not deleted because their replacements are stacked on non-default branches. After the stack is consolidated into default-base PR #388, retry GH-005 for each with #388 as replacement and require exact per-path equality. Historical #315/#318/#319/#361/#382 refs remain preserved under their issue-specific audits until their useful content is consolidated in #388; use exact per-path GH-005 evidence before deletion.
+Old parent branch #349 has been deleted by GH-005 #18339 after all four old-head workflow runs were cancelled. Exact per-path equality with default-base replacement PR #388 was verified, no unique content was discarded, and read-after-delete returned HTTP 404. Old child refs #352/#354/#363/#370/#372 were not deleted because their replacements are stacked on non-default branches. After consolidated parent PR #388 merges to protected main and linked implementation Issues are closed, retry GH-005 for each old child and historical ref using merged PR #388 as replacement; require exact per-path equality and read-after-delete. Keep those refs until then.
 
 ### Genuine external acceptance
 
 - **#313:** independent human security review of token/session/device-token lifecycle; AI self-review is not a substitute.
-- **#380:** real-device Data Protection evidence; Simulator cannot expose the physical-device `.protectionKey`.
+- **#18:** real-device Data Protection evidence; Simulator cannot expose the physical-device `.protectionKey`. Issue #380's Simulator/device distinction is complete and closed.
 - **#2/#3/#18/#20:** physical SIM, Bluetooth, call-path and acoustic evidence.
 - **#121–#123/#149–#150:** staging/production credentials, provider accounts/billing, alert delivery and secret-rotation validation.
 - **#48/#127:** pilot/customer and carrier/SIM evidence.
