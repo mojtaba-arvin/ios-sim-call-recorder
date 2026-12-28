@@ -125,12 +125,24 @@ class HTTPAPITests(unittest.IsolatedAsyncioTestCase):
         })
         self.app.rate_limits = {"read": (100, 1.0), "write": (2, 0.01)}
         body = {"participant_refs": ["opaque-a", "opaque-b"]}
-        for key in ("limit-a", "limit-b"):
+        with self.assertLogs("bridge.api", level="INFO") as allowed_logs:
             status, _ = await self.request(
                 "POST", "/v1/bridge-sessions", token=self.token,
-                body=body, idempotency_key=key,
+                body=body, idempotency_key="limit-a",
             )
-            self.assertEqual(status, 201)
+        self.assertEqual(status, 201)
+        allowed_event = json.loads(allowed_logs.output[0])
+        self.assertEqual(allowed_event, {
+            "event": "api_rate_limit_allowed", "bucket": "write", "decision": "allowed",
+        })
+        self.assertNotIn(self.token, allowed_logs.output[0])
+        self.assertNotIn("tenant-a", allowed_logs.output[0])
+
+        status, _ = await self.request(
+            "POST", "/v1/bridge-sessions", token=self.token,
+            body=body, idempotency_key="limit-b",
+        )
+        self.assertEqual(status, 201)
         with self.assertLogs("bridge.api", level="WARNING") as captured:
             status, payload = await self.request(
                 "POST", "/v1/bridge-sessions", token=self.token,
