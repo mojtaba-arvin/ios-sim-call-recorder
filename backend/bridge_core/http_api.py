@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 from bridge_core.address_vault import ParticipantAddressInUseError
-import hashlib, hmac, json, re
+import hashlib, hmac, json, logging, re
 from typing import Any
 from uuid import uuid4
 from .domain import BridgeSession, InvalidTransition, SessionState
 from .persistence import RateLimitStoreUnavailable, SessionIdempotencyConflict
+
+LOGGER = logging.getLogger("bridge.api")
 
 class BearerTokenAuthenticator:
     def __init__(self, token_hashes):
@@ -73,6 +75,7 @@ class BridgeSessionsASGI:
         idempotency_values = [v.decode('latin-1') for k, v in raw_headers if k.lower() == b'idempotency-key']
         tenant = self.authenticator.tenant_for(headers.get('authorization'))
         if tenant is None:
+            LOGGER.info(json.dumps({"event": "api_authentication_rejected", "status": 401}, sort_keys=True))
             await self.respond(send, 401, {'error':'unauthorized'}); return
         method, path = scope.get('method','GET').upper(), scope.get('path','')
         parts = [p for p in path.split('/') if p]
@@ -84,10 +87,13 @@ class BridgeSessionsASGI:
                 refill_per_second=refill_per_second,
             )
         except RateLimitStoreUnavailable:
+            LOGGER.error(json.dumps({"event": "api_rate_limit_unavailable", "bucket": bucket, "status": 503}, sort_keys=True))
             await self.respond(send, 503, {"error": "rate_limit_unavailable"}); return
         except Exception:
+            LOGGER.error(json.dumps({"event": "api_rate_limit_unavailable", "bucket": bucket, "status": 503}, sort_keys=True))
             await self.respond(send, 503, {"error": "rate_limit_unavailable"}); return
         if not allowed:
+            LOGGER.warning(json.dumps({"event": "api_rate_limit_rejected", "bucket": bucket, "status": 429}, sort_keys=True))
             await self.respond(
                 send, 429, {"error": "rate_limit_exceeded"},
                 extra_headers=[(b"retry-after", str(max(1, retry_after)).encode("ascii"))],
@@ -170,6 +176,7 @@ class BridgeSessionsASGI:
         except ValueError:
             await self.respond(send,400,{'error':'invalid_request'})
         except Exception:
+            LOGGER.error(json.dumps({"event": "api_request_failed", "status": 500}, sort_keys=True))
             await self.respond(send,500,{'error':'internal_error'})
 
     async def read_json(self, receive):
