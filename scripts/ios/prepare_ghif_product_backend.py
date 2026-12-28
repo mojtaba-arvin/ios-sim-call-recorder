@@ -41,6 +41,36 @@ def expected_prebuilt_voxpipe_images(source_sha: str) -> dict[str, str]:
     }
 
 
+def configure_prebuilt_fault_proxy_image(content: str) -> str:
+    """Reuse the attested workflow-worker Python runtime instead of pulling a mutable base image."""
+    lines = content.splitlines()
+    try:
+        start = lines.index("  voxpipe-fault-proxy:")
+    except ValueError as error:
+        raise SystemExit("Pinned GHif E2E Compose override is missing voxpipe-fault-proxy.") from error
+
+    end = next(
+        (index for index in range(start + 1, len(lines)) if re.match(r"^  [A-Za-z0-9_-]+:$", lines[index])),
+        len(lines),
+    )
+    block = lines[start + 1:end]
+    block = [
+        line for line in block
+        if not re.match(r"^    (image|build|entrypoint|command):", line)
+    ]
+    replacement = [
+        "    image: ${VOXPIPE_WORKFLOW_WORKER_IMAGE:?}",
+        "    build: !reset null",
+        '    entrypoint: ["python", "-u", "/app/voxpipe_fault_proxy.py"]',
+        "    command: !reset null",
+    ]
+    updated = lines[:start + 1] + replacement + block + lines[end:]
+    result = "\n".join(updated).rstrip() + "\n"
+    if "python:3.13-alpine" in result:
+        raise SystemExit("Mutable Python fault-proxy image reference remains in the prebuilt E2E Compose override.")
+    return result
+
+
 def configure_prebuilt_voxpipe_images(ghif_root: Path) -> dict[str, str]:
     source_sha = os.environ.get("VOXPIPE_SOURCE_SHA", "")
     expected = expected_prebuilt_voxpipe_images(source_sha)
@@ -65,6 +95,7 @@ def configure_prebuilt_voxpipe_images(ghif_root: Path) -> dict[str, str]:
                 raise SystemExit(f"Prebuilt VoxPipe service override is missing: {service}") from error
             if tuple(lines[index + 1:index + 3]) != required:
                 raise SystemExit(f"Prebuilt VoxPipe service override is inconsistent: {service}")
+        compose_path.write_text(configure_prebuilt_fault_proxy_image(content), encoding="utf-8")
         return expected
 
     if not lines or lines[0].strip() != "services:":
@@ -87,6 +118,7 @@ def configure_prebuilt_voxpipe_images(ghif_root: Path) -> dict[str, str]:
         else:
             lines.extend(["", header, *required])
     content = "\n".join(lines).rstrip() + "\n"
+    content = configure_prebuilt_fault_proxy_image(content)
     compose_path.write_text(content, encoding="utf-8")
     for service, variable in _PREBUILT_VOXPIPE_IMAGE_ENV.items():
         if f"    image: ${{{variable}:?}}" not in content:
