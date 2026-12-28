@@ -244,7 +244,7 @@ struct GhifAccountSettingsView: View {
         } catch {
             let cleanupSucceeded = loadPendingUploadReference()
             if !cleanupSucceeded {
-                showError(status + " The upload did not finish. The retry file may remain unbound on disk; its session binding and idempotency keys were cleared, so another account cannot resume it. Cleanup will retry on the next sign-in.")
+                showError("The upload did not finish. The retry file may remain unbound on disk; its session binding and idempotency keys were cleared, so another account cannot resume it. Cleanup will retry on the next sign-in.")
             } else if pendingUploadURL != nil {
                 showError("The upload did not finish. The protected, backup-excluded retry copy and idempotency key remain bound to this account; resume to continue from stored parts.")
             } else {
