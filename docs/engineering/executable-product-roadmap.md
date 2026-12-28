@@ -27,14 +27,14 @@ Old PRs #349/#352/#354/#363/#370/#372 were closed unmerged as superseded. All si
 - PR #393 exact-head Product E2E #52231582922 is in progress (native iOS simulator app/UI-test stage); exact-head Release Preflight #52231598279 is in progress, with iPhone 16 passed and iPhone 16 Pro running. These validate the stack through #393, not the later cleanup change.
 - Final top-of-stack GH-001 requests #18334/#18335 target PR #398 head `ffd003d1eec6c806ce863319df893a4b9ae4a143`. They are leased by a stale Gateway queue executor (execution SHA `5f9c102d987d20cffa84170080029ab291f865fa` while current Gateway main is `c086ed8a3013e93e18720a4abdfbda40d96b2e7a`); dispatch is fail-closed until the lease expires and current executor re-evaluates. No #398 final E2E pass is claimed yet.
 
-### Complete branch inventory — 19 refs (excluding this docs PR source branch)
+### Complete branch inventory — 18 refs (excluding this docs PR source branch)
 
 | Branch | Exact head | Disposition |
 |---|---|---|
 | `main` | `a506c12df936f82f4fa0734c527ed9224d611014` | Protected default |
 | `ci/issue-319-bound-voxpipe-image-loading` | `579bc3c8b5f7b5630295819afe4ee4903f80afcd` | Historical source; retain until parent #388 reaches main |
 | `feat/issue-248-push-token-client-mainline` | `4b4d3d230bc966164e375d1b299d7fbbfacd1403` | Older #315 source; retain until parent #388 reaches main |
-| `feat/issue-248-push-token-client-mainline-reconciled` | `2bcc6483f08b4e9b1a7cb8f5dff7a86479c9cd9b` | Superseded #349 source; exact replacement #388; Gateway retirement awaits cancellation of queued run #52230752344 |
+
 | `feat/issue-248-push-token-client-mainline-v2` | `57b3ac4687ccc1dde04d0d55cdb6518e2cc3c05a` | Active PR #388 |
 | `fix/issue-299-otp-bridge-startup` | `1cf29af84de5efb3f2ee4f6b467493d05b8766aa` | Superseded #352 source; retain until replacement reaches main |
 | `fix/issue-299-otp-bridge-startup-v2` | `bd7ffb7198b4a7cbd6bd6b252272dd7bb939a466` | Active PR #389 |
@@ -54,7 +54,7 @@ Old PRs #349/#352/#354/#363/#370/#372 were closed unmerged as superseded. All si
 ### Gateway branch lifecycle
 
 - Gateway GH-005 deleted `chore/issue-357`, `chore/issue-359`, `chore/issue-365` and the superseded docs branch from PR #374; each deletion was verified with read-after-delete HTTP 404. PR #387's own branch was auto-deleted on merge.
-- GH-005 #18311/#18337 did not mutate the old #349 parent branch. All four old-head workflow runs (#52230752344, #52229714225, #52229714226, #52229714287) are now cancelled by Gateway GH-002 and verified through GitHub read-back. New GH-005 request #18339 is queued; its initial lease was created by an executor one Gateway commit behind current main, so retry/authorization is deferred until the lease expires.
+- GH-005 #18339 successfully deleted the superseded #349 parent branch after all four old-head workflow runs (#52230752344, #52229714225, #52229714226, #52229714287) were cancelled and verified through GitHub read-back. The executor verified exact per-path equality with default-base PR #388, recorded no unique content discarded, and read-after-delete returned HTTP 404.
 - GH-005 #18312–#18316 did not mutate the old child refs. The replacement PRs are stacked on non-default branches or bounded history inspection could not prove full lifecycle evidence. Keep these refs until replacement content reaches protected main; do not use DISCARD to bypass preservation.
 - The older #315/#318/#319/#361/#382 source refs remain retained under their issue-specific preservation audits. Do not edit machine-managed Issue #334.
 
