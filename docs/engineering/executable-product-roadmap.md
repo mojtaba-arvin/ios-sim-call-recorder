@@ -25,7 +25,7 @@ Old PRs #349/#352/#354/#363/#370/#372 were closed unmerged as superseded. All si
 - PR #388 Release Preflight #52230205934: commit-message, commit-identity, repository-policy, Swift Core, PostgreSQL 16/17, audio analyzer and Terraform validation passed. XCTest iPhone 16 is in progress; iPhone 16 Pro is queued.
 - PR #388 Product E2E #52230205931 is in progress in the pinned VoxPipe image-build stage.
 - PR #393 exact-head Product E2E #52231582922 is in progress (native iOS simulator app/UI-test stage); exact-head Release Preflight #52231598279 is in progress, with iPhone 16 passed and iPhone 16 Pro running. These validate the stack through #393, not the later cleanup change.
-- Final top-of-stack GH-001 requests #18334/#18335 target PR #398 head `ffd003d1eec6c806ce863319df893a4b9ae4a143`. They are leased by a stale Gateway queue executor (execution SHA `5f9c102d987d20cffa84170080029ab291f865fa` while current Gateway main is `c086ed8a3013e93e18720a4abdfbda40d96b2e7a`); dispatch is fail-closed until the lease expires and current executor re-evaluates. No #398 final E2E pass is claimed yet.
+- PR #398 exact-head Release Preflight #52233336552 is queued: Swift Core, PostgreSQL 16/17, Terraform, audio analyzer and repository policy have passed; iPhone 16 and iPhone 16 Pro are queued. Exact-head Product E2E #52233351265 is in progress in the pinned VoxPipe image-build stage. These are the final runs for the cleanup change.
 
 ### Complete branch inventory — 18 refs (excluding this docs PR source branch)
 
