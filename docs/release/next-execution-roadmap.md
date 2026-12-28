@@ -30,7 +30,7 @@ Old PRs #349/#352/#354/#363/#370/#372 are closed unmerged as superseded. Their r
 
 1. Finish PR #388's Release Preflight and Product E2E; fix failures.
 2. Complete exact-head Release Preflight and Product E2E for #398 once Gateway GH-001 dispatch is authorized. PR #393's runs are predecessor evidence, not final evidence for the cleanup change.
-3. If #393 passes, merge #393 → #392 → #391 → #390 → #389 into #388 in dependency order.
+3. If #398 passes, merge #398 → #393 → #392 → #391 → #390 → #389 into #388 in dependency order.
 4. Rerun Release Preflight and Product E2E against the consolidated #388 head, including the 2100-second image-load fix.
 5. Keep #388 open and Auto Merge disabled until independent human security review #313 is recorded by an authorized reviewer other than the PR author.
 6. After the mainline merge, verify the merged SHA and close implementation issues; retire old branches only through Gateway GH-005 with exact replacement evidence and read-after-delete confirmation.
@@ -39,7 +39,7 @@ Old PRs #349/#352/#354/#363/#370/#372 are closed unmerged as superseded. Their r
 
 Gateway GH-005 deleted old branches `chore/issue-357`, `chore/issue-359`, `chore/issue-365`, the old docs branch from PR #374 and superseded docs branch from PR #395; read-after-delete HTTP 404 was verified. PR #387's source branch was auto-deleted on merge.
 
-Old parent branch #349 has been deleted by GH-005 #18339 after all four old-head workflow runs were cancelled. Exact per-path equality with default-base replacement PR #388 was verified, no unique content was discarded, and read-after-delete returned HTTP 404. Old child refs #352/#354/#363/#370/#372 were not deleted because their replacement PRs are stacked on non-default branches or bounded lifecycle evidence is incomplete. Keep them until replacement content reaches main. Historical #315/#318/#319/#361/#382 refs remain preserved under their issue-specific audits.
+Old parent branch #349 has been deleted by GH-005 #18339 after all four old-head workflow runs were cancelled. Exact per-path equality with default-base replacement PR #388 was verified, no unique content was discarded, and read-after-delete returned HTTP 404. Old child refs #352/#354/#363/#370/#372 were not deleted because their replacements are stacked on non-default branches. After the stack is consolidated into default-base PR #388, retry GH-005 for each with #388 as replacement and require exact per-path equality. Historical #315/#318/#319/#361/#382 refs remain preserved under their issue-specific audits until their useful content is consolidated in #388; use exact per-path GH-005 evidence before deletion.
 
 ### Genuine external acceptance
 
