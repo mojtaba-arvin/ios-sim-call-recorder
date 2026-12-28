@@ -131,12 +131,12 @@ class HTTPAPITests(unittest.IsolatedAsyncioTestCase):
                 body=body, idempotency_key="limit-a",
             )
         self.assertEqual(status, 201)
-        allowed_event = json.loads(allowed_logs.output[0])
+        allowed_event = json.loads(allowed_logs.records[0].getMessage())
         self.assertEqual(allowed_event, {
             "event": "api_rate_limit_allowed", "bucket": "write", "decision": "allowed",
         })
-        self.assertNotIn(self.token, allowed_logs.output[0])
-        self.assertNotIn("tenant-a", allowed_logs.output[0])
+        self.assertNotIn(self.token, allowed_logs.records[0].getMessage())
+        self.assertNotIn("tenant-a", allowed_logs.records[0].getMessage())
 
         status, _ = await self.request(
             "POST", "/v1/bridge-sessions", token=self.token,
@@ -150,12 +150,12 @@ class HTTPAPITests(unittest.IsolatedAsyncioTestCase):
             )
         self.assertEqual(status, 429)
         self.assertEqual(payload, {"error": "rate_limit_exceeded"})
-        event = json.loads(captured.output[0])
+        event = json.loads(captured.records[0].getMessage())
         self.assertEqual(event, {
             "event": "api_rate_limit_rejected", "bucket": "write", "status": 429,
         })
-        self.assertNotIn(self.token, captured.output[0])
-        self.assertNotIn("tenant-a", captured.output[0])
+        self.assertNotIn(self.token, captured.records[0].getMessage())
+        self.assertNotIn("tenant-a", captured.records[0].getMessage())
 
         status, _ = await self.request(
             "POST", "/v1/bridge-sessions", token=other_token,
@@ -175,11 +175,11 @@ class HTTPAPITests(unittest.IsolatedAsyncioTestCase):
             )
         self.assertEqual(status, 503)
         self.assertEqual(payload, {"error": "rate_limit_unavailable"})
-        event = json.loads(captured.output[0])
+        event = json.loads(captured.records[0].getMessage())
         self.assertEqual(event, {
             "event": "api_rate_limit_unavailable", "bucket": "read", "status": 503,
         })
-        self.assertNotIn(self.token, captured.output[0])
+        self.assertNotIn(self.token, captured.records[0].getMessage())
 
     async def test_health_endpoints_are_available_without_tenant_credentials(self):
         status, payload = await self.request("GET", "/health/live")
@@ -195,9 +195,9 @@ class HTTPAPITests(unittest.IsolatedAsyncioTestCase):
             status, payload = await self.request("GET", "/v1/bridge-sessions/unknown")
         self.assertEqual(status, 401)
         self.assertEqual(payload["error"], "unauthorized")
-        event = json.loads(captured.output[0])
+        event = json.loads(captured.records[0].getMessage())
         self.assertEqual(event, {"event": "api_authentication_rejected", "status": 401})
-        self.assertNotIn(self.token, captured.output[0])
+        self.assertNotIn(self.token, captured.records[0].getMessage())
 
     async def test_create_read_and_cancel_are_tenant_scoped(self):
         status, created = await self.request(
