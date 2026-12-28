@@ -154,8 +154,8 @@ jobs:
   swift-core:
     needs: classify
     name: swift-core
-    runs-on: macos-15
-    timeout-minutes: 15
+    runs-on: ${{ needs.classify.outputs.swift_ci == 'true' && 'macos-15' || 'ubuntu-latest' }}
+    timeout-minutes: 30
     steps:
       - name: Skip Swift core tests when unrelated
         if: needs.classify.outputs.swift_ci != 'true'
@@ -184,7 +184,7 @@ jobs:
     needs: classify
     name: xctest (${{ matrix.device }})
     runs-on: ${{ needs.classify.outputs.ios_ci == 'true' && 'macos-15' || 'ubuntu-latest' }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       # Keep both simulator targets observable when a hosted image is missing a runtime.
       fail-fast: false

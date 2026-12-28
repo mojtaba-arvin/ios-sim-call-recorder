@@ -46,6 +46,15 @@ class StableMatrixCheckTests(unittest.TestCase):
             "xctest (${{ matrix.device }})",
             "ios_ci",
         )
+        block = job_block(self.workflow, "xctest")
+        self.assertIn("timeout-minutes: 45", block)
+        self.assertIn("fail-fast: false", block)
+        self.assertIn('device: ["iPhone 16", "iPhone 16 Pro"]', block)
+
+    def test_swift_core_job_has_bounded_timeout(self) -> None:
+        block = job_block(self.workflow, "swift-core")
+        self.assertIn("name: swift-core", block)
+        self.assertIn("timeout-minutes: 30", block)
 
     def test_classifier_and_required_policy_contexts_run_on_metadata_edits(self) -> None:
         classify = job_block(self.workflow, "classify")
@@ -74,6 +83,15 @@ class StableMatrixCheckTests(unittest.TestCase):
         classifier = (ROOT / "scripts" / "classify_ci.py").read_text(encoding="utf-8")
         self.assertIn('path.startswith(".github/workflows/")', classifier)
         self.assertIn('path=="scripts/classify_ci.py"', classifier)
+
+
+    def test_swift_core_uses_conditional_runner_and_keeps_stable_check_name(self) -> None:
+        block = job_block(self.workflow, "swift-core")
+        self.assertIn("name: swift-core", block)
+        self.assertNotRegex(block, r"(?m)^    if:")
+        self.assertIn("runs-on: ${{ needs.classify.outputs.swift_ci == 'true' && 'macos-15' || 'ubuntu-latest' }}", block)
+        self.assertIn("if: needs.classify.outputs.swift_ci != 'true'", block)
+        self.assertIn("if: needs.classify.outputs.swift_ci == 'true'", block)
 
 
 if __name__ == "__main__":
