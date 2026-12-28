@@ -83,7 +83,7 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertIn("run_ghif_product_backend.py prepare", workflow)
         self.assertIn("run_ghif_product_backend.py start", workflow)
         start_step_start = workflow.index("- name: Start integrated backend and verify readiness")
-        start_step_end = workflow.index("\\n      - name:", start_step_start + 1)
+        start_step_end = workflow.index("\n      - name:", start_step_start + 1)
         start_step = workflow[start_step_start:start_step_end]
         self.assertIn("timeout-minutes: 18", start_step)
         self.assertIn('GHIF_PRODUCT_START_TIMEOUT_SECONDS: "900"', start_step)
