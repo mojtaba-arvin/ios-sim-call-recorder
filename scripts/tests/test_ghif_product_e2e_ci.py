@@ -82,6 +82,16 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertNotIn('product_dev.compose("build", "--parallel", "2")', prepare)
         self.assertIn("run_ghif_product_backend.py prepare", workflow)
         self.assertIn("run_ghif_product_backend.py start", workflow)
+        upload_start = workflow.index("- name: Upload sanitized iOS E2E evidence")
+        upload_end = workflow.index("\n      - name:", upload_start + 1)
+        upload_step = workflow[upload_start:upload_end]
+        self.assertIn("id: upload_evidence", upload_step)
+        self.assertIn("continue-on-error: true", upload_step)
+        retry_start = workflow.index("- name: Retry sanitized iOS E2E evidence upload")
+        retry_end = workflow.index("\n      - name:", retry_start + 1)
+        retry_step = workflow[retry_start:retry_end]
+        self.assertIn("steps.upload_evidence.outcome == 'failure'", retry_step)
+        self.assertIn("overwrite: true", retry_step)
         start_step_start = workflow.index("- name: Start integrated backend and verify readiness")
         start_step_end = workflow.index("\n      - name:", start_step_start + 1)
         start_step = workflow[start_step_start:start_step_end]
