@@ -80,7 +80,8 @@ class AWSObservabilityContractTests(unittest.TestCase):
     def test_provider_worker_alarms_are_opt_in_and_notifications_are_optional(self):
         self.assertIn('count               = var.enable_live_twilio ? 1 : 0', self.terraform)
         self.assertIn('var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]', self.terraform)
-        self.assertIn("No metrics or alarms are deployed until an approved Terraform apply.", self.readme)
+        normalized_readme = " ".join(self.readme.split())
+        self.assertIn("No metrics or alarms are deployed until an approved Terraform apply.", normalized_readme)
         self.assertIn("Confirm the SNS subscription", self.readme)
 
     def test_no_duplicate_dashboard_definition_was_added(self):
