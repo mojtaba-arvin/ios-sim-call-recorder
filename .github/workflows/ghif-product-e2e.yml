@@ -1,6 +1,6 @@
 name: GHif local product E2E
 
-run-name: GHif product E2E / ${{ inputs.gateway_request_id || github.event.pull_request.number || github.ref_name }} / ${{ github.sha }}
+run-name: GHif product E2E / ${{ inputs.gateway_request_id || github.event.pull_request.number || github.ref_name }} / ${{ github.sha }} / GHif ca3bac746fd2
 
 on:
   workflow_dispatch:
@@ -21,6 +21,7 @@ on:
       - "project.yml"
       - "scripts/ios/**"
       - "scripts/tests/test_ghif_product_e2e_ci*.py"
+      - "scripts/tests/test_ghif_simulator_destination.py"
 
 permissions:
   contents: read
@@ -187,10 +188,11 @@ jobs:
     runs-on: macos-15-intel
     timeout-minutes: 90
     env:
-      GHIF_SOURCE_SHA: e51dcce7bc2ecca837ee46630c2369e952e59877
-      GHIF_MAIN_SHA: 1555db2c6f7b5f84bbbe47e81e5cd4491aba202f
-      GHIF_API_IMAGE: ghcr.io/mojtaba-arvin/ghif-api@sha256:5dbd4419c1d0b9985d9a06de73dde8d0ea012977c2fe7914eedaf9afffd992b2
-      GHIF_WORKER_IMAGE: ghcr.io/mojtaba-arvin/ghif-worker@sha256:440d2858d40d4a3301d42ebd64095af0930f600404165fe051dd4423b9a5e281
+      GHIF_SOURCE_SHA: ca3bac746fd28566b8c4ec94a9407994fe6f8423
+      GHIF_MAIN_SHA: ca3bac746fd28566b8c4ec94a9407994fe6f8423
+      GHIF_PUBLISH_RUN_ID: 51936963810
+      GHIF_API_IMAGE: ghcr.io/mojtaba-arvin/ghif-api@sha256:da1457d6de044ed457279a40997b77db1864dc07364ffdf592e2d9d5aa16d906
+      GHIF_WORKER_IMAGE: ghcr.io/mojtaba-arvin/ghif-worker@sha256:bb6e8472fd51e30ff37ecf267bb935ce8768634dc0a5366cfe4f0b4a12f0bea7
     steps:
       - name: Check out iOS application
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -205,6 +207,15 @@ jobs:
           path: ghif
           persist-credentials: false
 
+      - name: Verify exact GHif runtime source checkout
+        env:
+          GHIF_SOURCE_SHA: ${{ env.GHIF_SOURCE_SHA }}
+        run: |
+          set -euo pipefail
+          actual_ghif_sha="$(git -C ghif rev-parse HEAD)"
+          test "$actual_ghif_sha" = "$GHIF_SOURCE_SHA"
+          echo "Verified GHif runtime source checkout: $actual_ghif_sha" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Check out VoxPipe processing engine
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -218,12 +229,13 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Run GHif Product E2E destination and guardrail unit tests
+        run: |
+          python3 -m py_compile scripts/ios/resolve_ghif_product_simulator.py
+          python3 -m unittest scripts.tests.test_ghif_simulator_destination -v
+
       - name: Run GHif build-guardrail, diagnostic and redaction unit tests
         run: python3 -m unittest discover -s scripts/tests -p 'test_ghif*.py' -v
-
-      - name: Set up Docker Desktop on the Intel macOS runner
-        timeout-minutes: 25
-        run: bash scripts/ios/setup_docker_desktop_macos.sh
 
       - name: Install XcodeGen
         run: |
@@ -235,6 +247,29 @@ jobs:
           unzip -q "$archive" -d "$RUNNER_TEMP"
           bash "$RUNNER_TEMP/XcodeGen/install.sh" /usr/local
           xcodegen --version
+
+      - name: Build native iOS Simulator app and UI tests
+        env:
+          GHIF_BUNDLE_IDENTIFIER: com.example.ghif.local.test
+          GHIF_DISPLAY_NAME: Ghif Local
+          GHIF_APP_GROUP_IDENTIFIER: group.com.example.ghif.local.test
+          GHIF_ACCENT_COLOR_HEX: "#374151"
+          GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE: com.example.ghif.local.test.remote-vault
+          GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER: com.example.ghif.local.test.remote-vault.uploads
+          GHIF_BRAND_ID: ghif
+          GHIF_BRAND_ASSETS_MODE: test
+          GHIF_ALLOW_TEST_BRANDING: "true"
+          GHIF_API_BASE_URL: http://127.0.0.1:8080
+          GHIF_CLIENT_ID: ghif-ios-local
+          GHIF_API_ALLOW_LOCAL_HTTP: "true"
+          GHIF_LOCAL_PHONE: "+12025550123"
+          SIMULATOR_NAME: iPhone 16
+          DERIVED_DATA_PATH: ${{ runner.temp }}/GhifIOSProductE2E
+        run: bash scripts/ios/build_ghif_product_e2e.sh
+
+      - name: Set up Docker Desktop on the Intel macOS runner
+        timeout-minutes: 25
+        run: bash scripts/ios/setup_docker_desktop_macos.sh
 
       - name: Verify Docker runtime
         run: |
@@ -255,11 +290,11 @@ jobs:
           done
           {
             echo "## Attested GHif runtime images"
-            echo "- Protected GHif main: `$GHIF_MAIN_SHA` (current protected main includes release-workflow, documentation, and test-only updates; immutable runtime images remain pinned to their exact source revision)"
+            echo "- Protected GHif main: `$GHIF_MAIN_SHA` (same exact immutable source revision used by the API and worker images)"
             echo "- Runtime source revision: `$GHIF_SOURCE_SHA`"
             echo "- API image: `$GHIF_API_IMAGE`"
             echo "- Worker image: `$GHIF_WORKER_IMAGE`"
-            echo "- Provenance and SBOM: GHif publish run #50662561446"
+            echo "- Provenance and SBOM: GHif publish run #51936963810"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Download attested Linux-built VoxPipe images
@@ -339,7 +374,8 @@ jobs:
           echo "::endgroup::"
           stage_start=$SECONDS
           echo "::group::Load exact-source VoxPipe images"
-          run_bounded 900 docker load --input "$extracted/images.tar"
+          # Four images are loaded serially on the Intel macOS runner; 25 minutes preserves a bounded load while allowing the full bundle to finish.
+          run_bounded 1500 docker load --input "$extracted/images.tar"
           echo "::notice::Docker image load completed in $((SECONDS-stage_start))s"
           echo "::endgroup::"
           stage_start=$SECONDS
@@ -428,25 +464,6 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/Apps/CallRecorderApp/Resources"
           cp "$RUNNER_TEMP/ghif-ios-local-sample.wav" "$GITHUB_WORKSPACE/Apps/CallRecorderApp/Resources/LiveE2E/ghif-local-sample.wav"
 
-      - name: Build native iOS Simulator app and UI tests
-        env:
-          GHIF_BUNDLE_IDENTIFIER: com.example.ghif.local.test
-          GHIF_DISPLAY_NAME: Ghif Local
-          GHIF_APP_GROUP_IDENTIFIER: group.com.example.ghif.local.test
-          GHIF_ACCENT_COLOR_HEX: "#374151"
-          GHIF_REMOTE_VAULT_KEYCHAIN_SERVICE: com.example.ghif.local.test.remote-vault
-          GHIF_REMOTE_VAULT_BACKGROUND_SESSION_IDENTIFIER: com.example.ghif.local.test.remote-vault.uploads
-          GHIF_BRAND_ID: ghif
-          GHIF_BRAND_ASSETS_MODE: test
-          GHIF_ALLOW_TEST_BRANDING: "true"
-          GHIF_API_BASE_URL: http://127.0.0.1:8080
-          GHIF_CLIENT_ID: ghif-ios-local
-          GHIF_API_ALLOW_LOCAL_HTTP: "true"
-          GHIF_LOCAL_PHONE: "+12025550123"
-          SIMULATOR_NAME: iPhone 16
-          DERIVED_DATA_PATH: ${{ runner.temp }}/GhifIOSProductE2E
-        run: bash scripts/ios/build_ghif_product_e2e.sh
-
       - name: Capture Docker Desktop state immediately before OTP
         run: |
           RAW_LOG="$RUNNER_TEMP/ghif-docker-before-otp.raw.log"
@@ -489,6 +506,43 @@ jobs:
               --output "$RUNNER_TEMP/ghif-local-otp-bridge.log"
           fi
           exit "$status"
+
+      - name: Verify successful E2E source manifest matches exact pins
+        if: success()
+        env:
+          GHIF_SOURCE_SHA: ${{ env.GHIF_SOURCE_SHA }}
+          VOXPIPE_SOURCE_SHA: ${{ env.VOXPIPE_SOURCE_SHA }}
+          GHIF_API_IMAGE: ${{ env.GHIF_API_IMAGE }}
+          GHIF_WORKER_IMAGE: ${{ env.GHIF_WORKER_IMAGE }}
+          GHIF_PUBLISH_RUN_ID: ${{ env.GHIF_PUBLISH_RUN_ID }}
+        run: |
+          python3 - "$RUNNER_TEMP/ghif-ios-product-e2e-evidence.json" "$GITHUB_SHA" "$GHIF_SOURCE_SHA" "$VOXPIPE_SOURCE_SHA" "$GHIF_API_IMAGE" "$GHIF_WORKER_IMAGE" "$GHIF_PUBLISH_RUN_ID" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          path = Path(sys.argv[1])
+          if not path.is_file():
+              raise SystemExit("Successful Product E2E did not produce its source evidence manifest.")
+          evidence = json.loads(path.read_text(encoding="utf-8"))
+          expected = {
+              "ios_commit": sys.argv[2],
+              "ghif_commit": sys.argv[3],
+              "voxpipe_commit": sys.argv[4],
+              "ghif_api_image": sys.argv[5],
+              "ghif_worker_image": sys.argv[6],
+              "ghif_publish_run_id": sys.argv[7],
+              "status": "passed",
+          }
+          mismatches = {
+              key: {"expected": value, "actual": evidence.get(key)}
+              for key, value in expected.items()
+              if evidence.get(key) != value
+          }
+          if mismatches:
+              raise SystemExit(f"Product E2E source evidence does not match the exact pinned revisions: {mismatches}")
+          print(json.dumps(expected, sort_keys=True))
+          PY
 
       - name: Capture Docker Desktop state after OTP-backed E2E
         if: always()
