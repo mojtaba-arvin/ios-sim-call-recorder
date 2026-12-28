@@ -7,9 +7,9 @@
 ### Current software integration
 
 - Clean parent PR #388 (`feat/issue-248-push-token-client-mainline-v2`) is based on current main and contains the optional Ghif account/product-service adapter and push-token lifecycle work. Its one conventional commit has the exact same Git tree as superseded PR #349; no file content was dropped.
-- Clean child PRs #389–#393 preserve the exact trees of superseded PRs #352/#354/#363/#370/#372 and use conventional commit messages. Old PRs were closed unmerged; the clean stack is the active review and validation path.
+- Clean child PRs #389–#393 preserve the exact trees of superseded PRs #352/#354/#363/#370/#372 and use conventional commit messages. Security hardening PR #398 (Issue #397) is stacked on #393 and surfaces pending-upload deletion failure without allowing another account to resume the stale file. Old PRs were closed unmerged; the clean stack is the active review and validation path.
 - PR #388 Release Preflight #52230205934 has passed commit-message, commit-identity, repository-policy, Swift Core, PostgreSQL, audio and Terraform jobs; iPhone 16 is running and iPhone 16 Pro is queued. Product E2E #52230205931 is in progress.
-- Final top-of-stack validation for PR #393 is queued through Gateway GH-001; the current Gateway queue is waiting to re-evaluate under its latest mainline executor. No final Product E2E pass is claimed yet.
+- PR #393 exact-head Product E2E #52231582922 is in progress and Release Preflight #52231598279 is in progress (iPhone 16 passed; iPhone 16 Pro running). Final exact-head GH-001 requests #18334/#18335 target PR #398 head `ffd003d1eec6c806ce863319df893a4b9ae4a143`; dispatch awaits expiry of a stale Gateway executor lease. No final #398 Product E2E pass is claimed yet.
 - Main Release Preflight #52228826235 and docs-only PR #387 Release Preflight #52228597386 passed. The latter confirmed the expected Ubuntu Swift Core no-op path.
 
 ### Merge and security gate
@@ -21,7 +21,7 @@ The child stack must merge #393 → #392 → #391 → #390 → #389 into #388 af
 ### Product separation and external acceptance
 
 - The local companion remains user-mediated import, library, playback, export and deletion. It does not intercept Phone.app audio or claim native SIM-call capture.
-- The Ghif push-token integration is API-only and optional. It does not claim APNs/FCM delivery or OS notification permission.
+- The Ghif push-token integration is API-only and optional. It does not claim APNs/FCM delivery or OS notification permission. Account deletion receipts are intentionally not implemented by this client; logout revokes the current session and device-token registrations only.
 - #380 requires physical-device Data Protection evidence; Simulator success cannot establish physical-device `.protectionKey`.
 - #2/#3/#18/#20 require physical SIM/Bluetooth/call-path/acoustic evidence.
 - #121–#123 and #149–#150 require live staging/production credentials, provider accounts/billing, alert delivery and secret-rotation validation.
