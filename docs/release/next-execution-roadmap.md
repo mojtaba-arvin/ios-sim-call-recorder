@@ -14,7 +14,7 @@
 | #391 | `3bde10461db6bd03452553911b51d74f962e3780` | #390 | Simulator destination child; exact tree preservation from #363 |
 | #392 | `79de8ed625c996818925ea36951dbeeb14bc5fe0` | #391 | Verified VoxPipe image child; exact tree preservation from #370 |
 | #393 | `a73edd6d3adb38feb8d2b0d2bf2bd314d8c3e5e3` | #392 | CoreSimulator inventory / 2100-second image-load child; exact tree preservation from #372 |
-| #398 | `ffd003d1eec6c806ce863319df893a4b9ae4a143` | #393 | Pending-upload cleanup hardening; explicit deletion outcome and warning; Issue #397 |
+| #398 | `455eaf4d4e46b49b9dd41aaa2ea80280de17a4b8` | #393 | Pending-upload cleanup hardening; explicit deletion outcome and warning; Issue #397 |
 
 Old PRs #349/#352/#354/#363/#370/#372 are closed unmerged as superseded. Their replacement PRs use one conventional commit each, exact same Git trees and no force-push. Mainline merge is still gated by independent security review #313.
 
@@ -24,7 +24,7 @@ Old PRs #349/#352/#354/#363/#370/#372 are closed unmerged as superseded. Their r
 - Docs-only PR #387 Release Preflight #52228597386 passed all 11 jobs, with the expected Ubuntu Swift Core no-op.
 - PR #388 Release Preflight #52230205934 passed all 11 jobs, including commit-message, commit-identity, repository policy, Swift Core, PostgreSQL 16/17, audio analyzer, Terraform and both iPhone simulators. Product E2E #52230205931 remains in progress.
 - PR #393 exact-head Release Preflight #52231598279 passed all 11 applicable jobs, including both iPhone simulators. Product E2E #52231582922 remains in progress in the native iOS simulator stage.
-- Final PR #398 exact-head Release Preflight #52233336552 passed all 11 jobs, including both iPhone simulators. Product E2E #52233351265 completed image packaging, GHif guardrail/unit tests, native app/UI-test build, Docker Desktop setup and Docker runtime verification; it is pulling and verifying attested GHif API/worker images.
+- Predecessor PR #398 head `ffd003d1eec6c806ce863319df893a4b9ae4a143` passed Release Preflight #52233336552 (all 11 jobs); Product E2E #52233351265 is verifying/loading attested VoxPipe images. A final stale-queue isolation guard is now on top head `455eaf4d4e46b49b9dd41aaa2ea80280de17a4b8`; fresh exact-head GH-001 requests #18358/#18359 are pending.
 
 ### Required execution order
 
