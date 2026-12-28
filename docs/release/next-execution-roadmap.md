@@ -24,7 +24,7 @@ Old PRs #349/#352/#354/#363/#370/#372 are closed unmerged as superseded. Their r
 - Docs-only PR #387 Release Preflight #52228597386 passed all 11 jobs, with the expected Ubuntu Swift Core no-op.
 - PR #388 Release Preflight #52230205934 passed all 11 jobs, including commit-message, commit-identity, repository policy, Swift Core, PostgreSQL 16/17, audio analyzer, Terraform and both iPhone simulators. Product E2E #52230205931 remains in progress.
 - PR #393 exact-head Release Preflight #52231598279 passed all 11 applicable jobs, including both iPhone simulators. Product E2E #52231582922 remains in progress in the native iOS simulator stage.
-- Final PR #398 exact-head Release Preflight #52233336552 passed all 11 jobs, including both iPhone simulators. Product E2E #52233351265 completed image packaging, GHif guardrail/unit tests and native app/UI-test build; Docker Desktop setup on the Intel macOS runner is in progress.
+- Final PR #398 exact-head Release Preflight #52233336552 passed all 11 jobs, including both iPhone simulators. Product E2E #52233351265 completed image packaging, GHif guardrail/unit tests, native app/UI-test build, Docker Desktop setup and Docker runtime verification; it is pulling and verifying attested GHif API/worker images.
 
 ### Required execution order
 
