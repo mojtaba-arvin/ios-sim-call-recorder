@@ -25,7 +25,7 @@ Old PRs #349/#352/#354/#363/#370/#372 were closed unmerged as superseded. All si
 - PR #388 Release Preflight #52230205934 passed all 11 jobs, including commit-message, commit-identity, repository-policy, Swift Core, PostgreSQL 16/17, audio analyzer, Terraform and both iPhone 16 / iPhone 16 Pro XCTest jobs.
 - PR #388 Product E2E #52230205931 remains in progress in the pinned VoxPipe / native iOS E2E path.
 - PR #393 exact-head Release Preflight #52231598279 passed all 11 applicable jobs, including Swift Core, PostgreSQL 16/17, Terraform, audio analyzer, repository policy and both iPhone simulator jobs. Product E2E #52231582922 remains in progress in the native iOS simulator app/UI-test stage. These validate the stack through #393, not the later cleanup change.
-- PR #398 exact-head Release Preflight #52233336552 has passed Swift Core, PostgreSQL 16/17, Terraform, audio analyzer and repository policy; iPhone 16 and iPhone 16 Pro jobs are queued. Exact-head Product E2E #52233351265 completed pinned image packaging successfully; the live iOS E2E job is queued. These are the final runs for the cleanup change.
+- PR #398 exact-head Release Preflight #52233336552 passed all 11 jobs, including XCTest on iPhone 16 and iPhone 16 Pro. Exact-head Product E2E #52233351265 completed pinned image packaging, GHif guardrail/unit tests and native app/UI-test build; Docker Desktop setup on the Intel macOS runner is in progress. These are the final runs for the cleanup change.
 
 ### Complete branch inventory — 18 refs (excluding this docs PR source branch)
 
