@@ -11,9 +11,10 @@ from pathlib import Path
 from typing import Sequence
 
 _SERVICES = (
-    "ghif-postgres", "ghif-minio", "ghif-minio-ready", "voxpipe-postgres",
-    "ghif-api", "ghif-worker", "voxpipe-api", "voxpipe-worker",
-    "voxpipe-workflow-worker",
+    "ghif-postgres", "ghif-minio", "ghif-minio-ready", "ghif-api", "ghif-worker",
+    "voxpipe-postgres", "voxpipe-bootstrap", "voxpipe-storage-init",
+    "voxpipe-model-volume-init", "voxpipe-model-init",
+    "voxpipe-api", "voxpipe-worker", "voxpipe-workflow-worker", "voxpipe-fault-proxy",
 )
 _CONTAINER_ID = re.compile(r"^[0-9a-f]{12,64}$")
 _CONTAINER_FORMAT = '{{.ID}}|{{.Names}}|{{.Status}}|{{.Label "com.docker.compose.service"}}|{{.Label "com.docker.compose.project"}}'
