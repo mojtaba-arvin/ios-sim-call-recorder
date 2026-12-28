@@ -112,7 +112,7 @@ variable "alarm_sns_topic_arn" {
   type        = string
   default     = null
   nullable    = true
-  description = "Optional pre-created SNS topic ARN for retention CloudWatch alarm notifications."
+  description = "Optional pre-created SNS topic ARN for operational CloudWatch alarm and recovery notifications."
   validation {
     condition     = var.alarm_sns_topic_arn == null || startswith(var.alarm_sns_topic_arn, "arn:")
     error_message = "alarm_sns_topic_arn must be null or an SNS topic ARN."
@@ -154,3 +154,4 @@ variable "cost_anomaly_threshold_usd" {
     error_message = "cost_anomaly_threshold_usd must be greater than zero and explicitly approved by the account owner."
   }
 }
+

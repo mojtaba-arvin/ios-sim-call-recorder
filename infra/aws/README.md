@@ -3,7 +3,7 @@
 This directory contains Terraform for an isolated AWS staging environment:
 Application Load Balancer (HTTPS), ECS Fargate API/worker/retention services,
 private PostgreSQL RDS, encrypted S3 media storage, KMS, Secrets Manager,
-CloudWatch logs/alarms, ECR and GitHub Actions OIDC deployment.
+CloudWatch logs, aggregate metrics, an operations dashboard and alarms, ECR and GitHub Actions OIDC deployment.
 
 ## Safety defaults
 
@@ -202,6 +202,20 @@ Signed Twilio webhook ingress emits identifier-free outcome events for accepted
 callbacks, rejected signatures, rate limits, admission-store failures and
 internal errors. CloudWatch filters and alarms track those categories without
 recording callback payloads, phone numbers, tenant IDs or provider SIDs.
+
+The API session layer emits standalone JSON events for authentication rejection,
+read/write rate-limit decisions (allowed, rejected or unavailable), and internal request failures.
+Only the bounded event category, read/write bucket, decision and, when applicable, HTTP status are logged;
+no tenant/session IDs, bearer tokens, URLs, request payloads or exception text
+are included. The existing operations dashboard includes these API admission
+metrics. Rate-limit-store unavailability and repeated internal errors have
+actionable alarms; expected 401/429 rejections remain dashboard signals rather
+than paging conditions.
+
+The API metric filters and alarms are source configuration only. Staging apply
+remains gated by the approved #123 budget/notification settings and #122 account
+prerequisites. Verify synthetic event extraction and SNS delivery before treating
+these alerts as operational.
 
 
 ## Provider credential rotation
