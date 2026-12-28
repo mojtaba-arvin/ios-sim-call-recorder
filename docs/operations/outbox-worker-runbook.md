@@ -52,6 +52,13 @@ API admission remains active while provider delivery is disabled. Each alarm
 routes alarm/recovery actions to the pre-created `alarm_sns_topic_arn` only when
 that ARN is supplied and its subscription is confirmed.
 
+Severity semantics: **Critical** means immediate data-integrity or unknown
+provider-side-effect risk and requires immediate on-call response; **High**
+means user-visible service degradation or sustained processing risk and
+requires prompt operator response; **Warning** means elevated rejection/retry
+volume that must be reviewed during the current operational window. The owner
+column names the accountable operating role, not an individual.
+
 | Alarm | Threshold / evaluation | Severity | Responsible role | First response |
 |---|---|---|---|---|
 | Outbox dead-letter commands | At least 1 in 60 seconds | High | Service operator | Stop blind replay; inspect the stable error category and reconcile provider state before deciding whether a command is safe to retry. |
