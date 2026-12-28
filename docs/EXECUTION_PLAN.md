@@ -264,29 +264,30 @@ The merged workflow preserves the stable `swift-core` check name and selects `ma
 
 ## Superseded execution-plan status — 2026-12-28 (authoritative current pointer)
 
-The dated snapshots above (2026-11-23 through 2026-12-27) are retained for audit/history only. They are **not** current execution instructions. The current authoritative documents are:
+The dated snapshots above (2026-11-23 through 2026-12-27) are retained for audit/history only. They are not current execution instructions. The current authoritative documents are:
 
-- Product boundaries and delivery intent: `docs/PRODUCT_DIRECTION_2026-12.md`.
-- Executable engineering roadmap and live branch inventory: `docs/engineering/executable-product-roadmap.md`.
-- Release sequencing, CI evidence and external acceptance gates: `docs/release/next-execution-roadmap.md`.
+- Product boundaries and delivery intent: docs/PRODUCT_DIRECTION_2026-12.md.
+- Executable engineering roadmap and live branch inventory: docs/engineering/executable-product-roadmap.md.
+- Release sequencing, CI evidence and external acceptance gates: docs/release/next-execution-roadmap.md.
 
 Current verified GitHub baseline:
 
-- Protected `main`: `a506c12df936f82f4fa0734c527ed9224d611014`.
-- Active integration stack: parent PR #388 with dependent PRs #389–#393 and security-hardening PR #398; documentation reconciliation is PR #396.
-- Live ref inventory: 19 refs total (main plus 18 non-default refs), comprising eight open PR heads and ten historical source refs. Historical refs remain preserved until the replacement parent reaches protected main and the issue-specific content-preservation audit is complete; retirement must use Gateway GH-005 with exact read-after-delete verification.
-- Issues #380 and #381 are closed after their simulator/Swift Core acceptance evidence; Issue #334 has refreshed and no longer lists them.
-- PR #398 has advanced beyond its earlier head `455eaf4d` to `95aa32a863be8bad2e070dc3da63b853e229d862`. The current Product E2E run #52238133528 is a rerun on the predecessor head, so it is not current-head acceptance. Fresh exact-head Release Preflight and Product E2E are required before integrating #398.
-- PR #396 carries the live product/engineering/release roadmap reconciliation. Predecessor docs head `addb2afde9ab6dad0ed52b2fd533f0e286e27151` passed Release Preflight #52268141211 and Branch name Enforcement #52268141365; subsequent documentation reconciliation commits have advanced PR #396, so the latest docs head requires fresh exact-head checks.
+- Protected main: f16d34c465ead7c9ac9fb5b254b8a72fb44c06a1. Main Release Preflight #52311634206 passed all 11 applicable jobs, including both simulator destinations, Swift Core, PostgreSQL 16/17, Terraform, audio analysis and repository policy.
+- PR #401 merged the API/outbox/worker/provider observability implementation; its source branch was auto-deleted. Issue #150 remains open until staging synthetic events and SNS delivery are verified.
+- Active integration stack: parent PR #388 at 006608b817822ab43aaad034d38a3341eb30e79e, current with main through merged sync PR #402; dependent PRs #389–#393; security-hardening PR #398 at f50bec585b6d32d0dd230b51a1a9262e0b4890e4.
+- PR #398 is temporarily based on the old main SHA a506c12. Product E2E #52306266344 is in progress on that base; Release Preflight #52306266350 has iPhone 16 passed and iPhone 16 Pro cancelled. A fresh exact-head run against f16d34 is required before restoring its base to #393.
+- PR #388 Release Preflight #52314469415 has all non-Xcode jobs passed and Swift Core/simulator jobs queued. Product E2E #52314469437 has image build passed and live iOS E2E queued.
+- Documentation PR #396 is at 5da868af2a578d14e0ecd7552174f4abd759fce8, current with main through merged sync PR #403. Release Preflight #52315832031 and Branch name enforcement #52315487989 passed.
+- Live ref inventory: 19 refs total (main plus 18 non-default refs), comprising the documentation source branch, active integration branches and historical source branches. Historical refs remain preserved until the replacement parent reaches protected main and the issue-specific content-preservation audit is complete; retirement must use Gateway GH-005 with exact read-after-delete verification.
 
 ### Current dependency order
 
-1. Finish exact-head Release Preflight and Product E2E for PR #398; fix failures rather than accepting predecessor evidence.
-2. Integrate #398 → #393 → #392 → #391 → #390 → #389 → #388, preserving all child changes.
-3. Run fresh exact-head Release Preflight and Product E2E on consolidated PR #388 through the qualified Gateway.
-4. Obtain the independent human security review required by Issue #313. The repository's CODEOWNERS currently names only the author; do not merge the high-risk parent or enable Auto Merge without a genuinely independent reviewer.
+1. Finish PR #398 current-main Release Preflight and Product E2E; then restore its base to #393.
+2. Integrate #398 → #393 → #392 → #391 → #390 → #389 into #388, preserving all child changes.
+3. Run fresh exact-head Release Preflight and Product E2E on consolidated PR #388.
+4. Obtain the independent human security review required by Issue #313. CODEOWNERS currently names only the author; do not merge the high-risk parent or enable Auto Merge without a genuinely independent reviewer.
 5. After review and successful exact-head checks, merge #388 to protected main, verify main and close implementation issues.
-6. Synchronize PR #396 with the new main, rerun exact-head documentation checks and merge it.
-7. Only after parent integration and issue closure, use Gateway GH-005 to retire the ten historical source refs and any remaining merged PR heads.
+6. Merge PR #396 documentation reconciliation after parent integration; its current checks are green.
+7. Only after parent integration and issue closure, use Gateway GH-005 to retire historical source refs and any remaining merged PR heads.
 
 Release remains distinct from software integration. Physical-device Data Protection evidence (#18), physical SIM/Bluetooth/acoustic acceptance (#2/#3/#20), live provider/staging evidence (#121–#123 and #149–#150), customer/pilot evidence (#48/#127), and the stable Remote Vault contract (#190) remain separate external gates. No physical-device acceptance, live provider call, AWS deployment, signed IPA, TestFlight, legal approval or marketplace publication is inferred from simulator CI.
