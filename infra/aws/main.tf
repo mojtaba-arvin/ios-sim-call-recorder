@@ -1334,6 +1334,19 @@ resource "aws_cloudwatch_metric_alarm" "worker_reconciliation_required" {
 }
 
 # API admission events are emitted as standalone, identifier-free JSON.
+resource "aws_cloudwatch_log_metric_filter" "api_rate_limit_allowed" {
+  name           = "${local.name}-api-rate-limit-allowed"
+  log_group_name = aws_cloudwatch_log_group.api.name
+  pattern        = "{ $.event = \"api_rate_limit_allowed\" }"
+
+  metric_transformation {
+    name          = "APIRateLimitAllowed"
+    namespace     = "${local.name}/API"
+    value         = "1"
+    default_value = 0
+  }
+}
+
 resource "aws_cloudwatch_log_metric_filter" "api_rate_limit_rejected" {
   name           = "${local.name}-api-rate-limit-rejected"
   log_group_name = aws_cloudwatch_log_group.api.name
@@ -1483,7 +1496,8 @@ resource "aws_cloudwatch_dashboard" "operations" {
           region = var.region
           period = 300
           metrics = [
-            ["${local.name}/API", "APIRateLimitRejected", { stat = "Sum" }],
+            ["${local.name}/API", "APIRateLimitAllowed", { stat = "Sum" }],
+            [".", "APIRateLimitRejected", { stat = "Sum" }],
             [".", "APIRateLimitUnavailable", { stat = "Sum" }],
             [".", "APIAuthenticationRejected", { stat = "Sum" }],
             [".", "APIRequestFailures", { stat = "Sum" }],
