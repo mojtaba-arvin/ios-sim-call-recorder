@@ -5,19 +5,19 @@
 ### Mainline and active PRs
 
 - Protected `main`: `e075faed7ae2c44a2d03a210e77be8d6e22468c9`.
-- Seven PRs are open: #349, #352, #354, #363, #370, #372 and #386.
+- Seven PRs are open: #349, #352, #354, #363, #370, #372 and #387.
 - Integration stack: #349 `12e4fe87a9fe5e810c740257b12619cbf8d4cdb1` → #352 `c3a00ea0cd0f6d4aac67edddbf06ee99275c6cc1` → #354 `7c7da373d755fb7965db097e6748df3ab64e9792` → #363 `f5aa56e78826cc5f393eecbcefc38174de1ff884` → #370 `375c7050cde490f38d0827097182b0c2fc6cdfb6` → #372 `a4a30e30a74f48b5cf7fdd6d7d119f411b1f7464`. All six branches are synchronized with their current parent and current main through two-parent merge commits; no force-push was used.
-- #386 is the documentation PR on `docs/issue-373-live-roadmap-reconciliation-v2`, head `current PR #386 head (see PR metadata)`, base `main`.
+- #387 is the documentation PR on `docs/issue-373-live-roadmap-reconciliation-v2`, head `current PR #387 head (see PR metadata)`, base `main`.
 - PR #346 merged at `9bd3da16556912665d61fcf593d1a6bc14568bb8`; PR #385 merged at `eb7130d06e822a38da5f896c731af00f264ceac4`; PR #376 merged at `e075faed7ae2c44a2d03a210e77be8d6e22468c9`. Their source refs are absent. PR #366 and #383 closed unmerged as superseded; #383's 2100-second image-load budget and 45-minute step bound are carried by #372.
 - The #372 branch fixes the CoreSimulator inventory timeout and aligns both CI guardrail tests with the 2100-second Docker image-load budget. Exact-head Release Preflight run #52228276354 is queued; the final Product E2E GH-001 request is pending dispatch/read-back.
-- Main Release Preflight #52180535078 completed successfully: all 11 jobs passed, including Swift Core and both iPhone 16 / iPhone 16 Pro simulator jobs. This validates the merged #346/#385 runner-path correction; the docs-only Ubuntu path proof is still pending #386's final check.
+- Main Release Preflight #52180535078 completed successfully: all 11 jobs passed, including Swift Core and both iPhone 16 / iPhone 16 Pro simulator jobs. This validates the merged #346/#385 runner-path correction; the docs-only Ubuntu path proof is still pending #387's final check.
 
 ### Required execution order
 
 1. Complete #372's exact-head Release Preflight and full GHif Product E2E. Resolve failures and rerun against the final exact head.
 2. Merge #372 → #370 → #363 → #354 → #352 into #349 in dependency order. Run exact-head Release Preflight and Product E2E on the consolidated #349 head.
 3. Do not merge high-risk parent #349 to main until an independent human reviewer completes security review #313. AI self-review is not a substitute.
-4. Complete final documentation validation for #386, merge it, then close Issue #373.
+4. Complete final documentation validation for #387, merge it, then close Issue #373.
 5. Retire superseded refs only after replacement content is proven and linked work is reconciled. Use Gateway GH-005 with exact branch/default SHAs, explicit disposition and read-after-delete verification. Issue #200's old branch inventory was updated; machine-maintained Issue #334 must not be edited manually.
 6. After mainline merge, close implementation Issues only when the merged main SHA and successful CI evidence confirm the change.
 
@@ -32,7 +32,7 @@ The current inventory is protected `main` plus 15 non-default refs:
 | `chore/issue-359` | `cec56fda6b13ca6b7f92b65b7f72e7a22927b008` | Superseded template candidate; GH-005 pending |
 | `chore/issue-365-bootstrap-update-9e297a267ea1` | `066ea75316873424fa54f745e14f106c8f46cd5f` | Superseded by #376; GH-005 pending |
 | `ci/issue-319-bound-voxpipe-image-loading` | `579bc3c8b5f7b5630295819afe4ee4903f80afcd` | Preserve until #349 merge and path audit |
-| `docs/issue-373-live-roadmap-reconciliation-v2` | `current PR #386 head (see PR metadata)` | Active #386 |
+| `docs/issue-373-live-roadmap-reconciliation-v2` | `current PR #387 head (see PR metadata)` | Active #387 |
 | `feat/issue-248-push-token-client-mainline` | `4b4d3d230bc966164e375d1b299d7fbbfacd1403` | Closed #315 source; preserve until replacement audit |
 | `feat/issue-248-push-token-client-mainline-reconciled` | `12e4fe87a9fe5e810c740257b12619cbf8d4cdb1` | Active #349 |
 | `fix/issue-299-otp-bridge-startup` | `c3a00ea0cd0f6d4aac67edddbf06ee99275c6cc1` | Active #352 |
