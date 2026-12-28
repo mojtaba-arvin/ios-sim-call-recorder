@@ -2,16 +2,36 @@
 
 **Status:** the repository contains a local SwiftUI audio-import/library companion and a separately implemented app-owned Twilio Conference backend. It is not a production-ready universal SIM-call recorder. This document is a current decision addendum to the [executable engineering roadmap](engineering/executable-product-roadmap.md) and [release blockers roadmap](release/next-execution-roadmap.md).
 
-## Live product reconciliation — 2026-12-19
+## Live product reconciliation — 2026-12-28
 
-This section is the current decision snapshot and supersedes the dated historical notes below.
+**Verified main:** `e075faed7ae2c44a2d03a210e77be8d6e22468c9`. The delivery remains a native iOS companion with a separately operated backend; no APNs/FCM delivery, OS notification permission, or native Phone.app audio capture is claimed.
 
-- **Primary product:** the offline-first local audio-import/library companion remains the releasable software baseline. User-mediated import, app-private library, playback, export/share, delete, retention and recovery are separate from all provider integrations. The app does not intercept Phone.app/SIM audio.
-- **Optional Ghif client:** auth/session/device, telemetry sender/queue, opt-in lifecycle, stable API pin and build configuration are merged (#278, #281, #284, #286, #287, #289, #290, #291 and #294). The current push-token client/logout lifecycle is in clean-history replacement PR #314 at `eb01d3011e3753f620c823d141ebb229a93e9cfe`; exact-head Release Preflight #50432881054 is queued and product E2E #50432881056 is pending. PR #292 was closed as superseded. This high-risk credential/session change requires independent human security review under #313. The client exposes API operations only; it does not obtain APNs/FCM tokens, request OS notification permission, deliver pushes or enable production telemetry. Ghif telemetry remains draft `1.0.0-draft.1`.
-- **Gateway workflow:** PR #311 is merged. Gateway GH-022 request #9154 succeeded for the target installation and required permissions. Actual GH-001 dispatch/run correlation remains open in #303.
-- **Distribution:** the shared unsigned iPhoneOS archive pipeline (#170) is complete. Signed App Store Connect/TestFlight operation (#168) is owner-operated and was closed by design; SibApp export/device installation (#218) and Sibche submission requirements (#219) were closed as optional publisher-operated acceptance. No signed IPA, TestFlight upload, marketplace approval or physical-device installation is claimed.
-- **Open work:** #248, #299, #303 and #313 are the active software/integration acceptance issues; #200 remains a deferred umbrella. #313 tracks the independent human review required for PR #314. #190, #149, #150, #127, #123, #122, #121, #48, #20, #18, #3 and #2 are separate deferred Remote Vault, backend security/operations, cloud/provider, market/carrier, physical SIM and accessory tracks.
-- **Release interpretation:** the deferred provider, cloud, carrier and physical-device tracks do not block the offline local companion's software baseline. They do block only the corresponding optional service, native-capture or publisher-acceptance claims. Do not collapse these into one generic “release blocked” status.
+### Current software delivery
+
+- **Native integration parent — PR #349:** head `12e4fe87a9fe5e810c740257b12619cbf8d4cdb1`, synchronized to current main with a two-parent merge commit. The parent contains the optional Ghif account/product-service adapter and push-token lifecycle work. Independent human security review #313 remains a hard gate before merge to main.
+- **Stacked validation children:** #352 `c3a00ea0cd0f6d4aac67edddbf06ee99275c6cc1` → #354 `7c7da373d755fb7965db097e6748df3ab64e9792` → #363 `f5aa56e78826cc5f393eecbcefc38174de1ff884` → #370 `375c7050cde490f38d0827097182b0c2fc6cdfb6` → #372 `a4a30e30a74f48b5cf7fdd6d7d119f411b1f7464`. Each child now includes its updated parent; final #372 Release Preflight and Product E2E are being run on the exact final head.
+- **Xcode/Swift Core runner correction — PR #346:** merged at `9bd3da16556912665d61fcf593d1a6bc14568bb8`. Main Release Preflight #52180535078 passed all 11 jobs, including Swift Core and both iPhone 16 / iPhone 16 Pro simulator jobs. Issue #381 still tracks the docs-only Ubuntu path proof from #386.
+- **Release Preflight timeouts — PR #385 / Issue #384:** merged at `eb7130d06e822a38da5f896c731af00f264ceac4`; Xcode simulator matrix timeout is 45 minutes and Swift Core timeout is 30 minutes. The merged mainline run passed.
+- **Bootstrap refresh — PR #376:** merged at `e075faed7ae2c44a2d03a210e77be8d6e22468c9`, delivering Bootstrap v1.1.3 while preserving the repository-owned branch validator, its tests and enforcement workflow. PR #366 is closed as superseded.
+- **VoxPipe image-load budget — Issue #382 / PR #383:** PR #383 closed unmerged after its bounded 2100-second image-load and 45-minute step timeout were carried into #372. Both old 1500-second assertions in the CI guardrail tests were corrected to 2100 seconds.
+
+### Merge and acceptance gates
+
+1. Complete final exact-head Release Preflight and GHif Product E2E on #372; fix any failures and rerun.
+2. Merge #372 → #370 → #363 → #354 → #352 into #349 in dependency order, preserving merge ancestry.
+3. Do not merge #349 to main until independent human security review #313 is recorded.
+4. Complete #386 documentation validation and merge; close #373 after the mainline documentation commit is verified.
+5. Keep the local-companion product boundary: no Phone.app/SIM audio-interception claim, and no CI/simulator evidence presented as physical, provider, legal or production acceptance.
+
+### Genuine external acceptance
+
+- **Independent security review:** #313 remains a real human-review gate for the push-token/session/device-token client. AI self-review is not a substitute.
+- **Physical-device validation:** #380 still requires a real iPhone to verify `FileProtectionType.complete`; #2, #3, #18 and #20 require physical SIM/Bluetooth/call-path evidence that a simulator cannot provide.
+- **Staging/production:** #121–#123 and #149–#150 still require provider credentials, billing/account access and live alert/secret-rotation validation.
+- **Market and provider evidence:** #48 and #127 require external pilot/customer and carrier/SIM validation.
+- **Remote Vault:** #190 remains deferred until the independently versioned Remote Vault contract/service is published.
+
+## Product separation
 
 ## Historical Ghif integration reconciliation — 2026-12-14
 
