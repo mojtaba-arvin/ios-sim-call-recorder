@@ -34,7 +34,6 @@ Old PRs #349/#352/#354/#363/#370/#372 were closed unmerged as superseded. All si
 | `main` | `a506c12df936f82f4fa0734c527ed9224d611014` | Protected default |
 | `ci/issue-319-bound-voxpipe-image-loading` | `579bc3c8b5f7b5630295819afe4ee4903f80afcd` | Historical source; retain until content is consolidated in default-base PR #388, then GH-005 exact per-path verify |
 | `feat/issue-248-push-token-client-mainline` | `4b4d3d230bc966164e375d1b299d7fbbfacd1403` | Older #315 source; retain until content is consolidated in default-base PR #388, then GH-005 exact per-path verify |
-
 | `feat/issue-248-push-token-client-mainline-v2` | `57b3ac4687ccc1dde04d0d55cdb6518e2cc3c05a` | Active PR #388 |
 | `fix/issue-299-otp-bridge-startup` | `1cf29af84de5efb3f2ee4f6b467493d05b8766aa` | Superseded #352 source; retain until content is consolidated in default-base PR #388, then GH-005 exact per-path verify |
 | `fix/issue-299-otp-bridge-startup-v2` | `bd7ffb7198b4a7cbd6bd6b252272dd7bb939a466` | Active PR #389 |
