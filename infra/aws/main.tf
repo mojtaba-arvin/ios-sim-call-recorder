@@ -1333,6 +1333,59 @@ resource "aws_cloudwatch_metric_alarm" "worker_reconciliation_required" {
   tags                = local.common_tags
 }
 
+# API admission events are emitted as standalone, identifier-free JSON.
+resource "aws_cloudwatch_log_metric_filter" "api_rate_limit_rejected" {
+  name           = "${local.name}-api-rate-limit-rejected"
+  log_group_name = aws_cloudwatch_log_group.api.name
+  pattern        = "{ $.event = \"api_rate_limit_rejected\" }"
+
+  metric_transformation {
+    name          = "APIRateLimitRejected"
+    namespace     = "${local.name}/API"
+    value         = "1"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_log_metric_filter" "api_rate_limit_unavailable" {
+  name           = "${local.name}-api-rate-limit-unavailable"
+  log_group_name = aws_cloudwatch_log_group.api.name
+  pattern        = "{ $.event = \"api_rate_limit_unavailable\" }"
+
+  metric_transformation {
+    name          = "APIRateLimitUnavailable"
+    namespace     = "${local.name}/API"
+    value         = "1"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_log_metric_filter" "api_authentication_rejected" {
+  name           = "${local.name}-api-authentication-rejected"
+  log_group_name = aws_cloudwatch_log_group.api.name
+  pattern        = "{ $.event = \"api_authentication_rejected\" }"
+
+  metric_transformation {
+    name          = "APIAuthenticationRejected"
+    namespace     = "${local.name}/API"
+    value         = "1"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_log_metric_filter" "api_request_failed" {
+  name           = "${local.name}-api-request-failed"
+  log_group_name = aws_cloudwatch_log_group.api.name
+  pattern        = "{ $.event = \"api_request_failed\" }"
+
+  metric_transformation {
+    name          = "APIRequestFailures"
+    namespace     = "${local.name}/API"
+    value         = "1"
+    default_value = 0
+  }
+}
+
 resource "aws_cloudwatch_dashboard" "operations" {
   dashboard_name = "${local.name}-operations"
   dashboard_body = jsonencode({
@@ -1416,6 +1469,24 @@ resource "aws_cloudwatch_dashboard" "operations" {
             ["${local.name}/Retention", "RetentionCycleFailures", { stat = "Sum" }],
             [".", "RetentionDeleteRetries", { stat = "Sum" }],
             [".", "RetentionCycleCompleted", { stat = "Sum" }],
+          ]
+        }
+      },
+      {
+        type   = "metric"
+        x      = 0
+        y      = 18
+        width  = 24
+        height = 6
+        properties = {
+          title  = "API admission and failures"
+          region = var.region
+          period = 300
+          metrics = [
+            ["${local.name}/API", "APIRateLimitRejected", { stat = "Sum" }],
+            [".", "APIRateLimitUnavailable", { stat = "Sum" }],
+            [".", "APIAuthenticationRejected", { stat = "Sum" }],
+            [".", "APIRequestFailures", { stat = "Sum" }],
           ]
         }
       }
@@ -1653,6 +1724,38 @@ resource "aws_cloudwatch_metric_alarm" "recording_ingestion_retries" {
   threshold           = 5
   treat_missing_data  = "notBreaching"
   alarm_description   = "Five or more recording ingestion retries were scheduled in fifteen minutes; inspect sanitized exception-type categories and durable retry state."
+  alarm_actions       = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  ok_actions          = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  tags                = local.common_tags
+}
+
+resource "aws_cloudwatch_metric_alarm" "api_rate_limit_unavailable" {
+  alarm_name          = "${local.name}-api-rate-limit-unavailable"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  evaluation_periods  = 1
+  metric_name         = "APIRateLimitUnavailable"
+  namespace           = "${local.name}/API"
+  period              = 300
+  statistic           = "Sum"
+  threshold           = 1
+  treat_missing_data  = "notBreaching"
+  alarm_description   = "The API could not make an authoritative tenant rate-limit decision."
+  alarm_actions       = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  ok_actions          = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
+  tags                = local.common_tags
+}
+
+resource "aws_cloudwatch_metric_alarm" "api_request_failures" {
+  alarm_name          = "${local.name}-api-request-failures"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  evaluation_periods  = 1
+  metric_name         = "APIRequestFailures"
+  namespace           = "${local.name}/API"
+  period              = 300
+  statistic           = "Sum"
+  threshold           = 5
+  treat_missing_data  = "notBreaching"
+  alarm_description   = "Five or more sanitized API internal-error events occurred in five minutes."
   alarm_actions       = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
   ok_actions          = var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]
   tags                = local.common_tags
