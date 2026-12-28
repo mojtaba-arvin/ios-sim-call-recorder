@@ -8,4 +8,5 @@
 - Consent must be represented by verifiable evidence from a trusted component; a caller-controlled non-empty string or boolean is not proof.
 - A failed or ambiguous consent check must fail closed.
 - Retention defaults to user control; deletion behavior and recovery implications must be documented.
+- Telemetry is off by default and requires explicit opt-in; opt-out must stop delivery and discard queued events, and every later opt-in must purge pre-consent events before enabling delivery. If purge cannot be confirmed, fail closed.
 - Security reviews must cover backups, staging files, crash reports, analytics and third-party processors.
