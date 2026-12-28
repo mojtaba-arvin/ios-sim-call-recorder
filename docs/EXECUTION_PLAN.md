@@ -253,3 +253,10 @@ Do not add more recording features until the real capture pathway and initial bu
 - PR #99 and #100 were recreated from this new main tip because D-EXEC-011 requires fresh-base PRs and exact-head CI after each mainline merge. The earlier PR heads are not eligible for merge.
 - PR #99 contains the decision log and runbook updates; PR #100 contains optional CloudWatch metrics/alarms gated behind `enable_live_twilio`. Neither change proves AWS provisioning, notifications, live Twilio acceptance, or physical capture.
 - Keep `TWILIO_ENABLED=false` and release BLOCKED. Engineering completion is not operational/product acceptance.
+
+
+## Swift Core runner post-merge verification — 2026-12-27
+
+PR #346 merged to `main` as `9bd3da16556912665d61fcf593d1a6bc14568bb8`, with parent `db09e4170e001c0addf4c4207207f3f6fbd01227`. Its exact-head Release Preflight run [#52151380294](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/52151380294) completed successfully on `b1ae57a1793e2a71d86cc4ee66e50d3c19ca965b`; all 11 jobs passed, including `swift-core`, both iPhone simulator jobs, repository policy, PostgreSQL 16/17, Terraform validation and audio analysis.
+
+The merged workflow preserves the stable `swift-core` check name and selects `macos-15` when Swift source changes; non-Swift changes retain the same required check on `ubuntu-latest` and execute the explicit no-op step. This documentation-only PR is the post-merge Ubuntu-path probe required by Issue #381. Its exact-head workflow result must be read back before that path is marked verified. The independent Swift-changing integration-stack proof remains outstanding; no physical-device or runtime acceptance is implied by either CI path.
