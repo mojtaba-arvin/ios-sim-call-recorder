@@ -2,26 +2,26 @@
 
 **Status:** the repository contains a local SwiftUI audio-import/library companion and a separately implemented app-owned Twilio Conference backend. It is not a production-ready universal SIM-call recorder. This document is a current decision addendum to the [executable engineering roadmap](engineering/executable-product-roadmap.md) and [release blockers roadmap](release/next-execution-roadmap.md).
 
-## Live product reconciliation — 2026-12-27
+## Live product reconciliation — 2026-12-28
 
-**Verified main:** `db09e4170e001c0addf4c4207207f3f6fbd01227`. The current delivery is still a native iOS companion with a separately operated backend; no APNs/FCM delivery, OS notification permission, or native Phone.app audio capture is claimed.
+**Verified main:** `e075faed7ae2c44a2d03a210e77be8d6e22468c9`. The delivery remains a native iOS companion with a separately operated backend; no APNs/FCM delivery, OS notification permission, or native Phone.app audio capture is claimed.
 
 ### Current software delivery
 
-- **Swift Core runner correction — PR #346:** two-file CI change, Draft, synchronized to current main at `b1ae57a1793e2a71d86cc4ee66e50d3c19ca965b`. Exact-head Release Preflight is running. The old dependency on Bootstrap PR #366 was invalid; #376 does not own `release-preflight.yml`. Post-merge macOS/Ubuntu path evidence is tracked separately in #381.
-- **Bootstrap refresh — PR #376:** Bootstrap v1.1.3 source transaction, head `f8ae80dfbff5e894b9afd230833974712048f2a1`; branch-name enforcement and Bootstrap adoption checks pass. Auto Merge is enabled and waiting on exact-head Release Preflight. The target-owned branch validator, its tests, and `branch-name-enforcement.yml` are explicitly preserved as `repository-owned`; local `cancel-in-progress: true` remains intact. PR #366 is closed as superseded.
-- **Roadmap reconciliation — PR #374:** documentation branch is synchronized with main; its content is being refreshed against this live state.
-- **Release Preflight timeouts — PR #385 / Issue #384:** Xcode simulator matrix timeout is 45 minutes and Swift Core timeout is 30 minutes; both targets, stable check names and fail-fast behavior are preserved. Exact-head real PR-event run #52152282948 is validating the new limits.
-- **VoxPipe image-load budget — PR #383 / Issue #382:** the parent branch is updated to a 35-minute bounded Docker load and 45-minute step timeout; the final #372 branch carries the same values. Provenance, checksums, image IDs and OCI labels remain mandatory. Exact-head Preflight for #383 is dispatched through Gateway GH-001 request #18138.
-- **Native integration stack:** parent PR #349 is at `a610f4a4b841285a91db51fd0e4fc89a41e0de08`; child stack #352 → #354 → #363 → #370 → #372 is synchronized to it. The current #372 head is `bcfca73ed664d7dc980a0ce29baa5857d8a86d01`. The exact stack must be re-synchronized after #346/#376 merge before final validation.
-- **Telemetry test corrections:** #379 changes the fixture to contract-valid `launch_source: other`; #380 distinguishes Simulator-visible backup-exclusion checks from physical-device-only Data Protection metadata. Production file protection is unchanged.
+- **Native integration parent — PR #349:** head `12e4fe87a9fe5e810c740257b12619cbf8d4cdb1`, synchronized to current main with a two-parent merge commit. The parent contains the optional Ghif account/product-service adapter and push-token lifecycle work. Independent human security review #313 remains a hard gate before merge to main.
+- **Stacked validation children:** #352 `c3a00ea0cd0f6d4aac67edddbf06ee99275c6cc1` → #354 `7c7da373d755fb7965db097e6748df3ab64e9792` → #363 `f5aa56e78826cc5f393eecbcefc38174de1ff884` → #370 `375c7050cde490f38d0827097182b0c2fc6cdfb6` → #372 `a4a30e30a74f48b5cf7fdd6d7d119f411b1f7464`. Each child now includes its updated parent; final #372 Release Preflight and Product E2E are being run on the exact final head.
+- **Xcode/Swift Core runner correction — PR #346:** merged at `9bd3da16556912665d61fcf593d1a6bc14568bb8`. Main Release Preflight #52180535078 passed all 11 jobs, including Swift Core and both iPhone 16 / iPhone 16 Pro simulator jobs. Issue #381 still tracks the docs-only Ubuntu path proof from #374.
+- **Release Preflight timeouts — PR #385 / Issue #384:** merged at `eb7130d06e822a38da5f896c731af00f264ceac4`; Xcode simulator matrix timeout is 45 minutes and Swift Core timeout is 30 minutes. The merged mainline run passed.
+- **Bootstrap refresh — PR #376:** merged at `e075faed7ae2c44a2d03a210e77be8d6e22468c9`, delivering Bootstrap v1.1.3 while preserving the repository-owned branch validator, its tests and enforcement workflow. PR #366 is closed as superseded.
+- **VoxPipe image-load budget — Issue #382 / PR #383:** PR #383 closed unmerged after its bounded 2100-second image-load and 45-minute step timeout were carried into #372. Both old 1500-second assertions in the CI guardrail tests were corrected to 2100 seconds.
 
 ### Merge and acceptance gates
 
-1. Complete exact-head Release Preflight for #346 and #376; merge those independent low-risk PRs through Auto Merge.
-2. Refresh #374 documentation against the resulting main, then refresh #349 and its complete stack through Gateway GH-020.
-3. Dispatch exact-head Release Preflight and the full GHif Product E2E on final #372 through qualified Gateway GH-001. A Product E2E run on #349 is only an intermediate run, not final stack acceptance.
-4. Merge the child stack into #349 only after final Product E2E passes. Do not merge #349 to main until an independent human security reviewer records a review under #313.
+1. Complete final exact-head Release Preflight and GHif Product E2E on #372; fix any failures and rerun.
+2. Merge #372 → #370 → #363 → #354 → #352 into #349 in dependency order, preserving merge ancestry.
+3. Do not merge #349 to main until independent human security review #313 is recorded.
+4. Complete #374 documentation validation and merge; close #373 after the mainline documentation commit is verified.
+5. Keep the local-companion product boundary: no Phone.app/SIM audio-interception claim, and no CI/simulator evidence presented as physical, provider, legal or production acceptance.
 
 ### Genuine external acceptance
 
@@ -30,8 +30,6 @@
 - **Staging/production:** #121–#123 and #149–#150 still require provider credentials, billing/account access and live alert/secret-rotation validation.
 - **Market and provider evidence:** #48 and #127 require external pilot/customer and carrier/SIM validation.
 - **Remote Vault:** #190 remains deferred until the independently versioned Remote Vault contract/service is published.
-
-The live branch inventory currently contains 19 refs (main plus 18 non-default); superseded refs are retained until their replacement content is merged and Gateway GH-005 can verify safe deletion.
 
 ## Product separation
 
