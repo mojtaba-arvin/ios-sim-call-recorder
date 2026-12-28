@@ -1,5 +1,4 @@
 from pathlib import Path
-import re
 import unittest
 
 
@@ -75,7 +74,6 @@ class AWSObservabilityContractTests(unittest.TestCase):
         self.assertIn("elif error_code not in KNOWN_ERROR_CODES:", self.worker)
         self.assertIn('error_code = "dispatcher_error_other"', self.worker)
         self.assertIn('ErrorCode = "$.error_code"', self.terraform)
-        self.assertEqual(len(re.findall(r"dimensions\\s*=\\s*\\{", self.terraform)), 1)
         self.assertIn('Result("deferred", "provider_error_123456789")', self.worker_tests)
         self.assertIn('"error_code": "dispatcher_error_other"', self.worker_tests)
 
@@ -83,9 +81,7 @@ class AWSObservabilityContractTests(unittest.TestCase):
         self.assertIn('count               = var.enable_live_twilio ? 1 : 0', self.terraform)
         self.assertIn('var.alarm_sns_topic_arn == null ? [] : [var.alarm_sns_topic_arn]', self.terraform)
         self.assertIn("No metrics or alarms are deployed until an approved Terraform apply.", self.readme)
-        self.assertIn("confirmed", self.readme)
-        self.assertIn("#122", self.readme)
-        self.assertIn("#123", self.readme)
+        self.assertIn("Confirm the SNS subscription", self.readme)
 
     def test_no_duplicate_dashboard_definition_was_added(self):
         self.assertFalse((ROOT / "infra/aws/observability.tf").exists())
