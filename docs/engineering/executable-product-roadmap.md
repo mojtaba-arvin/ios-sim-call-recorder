@@ -32,21 +32,21 @@ Old PRs #349/#352/#354/#363/#370/#372 were closed unmerged as superseded. All si
 | Branch | Exact head | Disposition |
 |---|---|---|
 | `main` | `a506c12df936f82f4fa0734c527ed9224d611014` | Protected default |
-| `ci/issue-319-bound-voxpipe-image-loading` | `579bc3c8b5f7b5630295819afe4ee4903f80afcd` | Historical source; retain until parent #388 reaches main |
-| `feat/issue-248-push-token-client-mainline` | `4b4d3d230bc966164e375d1b299d7fbbfacd1403` | Older #315 source; retain until parent #388 reaches main |
+| `ci/issue-319-bound-voxpipe-image-loading` | `579bc3c8b5f7b5630295819afe4ee4903f80afcd` | Historical source; retain until content is consolidated in default-base PR #388, then GH-005 exact per-path verify |
+| `feat/issue-248-push-token-client-mainline` | `4b4d3d230bc966164e375d1b299d7fbbfacd1403` | Older #315 source; retain until content is consolidated in default-base PR #388, then GH-005 exact per-path verify |
 
 | `feat/issue-248-push-token-client-mainline-v2` | `57b3ac4687ccc1dde04d0d55cdb6518e2cc3c05a` | Active PR #388 |
-| `fix/issue-299-otp-bridge-startup` | `1cf29af84de5efb3f2ee4f6b467493d05b8766aa` | Superseded #352 source; retain until replacement reaches main |
+| `fix/issue-299-otp-bridge-startup` | `1cf29af84de5efb3f2ee4f6b467493d05b8766aa` | Superseded #352 source; retain until content is consolidated in default-base PR #388, then GH-005 exact per-path verify |
 | `fix/issue-299-otp-bridge-startup-v2` | `bd7ffb7198b4a7cbd6bd6b252272dd7bb939a466` | Active PR #389 |
-| `fix/issue-318-docker-daemon-boundary-diagnostics` | `8638b8a0797bcac7f3fd0add0d909532ce621a3f` | Historical source; retain until parent #388 reaches main |
-| `fix/issue-353-xctest-main-actor` | `dc7707efa41a4f02039e4d373a85c9cd8fb7ab1b` | Superseded #354 source; retain until replacement reaches main |
+| `fix/issue-318-docker-daemon-boundary-diagnostics` | `8638b8a0797bcac7f3fd0add0d909532ce621a3f` | Historical source; retain until content is consolidated in default-base PR #388, then GH-005 exact per-path verify |
+| `fix/issue-353-xctest-main-actor` | `dc7707efa41a4f02039e4d373a85c9cd8fb7ab1b` | Superseded #354 source; retain until content is consolidated in default-base PR #388, then GH-005 exact per-path verify |
 | `fix/issue-353-xctest-main-actor-v2` | `5a4505e8f7db428604e770fa2929290c88787649` | Active PR #390 |
 | `fix/issue-361-resolve-ios-simulator-destination` | `65922bdf75564836ed24e90071db136dd5709699` | Historical source; retain until replacement reaches main |
-| `fix/issue-361-xcode-valid-simulator-stacked` | `c2b0e12af0b229f1aed22ed8f3c81cbaf68ff1c6` | Superseded #363 source; retain until replacement reaches main |
+| `fix/issue-361-xcode-valid-simulator-stacked` | `c2b0e12af0b229f1aed22ed8f3c81cbaf68ff1c6` | Superseded #363 source; retain until content is consolidated in default-base PR #388, then GH-005 exact per-path verify |
 | `fix/issue-361-xcode-valid-simulator-stacked-v2` | `3bde10461db6bd03452553911b51d74f962e3780` | Active PR #391 |
-| `fix/issue-369-reuse-verified-python-image` | `a140587358f1520d03765b25b2aaccbea05079b1` | Superseded #370 source; retain until replacement reaches main |
+| `fix/issue-369-reuse-verified-python-image` | `a140587358f1520d03765b25b2aaccbea05079b1` | Superseded #370 source; retain until content is consolidated in default-base PR #388, then GH-005 exact per-path verify |
 | `fix/issue-369-reuse-verified-python-image-v2` | `79de8ed625c996818925ea36951dbeeb14bc5fe0` | Active PR #392 |
-| `fix/issue-371-bound-simctl-inventory-timeout` | `45844b7cace9ccf906877d106d4a3cbcddce4eb2` | Superseded #372 source; retain until replacement reaches main |
+| `fix/issue-371-bound-simctl-inventory-timeout` | `45844b7cace9ccf906877d106d4a3cbcddce4eb2` | Superseded #372 source; retain until content is consolidated in default-base PR #388, then GH-005 exact per-path verify |
 | `fix/issue-371-bound-simctl-inventory-timeout-v2` | `a73edd6d3adb38feb8d2b0d2bf2bd314d8c3e5e3` | Active PR #393 |
 | `fix/issue-397-surface-pending-upload-cleanup` | `ffd003d1eec6c806ce863319df893a4b9ae4a143` | Active PR #398 |
 | `fix/issue-382-extend-voxpipe-image-load-timeout` | `35169c8e386aac80d28c8be8c2735aa6a557867f` | Historical source; retain until replacement reaches main |
