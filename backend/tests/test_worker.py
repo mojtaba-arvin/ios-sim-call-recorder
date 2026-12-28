@@ -120,11 +120,12 @@ class WorkerTests(unittest.TestCase):
             Result("deferred", "twilio_temporarily_unavailable"),
             Result("reconciliation_required", "provider_outcome_unknown"),
             Result("deferred", "invalid code\\nwith injected text"),
+            Result("deferred", "provider_error_123456789"),
         ])
         worker = SupervisedOutboxWorker(
             dispatcher=dispatcher,
             worker_id="worker-private-hostname",
-            batch_size=4,
+            batch_size=5,
         )
         with self.assertLogs("bridge.worker", level="INFO") as captured:
             worker.run_once()
@@ -132,6 +133,7 @@ class WorkerTests(unittest.TestCase):
         categories = [event for event in events if event.get("event") == "worker_error_category"]
         self.assertEqual(categories, [
             {"event": "worker_error_category", "error_code": "dispatcher_error_code_invalid", "count": 1},
+            {"event": "worker_error_category", "error_code": "dispatcher_error_other", "count": 1},
             {"event": "worker_error_category", "error_code": "provider_outcome_unknown", "count": 1},
             {"event": "worker_error_category", "error_code": "twilio_temporarily_unavailable", "count": 2},
         ])
