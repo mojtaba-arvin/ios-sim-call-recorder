@@ -19,6 +19,27 @@ final class AudioVaultAcceptanceUITests: XCTestCase {
         app.descendants(matching: .any).matching(identifier: "library.recordingSummary")
     }
 
+    private func waitForAccessibilityLabel(
+        _ label: String,
+        on element: XCUIElement,
+        timeout: TimeInterval = 5,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let expectation = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label == %@", label),
+            object: element
+        )
+        let result = XCTWaiter.wait(for: [expectation], timeout: timeout)
+        XCTAssertEqual(
+            result,
+            .completed,
+            "Expected accessibility label to become \\(label)",
+            file: file,
+            line: line
+        )
+    }
+
     func testInitialLibraryExposesAccessibleImportAndStatus() {
         launch()
         let importButton = app.buttons["library.importButton"]
@@ -115,20 +136,15 @@ final class AudioVaultAcceptanceUITests: XCTestCase {
 
         let playbackToggle = app.buttons["library.playbackToggleButton"]
         XCTAssertTrue(playbackToggle.waitForExistence(timeout: 5))
-        let pausePredicate = NSPredicate(format: "label == %@", "Pause playback")
-        expectation(for: pausePredicate, evaluatedWith: playbackToggle)
-        waitForExpectations(timeout: 5)
+        waitForAccessibilityLabel("Pause playback", on: playbackToggle)
 
         // Pause immediately: the seeded clip is intentionally short, and extra
         // accessibility-tree queries here can consume most of its playback time.
         playbackToggle.tap()
-        let resumePredicate = NSPredicate(format: "label == %@", "Resume playback")
-        expectation(for: resumePredicate, evaluatedWith: playbackToggle)
-        waitForExpectations(timeout: 5)
+        waitForAccessibilityLabel("Resume playback", on: playbackToggle)
 
         playbackToggle.tap()
-        expectation(for: pausePredicate, evaluatedWith: playbackToggle)
-        waitForExpectations(timeout: 5)
+        waitForAccessibilityLabel("Pause playback", on: playbackToggle)
 
         let status = app.descendants(matching: .any)
             .matching(identifier: "library.status").firstMatch
