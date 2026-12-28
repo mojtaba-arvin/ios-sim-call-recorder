@@ -6,7 +6,7 @@
 
 ### Consolidated integration state
 
-PR #398 is the full-stack main-targeted review/merge target at `fefdff3ad2861fd29ff5a94d2ac20dec62d0281f`, based on current main `f16d34c465ead7c9ac9fb5b254b8a72fb44c06a1` (36 commits ahead, zero behind; 49 files). Its history contains the implementation commits from supporting PRs #388–#393, pending-upload cleanup #397 and playback acceptance #399. Do not merge the supporting PRs separately while #398 is the consolidated target.
+PR #398 is the full-stack main-targeted review/merge target at `401aacb051c911debf8b8222765af9b7d6a27607`, based on protected main `92cb8f2394e80b00fde0d23001c6a0a68c76f174` (38 commits ahead, zero behind; 50 files, +6,579 / -311). Its history contains the implementation commits from supporting PRs #388–#393, pending-upload cleanup #397, playback acceptance #399 and the bounded/observable Simulator E2E runner. Do not merge the supporting PRs separately while #398 is the consolidated target.
 
 - #388: push-token/session integration parent.
 - #389: OTP bridge diagnostics.
@@ -19,27 +19,27 @@ PR #398 is the full-stack main-targeted review/merge target at `fefdff3ad2861fd2
 
 ### Current exact-head CI
 
-- PR #398 Release Preflight #52344982756: non-Xcode checks passed; Swift Core/simulator jobs remain running or queued.
-- PR #398 Product E2E #52344982760: pinned image build and guardrail tests passed; live iOS E2E is running. The previous run #52306266344 failed with OTP bridge HTTP 503 amid PostgreSQL recovery, MinIO drive I/O failures and Docker Desktop daemon broken-pipe diagnostics while Simulator was booted during Docker/backend startup. The current head defers Simulator boot until the post-readiness test step; this mitigation is still being validated.
+- PR #398 Release Preflight #52355525621 is queued on synchronized head `401aacb051c911debf8b8222765af9b7d6a27607`; no final pass is claimed.
+- PR #398 Product E2E #52355525686 is in progress on the synchronized head. Previous run #52344982760 was cancelled after more than 45 minutes without a step transition in the native Simulator test. The replacement runner adds explicit post-backend Simulator boot (180s bound), a 30-minute xcodebuild process-group timeout and live sanitized log streaming. No Product E2E pass is claimed.
 - PR #388 supporting Release Preflight #52314469415 has non-Xcode checks passed and Xcode jobs queued; Product E2E #52314469437 image build passed and live job queued. These are not final consolidated acceptance.
 - Main post-PR #401 Release Preflight #52311634206 passed all 11 applicable jobs.
 - PR #396 previous head passed Release Preflight #52315832031 and branch-name enforcement #52315487989; this documentation refresh requires new exact-head checks.
 
 ### Required execution order
 
-1. Finish refreshed documentation PR #396 exact-head checks and merge the docs-only change. This advances main, so synchronize #398 through Gateway GH-020 and rerun its exact-head Release Preflight and Product E2E.
-2. Complete Product E2E and Release Preflight on the synchronized consolidated PR #398 head.
+1. Documentation PR #396 is merged at main `92cb8f2394e80b00fde0d23001c6a0a68c76f174`; PR #398 has been synchronized through Gateway GH-020 request #18809 and is now at `401aacb051c911debf8b8222765af9b7d6a27607` with `behind_by=0`.
+2. Complete exact-head Release Preflight and Product E2E on the synchronized consolidated PR #398 head; resolve failures and rerun after any change.
 3. Obtain independent human security review #313 on the exact final #398 diff. CODEOWNERS currently names only @mojtaba-arvin and no different authorized reviewer is recorded; AI self-review and CI are not substitutes. Keep Auto Merge disabled.
 4. After the review and exact-head checks pass, merge #398 once to protected main. Verify the merged SHA, then close/verify supporting PRs #388–#393 and implementation Issues #248/#299/#353/#361/#364/#369/#371/#379/#382/#397/#399 against main.
 5. Use Gateway GH-005 to retire every remaining non-default ref only after exact path/type/mode/blob preservation or an explicitly evidenced archive/discard disposition; verify read-after-delete HTTP 404.
 
 ### Gateway and branch lifecycle
 
-Gateway GH-022 verified `contents:write` and `pull_requests:write` on the target App installation. Gateway GH-020 request #18749 synchronized PR #398 from `f50bec585b6d32d0dd230b51a1a9262e0b4890e4` to main `f16d34c465ead7c9ac9fb5b254b8a72fb44c06a1`, with `behind_by=0`. The temporary `allow-automation-commits` label was removed after the operation.
+Gateway GH-022 verified the target App installation's write permissions. GH-020 request #18749 synchronized PR #398 to prior main `f16d34c465ead7c9ac9fb5b254b8a72fb44c06a1`; after docs PR #396 advanced main, GH-020 request #18809 synchronized it from `a62ca221310d7ed21f9e5a91f7ba46f6ce7491ce` to `92cb8f2394e80b00fde0d23001c6a0a68c76f174`, verifying head `401aacb051c911debf8b8222765af9b7d6a27607` and `behind_by=0`. The Gateway App commit is permitted only while the PR body marker and `allow-automation-commits` label are both present; keep the label until #398 merges or the sync commit is removed.
 
 Gateway GH-005 attempted to retire `fix/issue-318-docker-daemon-boundary-diagnostics`, but rejected deletion because its unique changed paths were not proven byte-identical on protected main. No branch was deleted. Gateway GH-007 created and read back archive tag `archive/issue-318-docker-daemon-boundary-diagnostics` at exact branch commit `8638b8a0797bcac7f3fd0add0d909532ce621a3f`; retain the source branch until the consolidated merge and a fresh GH-005 proof.
 
-The live branch inventory contains 22 refs: protected main, 20 other non-default refs, and the documentation source branch for PR #396. Three temporary Issue #399 branches belong to closed duplicate PRs #404–#406; retain them until #398 merges, then retire them through Gateway. See the [executable product roadmap](../engineering/executable-product-roadmap.md) for exact branch names and SHAs.
+The live branch inventory contains 18 refs: protected main plus 17 non-default refs. All three temporary Issue #399 test branches from closed duplicate PRs #404–#406 have been deleted through Gateway GH-005 and verified with read-after-delete HTTP 404. See the [executable product roadmap](../engineering/executable-product-roadmap.md) for exact remaining branch names and SHAs.
 
 ### Genuine external acceptance
 

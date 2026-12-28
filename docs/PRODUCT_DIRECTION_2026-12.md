@@ -6,10 +6,10 @@
 
 ### Current software integration
 
-- PR #398 is the consolidated main-targeted full-stack review/merge target at `fefdff3ad2861fd29ff5a94d2ac20dec62d0281f`, based on current main `f16d34c465ead7c9ac9fb5b254b8a72fb44c06a1` (36 commits ahead, zero behind; 49 files). It contains the implementation histories from supporting PRs #388–#393, pending-upload cleanup #397 and deterministic playback acceptance #399. The supporting PRs are not to be merged separately while #398 is the final integration target.
-- PR #398 exact-head Release Preflight #52344982756 and Product E2E #52344982760 are still running. The new E2E head defers Simulator boot until after backend readiness to reduce overlap with Docker startup; the earlier HTTP 503/MinIO/PostgreSQL failure is not counted as a pass.
-- PR #396 is documentation-only and is being refreshed to reflect the live consolidated PR and branch inventory; its prior exact-head checks passed, and the refreshed head must be revalidated.
-- The playback pause fix for Issue #399 is already in #398 via PR #400; the duplicate PR #406 was closed without merging.
+- PR #398 is the consolidated main-targeted full-stack review/merge target at `401aacb051c911debf8b8222765af9b7d6a27607`, based on protected main `92cb8f2394e80b00fde0d23001c6a0a68c76f174` (38 commits ahead, zero behind; 50 files, +6,579 / -311). It contains the implementation histories from supporting PRs #388–#393, pending-upload cleanup #397, deterministic playback acceptance #399 and the bounded/observable Simulator E2E runner.
+- PR #398 Release Preflight #52355525621 is queued and Product E2E #52355525686 is in progress on the synchronized head. The prior Product E2E run #52344982760 was cancelled after a 45-minute Simulator-test stall; the replacement runner explicitly boots the Simulator after backend readiness, bounds xcodebuild to 30 minutes and streams sanitized logs. No final E2E pass is claimed.
+- Documentation PR #396 merged to main at `92cb8f2394e80b00fde0d23001c6a0a68c76f174`; its live roadmap and branch inventory are being reconciled with the final three Gateway GH-005 branch deletions.
+- The playback pause fix for Issue #399 is already in #398 via PR #400. Temporary duplicate branches from closed PRs #404–#406 have all been deleted through Gateway GH-005 and verified with HTTP 404; the repository now has 18 refs total (main plus 17 non-default).
 
 ### Merge and security gate
 

@@ -8,10 +8,10 @@
 
 PR #398 is the current **single main-targeted full-stack integration/review PR**:
 
-- Head: `fefdff3ad2861fd29ff5a94d2ac20dec62d0281f`
-- Base: protected `main` at `f16d34c465ead7c9ac9fb5b254b8a72fb44c06a1`
-- Compare: 36 commits ahead, 0 behind; 49 changed files (+6,404 / -297).
-- Its commit history contains the replacement implementation commits from PRs #388–#393, plus the pending-upload cleanup work in #397 and the deterministic playback test fix from PR #400 / Issue #399.
+- Head: `401aacb051c911debf8b8222765af9b7d6a27607`
+- Base: protected `main` at `92cb8f2394e80b00fde0d23001c6a0a68c76f174`
+- Compare: 38 commits ahead, 0 behind; 50 changed files (+6,579 / -311).
+- Its commit history contains the replacement implementation commits from PRs #388–#393, pending-upload cleanup #397, the deterministic playback fix from PR #400 / Issue #399, and the bounded/observable Simulator E2E runner.
 - Do not merge the intermediate #388–#393 PRs separately while #398 is the consolidated mainline target. After #398 is reviewed and merged, verify their final states and close any now-redundant PRs.
 
 ### Supporting implementation PRs
@@ -29,10 +29,10 @@ PR #398 is the current **single main-targeted full-stack integration/review PR**
 
 ### Exact-head CI and Product E2E evidence
 
-- **PR #398 Release Preflight #52344982756:** non-Xcode checks have passed; Swift Core and simulator checks are still running/queued. Do not treat the run as complete.
-- **PR #398 Product E2E #52344982760:** pinned VoxPipe image build passed; the live iOS job is in progress. Guardrail tests, including the deferred-simulator-boot ordering test, passed.
+- **PR #398 Release Preflight #52355525621:** queued on synchronized head `401aacb051c911debf8b8222765af9b7d6a27607`; no final preflight pass is claimed yet.
+- **PR #398 Product E2E #52355525686:** in progress on the synchronized head. The previous run #52344982760 was cancelled after remaining in the native Simulator test for more than 45 minutes without a step transition; the replacement runner now performs an explicit post-backend Simulator boot (180s bound), applies a 30-minute xcodebuild process-group timeout, and streams only sanitized logs. No Product E2E pass is claimed yet.
 - The previous Product E2E run #52306266344 failed with an OTP bridge HTTP 503. Sanitized diagnostics showed PostgreSQL recovery, MinIO drive I/O failures and Docker Desktop daemon broken-pipe errors while the Simulator was booted throughout the long Docker image/backend startup window. This is an infrastructure-contention signal, not proof of an app-code regression.
-- The new #398 head keeps native build/test compilation before Docker startup but sets `GHIF_PRODUCT_E2E_BOOT_SIMULATOR=false`; Simulator boot is deferred until `xcodebuild test-without-building`, after backend readiness. This is a mitigation under validation, not a claimed pass.
+- The new #398 head keeps native build/test compilation before Docker startup and boots the selected Simulator explicitly only after backend readiness. The runner now bounds Simulator boot and xcodebuild and streams sanitized diagnostics; this is under exact-head validation, not a claimed pass.
 - **PR #388:** Release Preflight #52314469415 has non-Xcode checks passed and Xcode checks queued; Product E2E #52314469437 has image build passed and live iOS E2E queued. These are supporting-branch results, not final consolidated acceptance.
 - **PR #401:** merged to main; post-merge Release Preflight #52311634206 is green.
 - **PR #396:** previous head passed Release Preflight #52315832031 and branch-name enforcement #52315487989. This documentation refresh changes its head, so rerun its exact-head checks before merge.
@@ -50,12 +50,13 @@ PR #396 is documentation-only and can merge after its refreshed exact-head check
 ### Gateway operations and branch lifecycle
 
 - Gateway GH-022 verified the target App installation for `contents:write` and `pull_requests:write`.
-- Gateway GH-020 request #18749 synchronized PR #398 from prior head `f50bec585b6d32d0dd230b51a1a9262e0b4890e4` to current main `f16d34c465ead7c9ac9fb5b254b8a72fb44c06a1`; read-back reported `behind_by=0`. The required `allow-automation-commits` label was temporary and removed after the successful sync.
+- Gateway GH-020 request #18749 synchronized PR #398 to prior main `f16d34c465ead7c9ac9fb5b254b8a72fb44c06a1`. After docs PR #396 advanced main, GH-020 request #18809 synchronized PR #398 from `a62ca221310d7ed21f9e5a91f7ba46f6ce7491ce` to current main `92cb8f2394e80b00fde0d23001c6a0a68c76f174`; read-back verified head `401aacb051c911debf8b8222765af9b7d6a27607`, `behind_by=0`. The Gateway App sync commit is allowed by `COMMIT_IDENTITY.md` only while the PR body marker and `allow-automation-commits` label are both present. The label was re-added after CI exposed this requirement and must remain until #398 merges or the sync commit is removed.
+- Gateway GH-005 requests #18767, #18768 and #18799 retired the three temporary Issue #399 test branches from closed PRs #404–#406. Each deletion returned HTTP 204 and read-after-delete returned 404; all playback acceptance behavior remains in consolidated PR #398 via PR #400.
 - Gateway GH-005 attempted to retire `fix/issue-318-docker-daemon-boundary-diagnostics` using open replacement PR #388, but rejected deletion because unique changed paths were not proven byte-identical on protected main. No branch was deleted. Gateway GH-007 created and read back annotated archive tag `archive/issue-318-docker-daemon-boundary-diagnostics` (tag-object SHA `18fd6ca32271ae3493fbdab79224fd8fece64e67`) pointing to the exact branch commit `8638b8a0797bcac7f3fd0add0d909532ce621a3f`. Keep the source branch until the consolidated implementation reaches main and a fresh GH-005 audit proves the stated preservation condition.
 
-### Live branch inventory — 21 refs (this docs PR source branch excluded)
+### Live branch inventory — 18 refs (protected main + 17 non-default refs)
 
-The live read-back contains 22 refs total: protected `main`, 20 other non-default refs listed below, and this PR's own documentation source branch `docs/issue-394-final-integration-state-v2`.
+The live read-back after documentation PR #396 and three Gateway GH-005 deletions contains 18 refs total: protected `main` plus 17 non-default refs listed below. No temporary Issue #399 test branches remain.
 
 | Branch | Exact head | Disposition |
 |---|---|---|
@@ -75,11 +76,8 @@ The live read-back contains 22 refs total: protected `main`, 20 other non-defaul
 | `fix/issue-371-bound-simctl-inventory-timeout` | `45844b7cace9ccf906877d106d4a3cbcddce4eb2` | Historical source; retain until #398 merges. |
 | `fix/issue-371-bound-simctl-inventory-timeout-v2` | `a73edd6d3adb38feb8d2b0d2bf2bd314d8c3e5e3` | Supporting PR #393; included in #398. |
 | `fix/issue-382-extend-voxpipe-image-load-timeout` | `35169c8e386aac80d28c8be8c2735aa6a557867f` | Historical source; retain until #398 merges. |
-| `fix/issue-397-surface-pending-upload-cleanup` | `fefdff3ad2861fd29ff5a94d2ac20dec62d0281f` | Consolidated main-targeted PR #398; current main base, CI running. |
-| `test/issue-399` | `fbc7a12591d4a062cd7a48f0df76e2010862fd70` | Closed PR #404; temporary duplicate, retire through Gateway after #398 merges. |
-| `test/issue-399-deterministic-playback-pause` | `fbc7a12591d4a062cd7a48f0df76e2010862fd70` | Closed PR #405; temporary duplicate, retire through Gateway after #398 merges. |
-| `test/issue-399-mainline` | `2447ab1252559770a98a372525e48c8597dcafdc` | Closed PR #406; superseded by existing #398 implementation, retire through Gateway after #398 merges. |
-| `main` | `f16d34c465ead7c9ac9fb5b254b8a72fb44c06a1` | Protected default branch. |
+| `fix/issue-397-surface-pending-upload-cleanup` | `401aacb051c911debf8b8222765af9b7d6a27607` | Consolidated main-targeted PR #398; synchronized to current main, exact-head CI running. |
+| `main` | `92cb8f2394e80b00fde0d23001c6a0a68c76f174` | Protected default branch. |
 
 After PR #398 merges and linked implementation Issues close against the merged SHA, use Gateway GH-005 for every remaining non-default ref. Require exact type/mode/blob-SHA preservation or an explicitly evidenced discard/archive disposition, and verify read-after-delete HTTP 404. Do not delete historical branches merely because a replacement PR is open.
 
