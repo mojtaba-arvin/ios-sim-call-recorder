@@ -30,9 +30,9 @@ WRITE_PERMISSION_EXCEPTIONS = {
 }
 JOB_WRITE_PERMISSION_EXCEPTIONS = {
     ".github/workflows/ghif-product-e2e.yml": {
-        "build-voxpipe-images": {
-            "id-token": "The Linux image-build job needs OIDC to create a provenance attestation.",
-            "attestations": "The Linux image-build job publishes provenance for its uploaded image bundle."
+        "attest-voxpipe-images": {
+            "id-token": "Only the protected-main attestation job may request OIDC to sign the exact-source image bundle.",
+            "attestations": "Only the protected-main attestation job may publish provenance for the exact-source image bundle."
         }
     }
 }
