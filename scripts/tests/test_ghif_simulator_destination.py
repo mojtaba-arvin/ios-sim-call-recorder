@@ -56,6 +56,7 @@ class SimulatorDestinationTests(unittest.TestCase):
         )
 
     def test_simctl_inventory_and_xcode_probe_use_bounded_timeouts(self):
+        self.assertEqual(SIMCTL_DISCOVERY_TIMEOUT_SECONDS, 300)
         with tempfile.TemporaryDirectory() as temporary:
             args = self._resolve_args(Path(temporary) / "selection.json")
             simctl_result = subprocess.CompletedProcess(
