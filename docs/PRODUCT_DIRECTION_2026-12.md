@@ -20,6 +20,7 @@ High/critical-risk changes require a separate security-review pass using `.agent
 
 - The local companion remains user-mediated import, app-private library, playback, export and deletion. It does not intercept Phone.app audio or claim native SIM-call capture.
 - The Ghif push-token client is optional and API-only; it does not claim APNs/FCM delivery or OS notification permission. Account deletion receipts are not implemented by this client; logout revokes the current session and device-token registrations only.
+- Telemetry is explicit opt-in, app-lifecycle-only and allowlisted. Opt-out disables sending before cleanup, cancels an active flush, discards pending events, and the sync coordinator rechecks cancellation after queue selection before starting a network request.
 - #2/#3/#18/#20 require physical SIM/Bluetooth/call-path/acoustic evidence. #18 also requires real-device Data Protection evidence; Simulator success cannot establish physical-device `.protectionKey` behavior.
 - #121–#123 and #149–#150 require live staging/production credentials, provider accounts/billing, alert delivery and secret-rotation validation. Source telemetry and alert definitions do not prove an applied AWS stack or delivered notifications.
 - #48/#127 require external pilot/customer and carrier/SIM evidence.
