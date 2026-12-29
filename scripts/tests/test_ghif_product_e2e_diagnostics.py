@@ -1,6 +1,8 @@
 import subprocess
 import tempfile
 import unittest
+
+import scripts.ios.capture_ghif_product_e2e_diagnostics as diagnostics
 from pathlib import Path
 from unittest.mock import patch
 
@@ -155,7 +157,6 @@ class GhifProductE2EDiagnosticsTests(unittest.TestCase):
         self.assertIn("exit_code=1", output)
         self.assertIn("oom_killed=false", output)
 
-    @patch("scripts.ios.capture_ghif_product_e2e_diagnostics.subprocess.run")
     def test_total_diagnostic_budget_stops_additional_commands(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             compose_dir = Path(temporary)
@@ -172,6 +173,7 @@ class GhifProductE2EDiagnosticsTests(unittest.TestCase):
         self.assertIn("total diagnostic time budget exhausted", output)
         self.assertIn("diagnostic_budget_exhausted=true", output)
 
+    @patch("scripts.ios.capture_ghif_product_e2e_diagnostics.subprocess.run")
     def test_one_hung_container_log_does_not_skip_later_services(self, run):
         postgres_id = "c" * 64
         api_id = "d" * 64
