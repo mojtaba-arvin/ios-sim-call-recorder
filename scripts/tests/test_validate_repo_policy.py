@@ -120,15 +120,15 @@ jobs:
             REPOSITORY_ROOT / ".github" / "workflows" / "ghif-product-e2e.yml"
         ).read_text(encoding="utf-8")
         build = re.search(
-            r"(?ms)^  build-voxpipe-images:\n(?P<body>.*?)(?=^  [A-Za-z0-9_-]+:\n|\\Z)",
+            r"(?ms)^  build-voxpipe-images:\n(?P<body>.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)",
             workflow,
         )
         attest = re.search(
-            r"(?ms)^  attest-voxpipe-images:\n(?P<body>.*?)(?=^  [A-Za-z0-9_-]+:\n|\\Z)",
+            r"(?ms)^  attest-voxpipe-images:\n(?P<body>.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)",
             workflow,
         )
         live = re.search(
-            r"(?ms)^  live-ios-product-e2e:\n(?P<body>.*?)(?=^  [A-Za-z0-9_-]+:\n|\\Z)",
+            r"(?ms)^  live-ios-product-e2e:\n(?P<body>.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)",
             workflow,
         )
         self.assertIsNotNone(build)
