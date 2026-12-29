@@ -120,6 +120,9 @@ class AgentTaskValidatorTests(unittest.TestCase):
             "ci_run_url": "https://github.com/example/repo/actions/runs/123",
             "review_mode": "independent_human",
             "reviewer": "second-maintainer",
+            "reviewed_head_sha": "a" * 40,
+            "security_review_record": "https://github.com/example/repo/pull/123#pullrequestreview-456",
+            "findings_disposition": "none",
             "documentation_updated": True,
         }
         self.assertEqual(validate_task_graph([task]), [])
