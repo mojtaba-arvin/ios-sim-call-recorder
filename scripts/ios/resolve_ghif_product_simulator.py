@@ -12,7 +12,7 @@ from typing import Any
 
 UUID_RE = re.compile(r"^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$")
 
-SIMCTL_DISCOVERY_TIMEOUT_SECONDS = 120
+SIMCTL_DISCOVERY_TIMEOUT_SECONDS = 300
 XCODE_DESTINATION_TIMEOUT_SECONDS = 120
 
 
