@@ -284,4 +284,72 @@ final class GhifTelemetryQueueTests: XCTestCase {
             operationID: UUID()
         ))
     }
+
+
+    func testPreCancelledFlushDoesNotSendOrAcknowledgeTelemetry() async throws {
+        let queue = try GhifTelemetryQueue(storageURL: try temporaryStore(), enabled: true)
+        try await queue.bindAccount("account-a")
+        _ = try await enqueueAppOpen(queue)
+
+        let tokenJSON = """
+        {
+          "access_token": "access-token-test",
+          "refresh_token": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+          "token_type": "Bearer",
+          "expires_at": "2035-01-01T00:00:00Z"
+        }
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let tokenSet = try decoder.decode(
+            GhifTokenSet.self,
+            from: Data(tokenJSON.utf8)
+        )
+        let credentials = GhifStoredCredentials(tokenSet: tokenSet)
+        let transport = CountingTelemetryTransport()
+        let api = try GhifMobileAPIClient(
+            baseURL: URL(string: "https://api.example.test")!,
+            transport: transport,
+            credentialStore: FixedTelemetryCredentialStore(credentials: credentials)
+        )
+        let coordinator = GhifTelemetrySyncCoordinator(
+            queue: queue,
+            apiClient: api,
+            accountBinding: "account-a"
+        )
+
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            try await coordinator.flushOneBatch()
+        }
+        do {
+            _ = try await task.value
+            XCTFail("A cancelled telemetry flush must not start a network request.")
+        } catch is CancellationError {
+            // Expected: cancellation is checked before and after queue selection.
+        }
+
+        let requestCount = await transport.requestCount()
+        XCTAssertEqual(requestCount, 0)
+        let snapshot = await queue.snapshot()
+        XCTAssertEqual(snapshot.pendingEventCount, 1)
+    }
+}
+
+private struct FixedTelemetryCredentialStore: GhifCredentialStore {
+    let credentials: GhifStoredCredentials
+    func load() throws -> GhifStoredCredentials? { credentials }
+    func save(_ credentials: GhifStoredCredentials) throws {}
+    func clear() throws {}
+}
+
+private actor CountingTelemetryTransport: GhifHTTPTransport {
+    private var requests = 0
+
+    func send(_ request: GhifHTTPRequest) async throws -> GhifHTTPResponse {
+        requests += 1
+        return GhifHTTPResponse(statusCode: 500)
+    }
+
+    func requestCount() -> Int { requests }
 }
