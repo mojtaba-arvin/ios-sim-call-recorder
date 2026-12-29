@@ -608,12 +608,15 @@ jobs:
 
       - name: Capture bounded Docker diagnostics on failure
         if: failure()
-  timeout-minutes: 5
+        timeout-minutes: 5
         run: |
           RAW_LOG="$RUNNER_TEMP/ghif-ios-worker-diagnostics.raw.log"
           if ! python3 scripts/ios/capture_ghif_product_e2e_diagnostics.py \
             --compose-dir "$GITHUB_WORKSPACE/ghif" \
-            --output "$RAW_LOG"; then
+            --output "$RAW_LOG" \
+            --timeout-seconds 10 \
+            --logs-timeout-seconds 8 \
+            --total-timeout-seconds 180; then
             printf '%s\\n' "Docker diagnostic capture failed; raw output will not be uploaded." > "$RAW_LOG"
           fi
           python3 scripts/ios/sanitize_ghif_product_e2e_log.py \

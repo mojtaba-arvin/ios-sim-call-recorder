@@ -88,18 +88,18 @@ def capture_diagnostics(
     deadline = time.monotonic() + max(1, total_timeout_seconds)
     budget_exhausted = False
 
-    def bounded(label: str, command: Sequence[str], timeout: int) -> str:
+    def bounded(label: str, command: Sequence[str], *, cwd: Path, timeout: int) -> str:
         nonlocal budget_exhausted
         if budget_exhausted:
-            return f"=== {label} ===\\nSkipped: total diagnostic time budget exhausted."
+            return f"=== {label} ===\nSkipped: total diagnostic time budget exhausted."
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             budget_exhausted = True
-            return f"=== {label} ===\\nSkipped: total diagnostic time budget exhausted."
+            return f"=== {label} ===\nSkipped: total diagnostic time budget exhausted."
         return run_bounded(
             label,
             command,
-            cwd=compose_dir,
+            cwd=cwd,
             timeout=min(timeout, max(1, int(remaining))),
         )
 
