@@ -29,6 +29,10 @@
     "ci_run_url": null,
     "review_mode": null,
     "reviewer": null,
+    "reviewer_role": null,
+    "reviewed_head_sha": null,
+    "security_review_record": null,
+    "findings_disposition": null,
     "owner_authorization": null,
     "documentation_updated": false
   }
