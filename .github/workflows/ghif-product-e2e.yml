@@ -608,6 +608,7 @@ jobs:
 
       - name: Capture bounded Docker diagnostics on failure
         if: failure()
+  timeout-minutes: 5
         run: |
           RAW_LOG="$RUNNER_TEMP/ghif-ios-worker-diagnostics.raw.log"
           if ! python3 scripts/ios/capture_ghif_product_e2e_diagnostics.py \

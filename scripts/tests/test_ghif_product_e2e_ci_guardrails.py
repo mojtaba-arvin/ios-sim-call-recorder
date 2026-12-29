@@ -112,6 +112,12 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertNotIn("Create a disposable real GHif OTP challenge", workflow)
         self.assertNotIn("Stage fresh OTP fixture in the built UI-test bundle", workflow)
         self.assertIn("Capture Docker Desktop state after OTP-backed E2E", workflow)
+        failure_diagnostics_start = workflow.index("- name: Capture bounded Docker diagnostics on failure")
+        failure_diagnostics_end = workflow.index("\\n      - name:", failure_diagnostics_start + 1)
+        failure_diagnostics = workflow[failure_diagnostics_start:failure_diagnostics_end]
+        self.assertIn("timeout-minutes: 5", failure_diagnostics)
+        self.assertIn("--total-timeout-seconds 180", failure_diagnostics)
+
         self.assertIn("ghif-local-otp-bridge.log", workflow)
         project = (ROOT / "project.yml").read_text(encoding="utf-8")
         live_e2e_entry = project.split(

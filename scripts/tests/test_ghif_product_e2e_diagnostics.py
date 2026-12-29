@@ -156,6 +156,22 @@ class GhifProductE2EDiagnosticsTests(unittest.TestCase):
         self.assertIn("oom_killed=false", output)
 
     @patch("scripts.ios.capture_ghif_product_e2e_diagnostics.subprocess.run")
+    def test_total_diagnostic_budget_stops_additional_commands(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            compose_dir = Path(temporary)
+            completed = subprocess.CompletedProcess(args=["docker"], returncode=0, stdout="", stderr="")
+            with patch.object(diagnostics.time, "monotonic", side_effect=[0.0, 0.0, 2.0]):
+                with patch.object(diagnostics.subprocess, "run", return_value=completed) as run:
+                    output = diagnostics.capture_diagnostics(
+                        compose_dir,
+                        per_command_timeout=5,
+                        logs_timeout=10,
+                        total_timeout_seconds=1,
+                    )
+        self.assertEqual(run.call_count, 1)
+        self.assertIn("total diagnostic time budget exhausted", output)
+        self.assertIn("diagnostic_budget_exhausted=true", output)
+
     def test_one_hung_container_log_does_not_skip_later_services(self, run):
         postgres_id = "c" * 64
         api_id = "d" * 64

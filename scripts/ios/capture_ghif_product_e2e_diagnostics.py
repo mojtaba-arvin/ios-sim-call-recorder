@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import re
 import subprocess
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Sequence
@@ -82,47 +83,66 @@ def capture_diagnostics(
     per_command_timeout: int,
     logs_timeout: int,
     phase: str = "failure",
+    total_timeout_seconds: int = 180,
 ) -> str:
+    deadline = time.monotonic() + max(1, total_timeout_seconds)
+    budget_exhausted = False
+
+    def bounded(label: str, command: Sequence[str], timeout: int) -> str:
+        nonlocal budget_exhausted
+        if budget_exhausted:
+            return f"=== {label} ===\\nSkipped: total diagnostic time budget exhausted."
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            budget_exhausted = True
+            return f"=== {label} ===\\nSkipped: total diagnostic time budget exhausted."
+        return run_bounded(
+            label,
+            command,
+            cwd=compose_dir,
+            timeout=min(timeout, max(1, int(remaining))),
+        )
+
     sections = [f"=== Diagnostic phase: {phase} ===", f"compose_directory_exists={compose_dir.is_dir()}"]
     sections.extend([
-        run_bounded(
+        bounded(
             "Docker client/server version",
             ["docker", "version", "--format", "{{.Client.Version}}|{{.Server.Version}}|{{.Server.Os}}|{{.Server.Arch}}"],
             cwd=compose_dir,
             timeout=per_command_timeout,
         ),
-        run_bounded(
+        bounded(
             "Docker daemon health and capacity",
             ["docker", "info", "--format", "{{.ServerVersion}}|{{.OperatingSystem}}|{{.OSType}}|{{.Architecture}}|{{.NCPU}}|{{.MemTotal}}"],
             cwd=compose_dir,
             timeout=per_command_timeout,
         ),
-        run_bounded("Docker context", ["docker", "context", "show"], cwd=compose_dir, timeout=per_command_timeout),
-        run_bounded(
+        bounded("Docker context", ["docker", "context", "show"], cwd=compose_dir, timeout=per_command_timeout),
+        bounded(
             "Runner process resource snapshot",
             ["ps", "-axo", "pid,ppid,%cpu,%mem,stat,etime,comm"],
             cwd=compose_dir,
             timeout=per_command_timeout,
         ),
-        run_bounded(
+        bounded(
             "Simulator booted-device snapshot",
             ["xcrun", "simctl", "list", "devices", "booted"],
             cwd=compose_dir,
             timeout=per_command_timeout,
         ),
-        run_bounded(
+        bounded(
             "Simulator runtime inventory",
             ["xcrun", "simctl", "list", "runtimes"],
             cwd=compose_dir,
             timeout=per_command_timeout,
         ),
-        run_bounded(
+        bounded(
             "CoreAudio simulator migration logs",
             ["log", "show", "--last", "10m", "--style", "compact", "--info", "--predicate", 'process == "HAENDataMigrator" OR process == "com.apple.coreaudio.HAENDataMigrator"'],
             cwd=compose_dir,
             timeout=per_command_timeout,
         ),
-        run_bounded(
+        bounded(
             "Booted Simulator CoreAudio migration logs",
             ["xcrun", "simctl", "spawn", "booted", "log", "show", "--last", "10m", "--style", "compact", "--info", "--predicate", 'process == "HAENDataMigrator" OR process == "com.apple.coreaudio.HAENDataMigrator"'],
             cwd=compose_dir,
@@ -130,7 +150,7 @@ def capture_diagnostics(
         ),
     ])
 
-    compose_ids = run_bounded(
+    compose_ids = bounded(
         "Docker Compose project container snapshot",
         [*_COMPOSE, "ps", "-a", "--format", "table {{.Name}}|{{.State}}|{{.Service}}"],
         cwd=compose_dir,
@@ -138,7 +158,7 @@ def capture_diagnostics(
     )
     sections.append(compose_ids)
 
-    snapshot = run_bounded(
+    snapshot = bounded(
         "Docker daemon container snapshot",
         ["docker", "ps", "-a", "--no-trunc", "--filter", "label=com.docker.compose.project=ghif-product", "--filter", "label=com.docker.compose.service", "--format", _CONTAINER_FORMAT],
         cwd=compose_dir,
@@ -152,7 +172,7 @@ def capture_diagnostics(
     )
     container_ids = list(dict.fromkeys(row[0] for row in rows))
     if container_ids:
-        sections.append(run_bounded(
+        sections.append(bounded(
             "Docker container resource snapshot",
             ["docker", "stats", "--no-stream", "--format", "{{.Name}}|{{.CPUPerc}}|{{.MemUsage}}|{{.MemPerc}}", *container_ids],
             cwd=compose_dir,
@@ -161,19 +181,25 @@ def capture_diagnostics(
     else:
         sections.append("=== Docker container resource snapshot ===\ncontainer=missing")
     if container_ids:
-        sections.append(run_bounded(
+        sections.append(bounded(
             "Container lifecycle state",
             ["docker", "inspect", f"--format={_INSPECT_FORMAT}", *container_ids],
             cwd=compose_dir,
             timeout=per_command_timeout,
         ))
     for service in _SERVICES:
+        if budget_exhausted:
+            sections.append("Remaining container logs omitted because the total diagnostic time budget was exhausted.")
+            break
         service_rows = [row for row in rows if row[3] == service and row[4] == _EXPECTED_COMPOSE_PROJECT]
         if not service_rows:
             sections.append(f"=== Container logs for {service} ===\ncontainer=missing")
             continue
         for container_id, name, _status, _service, _project in service_rows:
-            sections.append(run_bounded(
+            if budget_exhausted:
+                sections.append("Remaining container logs omitted because the total diagnostic time budget was exhausted.")
+                break
+            sections.append(bounded(
                 f"Container logs for {service} ({name})",
                 ["docker", "logs", "--timestamps", f"--tail={_LOG_TAIL_LINES}", container_id],
                 cwd=compose_dir,
@@ -182,16 +208,18 @@ def capture_diagnostics(
 
     event_until = datetime.now(timezone.utc).isoformat(timespec="seconds")
     sections.extend([
-        run_bounded(
+        bounded(
             "Recent Docker container lifecycle events",
             ["docker", "events", "--since", "10m", "--until", event_until, "--filter", "type=container", "--filter", "label=com.docker.compose.project=ghif-product", "--format", "{{.Time}}|{{.Action}}|{{.Actor.Attributes.name}}|{{.Actor.Attributes.image}}"],
             cwd=compose_dir,
             timeout=per_command_timeout,
         ),
-        run_bounded("Docker storage summary", ["docker", "system", "df"], cwd=compose_dir, timeout=per_command_timeout),
-        run_bounded("Runner filesystem capacity", ["df", "-h"], cwd=compose_dir, timeout=per_command_timeout),
-        run_bounded("Runner filesystem inode capacity", ["df", "-i"], cwd=compose_dir, timeout=per_command_timeout),
+        bounded("Docker storage summary", ["docker", "system", "df"], cwd=compose_dir, timeout=per_command_timeout),
+        bounded("Runner filesystem capacity", ["df", "-h"], cwd=compose_dir, timeout=per_command_timeout),
+        bounded("Runner filesystem inode capacity", ["df", "-i"], cwd=compose_dir, timeout=per_command_timeout),
     ])
+    if budget_exhausted:
+        sections.append("diagnostic_budget_exhausted=true; remaining diagnostics omitted.")
     return "\n\n".join(sections) + "\n"
 
 
@@ -202,10 +230,11 @@ def main() -> int:
     parser.add_argument("--phase", choices=("before-start", "before-otp", "after-otp", "failure"), default="failure")
     parser.add_argument("--timeout-seconds", type=int, default=15)
     parser.add_argument("--logs-timeout-seconds", type=int, default=20)
+    parser.add_argument("--total-timeout-seconds", type=int, default=180)
     args = parser.parse_args()
-    if args.timeout_seconds < 1 or args.logs_timeout_seconds < 1:
+    if args.timeout_seconds < 1 or args.logs_timeout_seconds < 1 or args.total_timeout_seconds < 1:
         parser.error("timeouts must be positive")
-    output = capture_diagnostics(args.compose_dir, args.timeout_seconds, args.logs_timeout_seconds, args.phase)
+    output = capture_diagnostics(args.compose_dir, args.timeout_seconds, args.logs_timeout_seconds, args.phase, args.total_timeout_seconds)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(output, encoding="utf-8")
     args.output.chmod(0o600)
