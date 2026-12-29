@@ -22,7 +22,7 @@
 
 ### Gateway capability boundary
 
-Gateway GH-022 qualified the target installation for the pinned public Gateway skill. The verified installation grants `actions:write` and `contents:read` (plus metadata read); it does not grant `pull_requests:write`. GH-001 workflow dispatch is available. If GH-020 cannot synchronize PR branches under this installation, use the normal GitHub merge-commit path with expected-head checks; never force-push. GH-005 remains the required route for branch deletion.
+Gateway GH-022 request #19037 qualified the target against public Gateway skill `0.4.0` at immutable ref `1adf15e1a814099b07c9430b4a83ce0162de8e26` (App `6081322`, installation `189590100`). Verified target permissions are `contents:write`, `administration:read`, `pull_requests:read`, `issues:read`, `actions:read` and `metadata:read`. This is sufficient for GH-005 branch retirement; it does not grant `pull_requests:write` or `actions:write`, so do not claim GH-020 branch synchronization or GH-001 target workflow dispatch under this installation. PR synchronization was performed through a normal non-force two-parent merge commit with exact-head checks. Use GH-005 for every source-branch deletion.
 
 ### Genuine external release evidence
 
