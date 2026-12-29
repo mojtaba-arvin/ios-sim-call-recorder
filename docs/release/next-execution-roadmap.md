@@ -2,21 +2,20 @@
 
 ## Current live reconciliation — 2026-12-29 (GitHub read-back)
 
-**Protected main:** `92cb8f2394e80b00fde0d23001c6a0a68c76f174`. No public release, AWS staging deployment, live Twilio/PSTN call, physical-device acceptance or legal approval is claimed.
+**Protected main:** `4fe3ca486675e69406dd67346ad4d5a5f1ef2a3a`. No public release, AWS staging deployment, live Twilio/PSTN call, physical-device acceptance or legal approval is claimed.
 
 ### Current integration and security work
 
-1. **PR #407** replaces the non-actionable human-only security-review dependency with an exact-head role-separated security-review contract. It requires the security-reviewer role, exact reviewed SHA, GitHub evidence record, no unresolved P0/P1 findings and passing exact-head checks. No human approval is a software-merge prerequisite.
-2. **PR #409** is the main-targeted replacement for superseded PR #398. It preserves the complete #398 implementation tree and adds the trusted-event-only image provenance signing fix. Pull-request image builds are read-only; OIDC and attestation write permissions exist only in the protected-main attestation job.
+1. **PR #407 is merged** at protected-main commit `4fe3ca486675e69406dd67346ad4d5a5f1ef2a3a`. Its exact-head Release Preflight and post-merge main verification passed. The role-separated security-review contract is active; no human approval is a software-merge prerequisite.
+2. **PR #409** is the sole active main-targeted replacement for superseded PR #398. It preserves the complete #398 implementation tree, adds the trusted-event-only image provenance signing fix, and is synchronized with main by non-force two-parent merge commit `6a1e37af7be33f922ee61efd5d440ac68bde65d4`. Pull-request image builds are read-only; OIDC and attestation write permissions exist only in the protected-main attestation job.
 3. Supporting PRs #388–#393 are closed as superseded by #409. Older PRs #315/#352/#354/#362/#363/#370/#372/#383 are also closed as superseded; their useful implementation is carried forward or replaced by the newer integration. Their source branches remain until the main merge and Gateway GH-005 audit.
-4. PR #398 is closed as superseded by PR #409. PR #407 and #409 remain the only active main-targeted PRs.
+4. PR #398 is closed as superseded by PR #409. PR #409 is now the only active main-targeted PR.
 
 ### Exact-head validation and merge order
 
-- PR #407: initial Release Preflight was cancelled before terminal acceptance. A Gateway GH-001 rerun is requested; no pass is claimed.
-- PR #409: initial Release Preflight rejected two Gateway-generated main-sync commits because the replacement PR lacked the narrowly scoped `allow-automation-commits` label. The exact label and required body markers are now present; a fresh Gateway GH-001 rerun is requested. Product E2E is in progress; no final pass is claimed.
-- Complete PR #407 exact-head Release Preflight and merge the policy contract.
-- Synchronize PR #409 with the resulting protected main using a normal, non-force two-parent merge path if Gateway GH-020 is unavailable; rerun Release Preflight and Product E2E on the exact final head.
+- PR #407 exact-head Release Preflight passed all required jobs; PR #407 merged at `4fe3ca486675e69406dd67346ad4d5a5f1ef2a3a`, and the post-merge main Release Preflight succeeded.
+- PR #409 is synchronized to that protected main by non-force two-parent merge commit `6a1e37af7be33f922ee61efd5d440ac68bde65d4`. Rerun Release Preflight and Product E2E on exact head `6a1e37af7be33f922ee61efd5d440ac68bde65d4`; no final pass is claimed until both finish successfully.
+- Complete exact-head Release Preflight, Product E2E and the role-separated security review on PR #409.
 - Merge PR #409 only after required checks pass, the role-separated security review is recorded, and P0/P1 findings are resolved. Enable Auto Merge when repository rules enforce those checks.
 - Re-read protected main, verify merged SHAs and close linked implementation issues only after successful main CI.
 - Retire every non-default ref through Gateway GH-005 after content preservation or explicit archive/discard disposition; verify each deletion with read-after-delete HTTP 404.

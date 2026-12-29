@@ -2,15 +2,15 @@
 
 ## Current live reconciliation — 2026-12-29 (GitHub read-back)
 
-**Protected main:** `92cb8f2394e80b00fde0d23001c6a0a68c76f174`. This is source/CI state only; it does not claim AWS staging, SNS delivery, live Twilio/PSTN, physical-device acceptance, legal approval or public release.
+**Protected main:** `4fe3ca486675e69406dd67346ad4d5a5f1ef2a3a`. This is source/CI state only; it does not claim AWS staging, SNS delivery, live Twilio/PSTN, physical-device acceptance, legal approval or public release.
 
 ### Current software integration
 
-- **PR #409** is the main-targeted replacement for superseded PR #398. It preserves the complete former #398 integration tree (push-token/session API client, OTP bridge, XCTest actor isolation, Xcode-valid simulator selection, verified VoxPipe images, bounded CoreSimulator startup/image loading, pending-upload cleanup and deterministic playback acceptance) and adds a least-privilege provenance-signing repair.
-- **PR #407** changes the high/critical-risk security-review contract from an unavailable human-only gate to an executable role-separated security-review pass tied to the exact final SHA, exact-head automated checks, a GitHub evidence record and resolved P0/P1 findings. It explicitly does not claim independent human approval. No human review is a prerequisite for repository-owned software merge.
+- **PR #409** is the sole active main-targeted integration, replacing superseded PR #398. It preserves the complete former #398 integration tree (push-token/session API client, OTP bridge, XCTest actor isolation, Xcode-valid simulator selection, verified VoxPipe images, bounded CoreSimulator startup/image loading, pending-upload cleanup and deterministic playback acceptance), adds a least-privilege provenance-signing repair, and is synchronized with protected main by non-force two-parent merge commit `6a1e37af7be33f922ee61efd5d440ac68bde65d4`.
+- **PR #407** merged automatically at protected-main commit `4fe3ca486675e69406dd67346ad4d5a5f1ef2a3a`. Its exact-head Release Preflight and post-merge main verification passed. It replaces the unavailable human-only high/critical security-review gate with an executable role-separated review tied to the exact final SHA, exact-head checks, a GitHub evidence record and resolved P0/P1 findings; it does not claim independent human approval.
 - PR #398 is closed as superseded by #409. Supporting PRs #388–#393 are closed as superseded; their implementation work is included in #409. Their source branches remain until the final main merge and Gateway GH-005 retirement audit.
-- PR #409 also closes Issue #408 (PR image-build OIDC/attestation permission boundary), Issue #397 (pending-upload cleanup), Issue #399 (deterministic playback acceptance) and the related implementation issues when the exact final head merges successfully.
-- Exact-head Release Preflight and Product E2E are still being validated on PR #409. A prior commit-identity check rejected two Gateway merge commits because the replacement PR lacked the narrowly scoped `allow-automation-commits` label; the exact label and Gateway merge markers are now present, and a fresh Gateway-dispatched Release Preflight is requested. No final CI pass is claimed yet.
+- PR #409 also closes Issue #408 (PR image-build OIDC/attestation permission boundary), Issue #397 (pending-upload cleanup), Issue #399 (deterministic playback acceptance), Issue #364 (Product E2E runtime baseline), Issue #319 (VoxPipe image loading) and Issue #379 (launch-source fixture) plus related implementation issues when the exact final head merges successfully.
+- PR #409 is now based on protected main `4fe3ca486675e69406dd67346ad4d5a5f1ef2a3a` at exact head `6a1e37af7be33f922ee61efd5d440ac68bde65d4`. Exact-head Release Preflight and Product E2E are pending on this synchronized head; predecessor runs are not final evidence. No final CI pass is claimed yet.
 
 ### Security and merge contract
 

@@ -2,33 +2,32 @@
 
 ## Current live reconciliation — 2026-12-29 (GitHub read-back)
 
-**Protected main:** `92cb8f2394e80b00fde0d23001c6a0a68c76f174`. **Live refs:** 18 total (protected main + 17 non-default). This is repository source/CI evidence, not production release acceptance.
+**Protected main:** `4fe3ca486675e69406dd67346ad4d5a5f1ef2a3a`. **Live refs:** 17 total (protected main + 16 non-default). This is repository source/CI evidence, not production release acceptance.
 
 ### Active main-targeted PRs
 
 | PR | Role | Current disposition |
 |---|---|---|
-| #407 | Agent-executable high/critical security-review contract; refs #313 | Active; exact-head Release Preflight rerun requested through Gateway GH-001. |
-| #409 | Consolidated iOS/Ghif integration plus CI provenance trust-boundary repair; replaces #398 | Active; exact-head Release Preflight and Product E2E are being validated. |
+| #409 | Consolidated iOS/Ghif integration plus CI provenance trust-boundary repair; replaces #398 | Sole active main-targeted PR; synced with protected main by non-force two-parent merge commit `6a1e37af7be33f922ee61efd5d440ac68bde65d4`; exact-head Release Preflight and Product E2E pending. |
 
 PR #409 is based on the exact former #398 head and preserves its complete integration tree. It adds a read-only pull-request image-build job and moves OIDC/attestation write permissions into a separate protected-main-only attestation job. PR #398 is closed as superseded. Supporting PRs #388–#393 are closed as superseded; their work is carried by #409. The older closed PRs #315/#352/#354/#362/#363/#370/#372/#383 are also superseded by the current integration and remain available as historical evidence.
 
 ### Exact-head validation
 
-- PR #407's first Release Preflight was cancelled before terminal acceptance. A Gateway GH-001 rerun has been requested; no pass is claimed.
-- PR #409's first Release Preflight correctly rejected two Gateway-generated main-sync commits because the replacement PR did not yet carry the narrow automation label. The exact `allow-automation-commits` label and body marker are now present; a fresh Gateway GH-001 rerun is requested. Product E2E remains in progress. No final pass is claimed.
-- PR #409's Product E2E must verify the pinned VoxPipe source, manifest, image IDs, OCI labels, inner/outer checksums, bounded loading, OTP flow, WAV upload, transcript projection, app-restart restoration, sanitized evidence upload and cleanup. For pull_request runs it must not claim signed provenance; protected-main runs perform the separate attestation step.
+- PR #407 merged automatically by squash at protected-main commit `4fe3ca486675e69406dd67346ad4d5a5f1ef2a3a`. Its exact-head Release Preflight passed all required jobs, and the post-merge main Release Preflight also succeeded. GitHub automatically removed its source branch; no human approval was required.
+- PR #409 is synchronized with protected main `4fe3ca486675e69406dd67346ad4d5a5f1ef2a3a` by non-force two-parent merge commit `6a1e37af7be33f922ee61efd5d440ac68bde65d4`. Its current exact head is `6a1e37af7be33f922ee61efd5d440ac68bde65d4`.
+- Exact-head Release Preflight and Product E2E must both pass on PR #409 head `6a1e37af7be33f922ee61efd5d440ac68bde65d4`. Runs on the predecessor head `de080de823a0bf8bbe53deea2ed108581d167897` are historical only. No final PR #409 pass is claimed yet.
+- PR #409 Product E2E must verify the pinned VoxPipe source, manifest, image IDs, OCI labels, inner/outer checksums, bounded loading, OTP flow, WAV upload, transcript projection, app-restart restoration, sanitized evidence upload and cleanup. Pull-request runs do not claim signed provenance; protected-main runs perform the separate attestation step.
 
 ### Security review and merge contract
 
 High/critical-risk software work requires a role-separated security-review pass tied to the exact final SHA and exact-head automated checks. When no separate reviewer runtime is available, the security-reviewer role runs sequentially and records `role_separated_automated_security`; it is not represented as independent human approval. P0/P1 findings block merge until resolved. No human approval or owner-operated action is a prerequisite for repository-owned software completion. External penetration testing is a production-release assurance item only.
 
-### Live branch inventory — 18 refs (protected main + 17 non-default refs)
+### Live branch inventory — 17 refs (protected main + 16 non-default refs)
 
 | Branch | Exact head | Disposition |
 |---|---|---|
-| `main` | `92cb8f2394e80b00fde0d23001c6a0a68c76f174` | Protected default. |
-| `chore/issue-313-agent-executable-security-review` | Active PR #407 head (see PR metadata) | Security-review policy PR; retire after merge and GH-005 read-back. |
+| `main` | `4fe3ca486675e69406dd67346ad4d5a5f1ef2a3a` | Protected default; PR #407 merged and post-merge CI verified. |
 | `feat/issue-248-push-token-client-mainline` | `4b4d3d230bc966164e375d1b299d7fbbfacd1403` | Closed PR #315 predecessor; content superseded by #409; retain until merge then GH-005 audit. |
 | `feat/issue-248-push-token-client-mainline-v2` | `006608b817822ab43aaad034d38a3341eb30e79e` | Closed PR #388; feature implementation preserved by #409; main-sync merge is already represented by current main. |
 | `fix/issue-299-otp-bridge-startup` | `1cf29af84de5efb3f2ee4f6b467493d05b8766aa` | Closed PR #352 predecessor; superseded by #409; retain until merge then GH-005 audit. |
@@ -44,9 +43,9 @@ High/critical-risk software work requires a role-separated security-review pass 
 | `fix/issue-371-bound-simctl-inventory-timeout-v2` | `a73edd6d3adb38feb8d2b0d2bf2bd314d8c3e5e3` | Closed PR #393; ancestor of #409. |
 | `fix/issue-382-extend-voxpipe-image-load-timeout` | `35169c8e386aac80d28c8be8c2735aa6a557867f` | Closed PR #383 predecessor; bounded 2100-second budget carried by #409. |
 | `fix/issue-397-surface-pending-upload-cleanup` | `49654cf76d791561d8f99caa633f48d7b2aceda2` | Closed PR #398 source; complete tree preserved in replacement PR #409. |
-| `fix/issue-408-restrict-image-provenance-signing` | Active PR #409 head (see PR metadata) | Consolidated replacement PR; retire after merge and GH-005 read-back. |
+| `fix/issue-408-restrict-image-provenance-signing` | `6a1e37af7be33f922ee61efd5d440ac68bde65d4` | Sole active main-targeted PR #409; synchronized with main by non-force merge commit; retire after merge and GH-005 read-back. |
 
-After PR #407 and #409 merge, verify protected main and exact merged SHAs, close linked implementation Issues only against successful main CI, then retire every non-default ref through Gateway GH-005. For superseded source branches, preserve useful changes in main and/or an annotated archive tag before deletion; require exact target/default SHAs, explicit disposition and read-after-delete HTTP 404. Do not delete a branch merely because its PR is closed.
+PR #407 has merged and its main CI is verified. After PR #409 merges, verify protected main and exact merged SHAs, close linked implementation Issues only against successful main CI, then retire every remaining non-default ref through Gateway GH-005. For superseded source branches, preserve useful changes in main and/or an annotated archive tag before deletion; require exact target/default SHAs, explicit disposition and read-after-delete HTTP 404. Do not delete a branch merely because its PR is closed.
 
 ### Remaining release-only evidence
 
