@@ -135,8 +135,13 @@ def validate_task_graph(tasks: list[dict[str, Any]]) -> list[str]:
             if evidence.get("tests_status") != "success":
                 errors.append(f"{task_id}: done tasks require successful exact-head tests")
             review_mode = evidence.get("review_mode")
-            if risk in {"high", "critical"} and review_mode != "independent_human":
-                errors.append(f"{task_id}: high/critical-risk tasks require an independent_human review")
+            if risk in {"high", "critical"} and review_mode not in {
+                "independent_human", "role_separated_automated_security"
+            }:
+                errors.append(
+                    f"{task_id}: high/critical-risk tasks require an independent_human "
+                    "or role_separated_automated_security review"
+                )
             if review_mode == "independent_human":
                 reviewer = evidence.get("reviewer")
                 if not isinstance(reviewer, str) or not reviewer.strip():
@@ -145,10 +150,22 @@ def validate_task_graph(tasks: list[dict[str, Any]]) -> list[str]:
                 authorization = evidence.get("owner_authorization")
                 if not isinstance(authorization, str) or not authorization.strip():
                     errors.append(f"{task_id}: owner_authorized_automated review requires explicit owner authorization")
+            elif review_mode == "role_separated_automated_security":
+                reviewer_role = evidence.get("reviewer_role")
+                if reviewer_role != "security-reviewer":
+                    errors.append(f"{task_id}: role-separated security review requires reviewer_role security-reviewer")
+                if evidence.get("reviewed_head_sha") != sha:
+                    errors.append(f"{task_id}: security review SHA must match exact_head_sha")
+                record = evidence.get("security_review_record")
+                if not isinstance(record, str) or not record.startswith("https://github.com/"):
+                    errors.append(f"{task_id}: role-separated security review requires a GitHub evidence record URL")
+                disposition = evidence.get("findings_disposition")
+                if disposition not in {"none", "all_blocking_resolved"}:
+                    errors.append(f"{task_id}: security review findings must be none or all_blocking_resolved")
             else:
                 errors.append(
-                    f"{task_id}: done tasks require review_mode independent_human "
-                    "or owner_authorized_automated"
+                    f"{task_id}: done tasks require review_mode independent_human, "
+                    "owner_authorized_automated or role_separated_automated_security"
                 )
             ci_run_url = evidence.get("ci_run_url")
             if (

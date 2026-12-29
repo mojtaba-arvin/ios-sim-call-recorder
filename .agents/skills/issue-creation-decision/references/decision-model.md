@@ -13,7 +13,9 @@ The policy's "mandatory acceptance gate" rule remains authoritative; this refere
 3. For every proposed completion gate, identify its authoritative requirement, lifecycle boundary, responsible actor, exact evidence, and causal dependency effect. Keep mandatory owner/third-party acceptance visible with a concrete tracking owner and evidence procedure; do not convert optional work into an active development blocker.
 4. If an Issue is justified, use [Issue Authoring](issue-authoring.md) for a focused, measurable artifact.
 5. When existing backlog items need disposition, use [Backlog Reconciliation](backlog-reconciliation.md), preserve history, and verify every mutation by read-back.
-6. Continue independent, authorized work after reconciling a false or unavailable blocker. Do not stop the repository execution loop merely because one workstream depends on an owner or third party.
+6. Before retaining a human/owner-only gate, identify the authoritative policy and the exact lifecycle transition that requires it. Absence of a separate human reviewer is not, by itself, an implementation blocker. If repository-owned work can be completed through an authorized agent route, a role-separated review pass, exact-head automated checks, and recorded evidence, use that route; do not ask the owner to perform the work.
+7. Keep physical-device, provider, commercial, legal, and external assurance evidence at the release boundary when it is not required for software merge. Do not convert an optional or release-only action into an active development blocker.
+8. Continue independent, authorized work after reconciling a false or unavailable blocker. Do not stop the repository execution loop merely because one workstream depends on an owner or third party.
 
 ## Stop condition
 
