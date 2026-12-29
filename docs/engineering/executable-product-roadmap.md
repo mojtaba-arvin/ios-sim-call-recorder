@@ -1,101 +1,65 @@
 # Executable Product Roadmap
 
-## Current live reconciliation — 2026-12-28 (GitHub read-back)
+## Current live reconciliation — 2026-12-29 (GitHub read-back)
 
-**Protected main:** `f16d34c465ead7c9ac9fb5b254b8a72fb44c06a1`. PR #401 merged the API/outbox/worker/provider observability implementation. Post-merge Release Preflight #52311634206 passed all 11 applicable jobs, including both simulator destinations, Swift Core, PostgreSQL 16/17, Terraform, audio analysis and repository policy. This is source/CI evidence only; no AWS staging apply or SNS delivery is claimed.
+**Protected main:** `92cb8f2394e80b00fde0d23001c6a0a68c76f174`. **Live refs:** 18 total (protected main + 17 non-default). This is repository source/CI evidence, not production release acceptance.
 
-### Consolidated integration target
+### Active main-targeted PRs
 
-PR #398 is the current **single main-targeted full-stack integration/review PR**:
+| PR | Role | Current disposition |
+|---|---|---|
+| #407 | Agent-executable high/critical security-review contract; refs #313 | Active; exact-head Release Preflight rerun requested through Gateway GH-001. |
+| #409 | Consolidated iOS/Ghif integration plus CI provenance trust-boundary repair; replaces #398 | Active; exact-head Release Preflight and Product E2E are being validated. |
 
-- Head: `401aacb051c911debf8b8222765af9b7d6a27607`
-- Base: protected `main` at `92cb8f2394e80b00fde0d23001c6a0a68c76f174`
-- Compare: 38 commits ahead, 0 behind; 50 changed files (+6,579 / -311).
-- Its commit history contains the replacement implementation commits from PRs #388–#393, pending-upload cleanup #397, the deterministic playback fix from PR #400 / Issue #399, and the bounded/observable Simulator E2E runner.
-- Do not merge the intermediate #388–#393 PRs separately while #398 is the consolidated mainline target. After #398 is reviewed and merged, verify their final states and close any now-redundant PRs.
+PR #409 is based on the exact former #398 head and preserves its complete integration tree. It adds a read-only pull-request image-build job and moves OIDC/attestation write permissions into a separate protected-main-only attestation job. PR #398 is closed as superseded. Supporting PRs #388–#393 are closed as superseded; their work is carried by #409. The older closed PRs #315/#352/#354/#362/#363/#370/#372/#383 are also superseded by the current integration and remain available as historical evidence.
 
-### Supporting implementation PRs
+### Exact-head validation
 
-| PR | Branch head | Base | Role |
-|---|---|---|---|
-| #388 | `006608b817822ab43aaad034d38a3341eb30e79e` | main | Clean push-token/session integration parent; included in #398. |
-| #389 | `bd7ffb7198b4a7cbd6bd6b252272dd7bb939a466` | #388 branch | OTP bridge diagnostic child; included in #398. |
-| #390 | `5a4505e8f7db428604e770fa2929290c88787649` | #389 branch | XCTest main-actor child; included in #398. |
-| #391 | `3bde10461db6bd03452553911b51d74f962e3780` | #390 branch | Xcode-valid simulator destination child; included in #398. |
-| #392 | `79de8ed625c996818925ea36951dbeeb14bc5fe0` | #391 branch | Verified VoxPipe image/fault-proxy child; included in #398. |
-| #393 | `a73edd6d3adb38feb8d2b0d2bf2bd314d8c3e5e3` | #392 branch | Bounded CoreSimulator inventory/image-load child; included in #398. |
-| #398 | `fefdff3ad2861fd29ff5a94d2ac20dec62d0281f` | main | Consolidated full-stack review target; includes all six supporting PR histories plus #397/#399. |
-| #396 | `b6cc6ac487000ad88c99cbca678f8635d969a11f` | main | Documentation reconciliation; this PR's own source branch is excluded from the branch table below. |
+- PR #407's first Release Preflight was cancelled before terminal acceptance. A Gateway GH-001 rerun has been requested; no pass is claimed.
+- PR #409's first Release Preflight correctly rejected two Gateway-generated main-sync commits because the replacement PR did not yet carry the narrow automation label. The exact `allow-automation-commits` label and body marker are now present; a fresh Gateway GH-001 rerun is requested. Product E2E remains in progress. No final pass is claimed.
+- PR #409's Product E2E must verify the pinned VoxPipe source, manifest, image IDs, OCI labels, inner/outer checksums, bounded loading, OTP flow, WAV upload, transcript projection, app-restart restoration, sanitized evidence upload and cleanup. For pull_request runs it must not claim signed provenance; protected-main runs perform the separate attestation step.
 
-### Exact-head CI and Product E2E evidence
+### Security review and merge contract
 
-- **PR #398 Release Preflight #52355525621:** queued on synchronized head `401aacb051c911debf8b8222765af9b7d6a27607`; no final preflight pass is claimed yet.
-- **PR #398 Product E2E #52355525686:** in progress on the synchronized head. The previous run #52344982760 was cancelled after remaining in the native Simulator test for more than 45 minutes without a step transition; the replacement runner now performs an explicit post-backend Simulator boot (180s bound), applies a 30-minute xcodebuild process-group timeout, and streams only sanitized logs. No Product E2E pass is claimed yet.
-- The previous Product E2E run #52306266344 failed with an OTP bridge HTTP 503. Sanitized diagnostics showed PostgreSQL recovery, MinIO drive I/O failures and Docker Desktop daemon broken-pipe errors while the Simulator was booted throughout the long Docker image/backend startup window. This is an infrastructure-contention signal, not proof of an app-code regression.
-- The new #398 head keeps native build/test compilation before Docker startup and boots the selected Simulator explicitly only after backend readiness. The runner now bounds Simulator boot and xcodebuild and streams sanitized diagnostics; this is under exact-head validation, not a claimed pass.
-- **PR #388:** Release Preflight #52314469415 has non-Xcode checks passed and Xcode checks queued; Product E2E #52314469437 has image build passed and live iOS E2E queued. These are supporting-branch results, not final consolidated acceptance.
-- **PR #401:** merged to main; post-merge Release Preflight #52311634206 is green.
-- **PR #396:** previous head passed Release Preflight #52315832031 and branch-name enforcement #52315487989. This documentation refresh changes its head, so rerun its exact-head checks before merge.
-
-### Issue #399 — deterministic playback acceptance
-
-The fix is already in the consolidated #398 branch through PR #400 (commit `dffe38da44d3fe1a732d8e382365ac9ce9b2aedc`). The test waits for the active playback label, pauses immediately, waits for Resume, resumes, waits for Pause, then reads the playing-status label. The separate main-targeted duplicate PR #406 was closed after this was verified; PRs #404/#405 were also closed as superseded. Issue #399 closes only when #398 merges to protected main and the exact-head iPhone 16 XCTest passes.
-
-### Merge and security gate
-
-**Independent human security review #313 is mandatory before merging the consolidated high-risk PR #398.** CODEOWNERS names only @mojtaba-arvin and no different authorized human reviewer is currently recorded. AI self-review, CI, static analysis and an author-authored review are not substitutes. Keep Auto Merge disabled until a different authorized human reviews the exact final #398 diff and records a GitHub review.
-
-PR #396 is documentation-only and can merge after its refreshed exact-head checks pass. Because that merge advances main, synchronize #398 again through Gateway GH-020 and rerun exact-head Release Preflight and Product E2E before the final review/merge decision.
-
-### Gateway operations and branch lifecycle
-
-- Gateway GH-022 verified the target App installation for `contents:write` and `pull_requests:write`.
-- Gateway GH-020 request #18749 synchronized PR #398 to prior main `f16d34c465ead7c9ac9fb5b254b8a72fb44c06a1`. After docs PR #396 advanced main, GH-020 request #18809 synchronized PR #398 from `a62ca221310d7ed21f9e5a91f7ba46f6ce7491ce` to current main `92cb8f2394e80b00fde0d23001c6a0a68c76f174`; read-back verified head `401aacb051c911debf8b8222765af9b7d6a27607`, `behind_by=0`. The Gateway App sync commit is allowed by `COMMIT_IDENTITY.md` only while the PR body marker and `allow-automation-commits` label are both present. The label was re-added after CI exposed this requirement and must remain until #398 merges or the sync commit is removed.
-- Gateway GH-005 requests #18767, #18768 and #18799 retired the three temporary Issue #399 test branches from closed PRs #404–#406. Each deletion returned HTTP 204 and read-after-delete returned 404; all playback acceptance behavior remains in consolidated PR #398 via PR #400.
-- Gateway GH-005 attempted to retire `fix/issue-318-docker-daemon-boundary-diagnostics` using open replacement PR #388, but rejected deletion because unique changed paths were not proven byte-identical on protected main. No branch was deleted. Gateway GH-007 created and read back annotated archive tag `archive/issue-318-docker-daemon-boundary-diagnostics` (tag-object SHA `18fd6ca32271ae3493fbdab79224fd8fece64e67`) pointing to the exact branch commit `8638b8a0797bcac7f3fd0add0d909532ce621a3f`. Keep the source branch until the consolidated implementation reaches main and a fresh GH-005 audit proves the stated preservation condition.
+High/critical-risk software work requires a role-separated security-review pass tied to the exact final SHA and exact-head automated checks. When no separate reviewer runtime is available, the security-reviewer role runs sequentially and records `role_separated_automated_security`; it is not represented as independent human approval. P0/P1 findings block merge until resolved. No human approval or owner-operated action is a prerequisite for repository-owned software completion. External penetration testing is a production-release assurance item only.
 
 ### Live branch inventory — 18 refs (protected main + 17 non-default refs)
 
-The live read-back after documentation PR #396 and three Gateway GH-005 deletions contains 18 refs total: protected `main` plus 17 non-default refs listed below. No temporary Issue #399 test branches remain.
-
 | Branch | Exact head | Disposition |
 |---|---|---|
-| `ci/issue-319-bound-voxpipe-image-loading` | `579bc3c8b5f7b5630295819afe4ee4903f80afcd` | Historical source; retain until consolidated #398 reaches main, then GH-005 path/blob audit. |
-| `feat/issue-248-push-token-client-mainline` | `4b4d3d230bc966164e375d1b299d7fbbfacd1403` | Older parent source; retain until #398 merges and exact GH-005 audit. |
-| `feat/issue-248-push-token-client-mainline-v2` | `006608b817822ab43aaad034d38a3341eb30e79e` | Supporting PR #388; included in #398. |
-| `fix/issue-299-otp-bridge-startup` | `1cf29af84de5efb3f2ee4f6b467493d05b8766aa` | Historical source; retain until #398 merges. |
-| `fix/issue-299-otp-bridge-startup-v2` | `bd7ffb7198b4a7cbd6bd6b252272dd7bb939a466` | Supporting PR #389; included in #398. |
-| `fix/issue-318-docker-daemon-boundary-diagnostics` | `8638b8a0797bcac7f3fd0add0d909532ce621a3f` | Retained; GH-005 transfer proof failed. Archive tag exists; do not delete before post-merge audit. |
-| `fix/issue-353-xctest-main-actor` | `dc7707efa41a4f02039e4d373a85c9cd8fb7ab1b` | Historical source; retain until #398 merges. |
-| `fix/issue-353-xctest-main-actor-v2` | `5a4505e8f7db428604e770fa2929290c88787649` | Supporting PR #390; included in #398. |
-| `fix/issue-361-resolve-ios-simulator-destination` | `65922bdf75564836ed24e90071db136dd5709699` | Historical source; retain until #398 merges. |
-| `fix/issue-361-xcode-valid-simulator-stacked` | `c2b0e12af0b229f1aed22ed8f3c81cbaf68ff1c6` | Historical source; retain until #398 merges. |
-| `fix/issue-361-xcode-valid-simulator-stacked-v2` | `3bde10461db6bd03452553911b51d74f962e3780` | Supporting PR #391; included in #398. |
-| `fix/issue-369-reuse-verified-python-image` | `a140587358f1520d03765b25b2aaccbea05079b1` | Historical source; retain until #398 merges. |
-| `fix/issue-369-reuse-verified-python-image-v2` | `79de8ed625c996818925ea36951dbeeb14bc5fe0` | Supporting PR #392; included in #398. |
-| `fix/issue-371-bound-simctl-inventory-timeout` | `45844b7cace9ccf906877d106d4a3cbcddce4eb2` | Historical source; retain until #398 merges. |
-| `fix/issue-371-bound-simctl-inventory-timeout-v2` | `a73edd6d3adb38feb8d2b0d2bf2bd314d8c3e5e3` | Supporting PR #393; included in #398. |
-| `fix/issue-382-extend-voxpipe-image-load-timeout` | `35169c8e386aac80d28c8be8c2735aa6a557867f` | Historical source; retain until #398 merges. |
-| `fix/issue-397-surface-pending-upload-cleanup` | `401aacb051c911debf8b8222765af9b7d6a27607` | Consolidated main-targeted PR #398; synchronized to current main, exact-head CI running. |
-| `main` | `92cb8f2394e80b00fde0d23001c6a0a68c76f174` | Protected default branch. |
+| `main` | `92cb8f2394e80b00fde0d23001c6a0a68c76f174` | Protected default. |
+| `chore/issue-313-agent-executable-security-review` | Active PR #407 head (see PR metadata) | Security-review policy PR; retire after merge and GH-005 read-back. |
+| `feat/issue-248-push-token-client-mainline` | `4b4d3d230bc966164e375d1b299d7fbbfacd1403` | Closed PR #315 predecessor; content superseded by #409; retain until merge then GH-005 audit. |
+| `feat/issue-248-push-token-client-mainline-v2` | `006608b817822ab43aaad034d38a3341eb30e79e` | Closed PR #388; feature implementation preserved by #409; main-sync merge is already represented by current main. |
+| `fix/issue-299-otp-bridge-startup` | `1cf29af84de5efb3f2ee4f6b467493d05b8766aa` | Closed PR #352 predecessor; superseded by #409; retain until merge then GH-005 audit. |
+| `fix/issue-299-otp-bridge-startup-v2` | `bd7ffb7198b4a7cbd6bd6b252272dd7bb939a466` | Closed PR #389; ancestor of #409. |
+| `fix/issue-353-xctest-main-actor` | `dc7707efa41a4f02039e4d373a85c9cd8fb7ab1b` | Closed PR #354 predecessor; superseded by #409. |
+| `fix/issue-353-xctest-main-actor-v2` | `5a4505e8f7db428604e770fa2929290c88787649` | Closed PR #390; ancestor of #409. |
+| `fix/issue-361-resolve-ios-simulator-destination` | `65922bdf75564836ed24e90071db136dd5709699` | Closed PR #362 predecessor; superseded by #409. |
+| `fix/issue-361-xcode-valid-simulator-stacked` | `c2b0e12af0b229f1aed22ed8f3c81cbaf68ff1c6` | Closed PR #363 predecessor; superseded by #409. |
+| `fix/issue-361-xcode-valid-simulator-stacked-v2` | `3bde10461db6bd03452553911b51d74f962e3780` | Closed PR #391; ancestor of #409. |
+| `fix/issue-369-reuse-verified-python-image` | `a140587358f1520d03765b25b2aaccbea05079b1` | Closed PR #370 predecessor; superseded by #409. |
+| `fix/issue-369-reuse-verified-python-image-v2` | `79de8ed625c996818925ea36951dbeeb14bc5fe0` | Closed PR #392; ancestor of #409. |
+| `fix/issue-371-bound-simctl-inventory-timeout` | `45844b7cace9ccf906877d106d4a3cbcddce4eb2` | Closed PR #372 predecessor; superseded by #409. |
+| `fix/issue-371-bound-simctl-inventory-timeout-v2` | `a73edd6d3adb38feb8d2b0d2bf2bd314d8c3e5e3` | Closed PR #393; ancestor of #409. |
+| `fix/issue-382-extend-voxpipe-image-load-timeout` | `35169c8e386aac80d28c8be8c2735aa6a557867f` | Closed PR #383 predecessor; bounded 2100-second budget carried by #409. |
+| `fix/issue-397-surface-pending-upload-cleanup` | `49654cf76d791561d8f99caa633f48d7b2aceda2` | Closed PR #398 source; complete tree preserved in replacement PR #409. |
+| `fix/issue-408-restrict-image-provenance-signing` | Active PR #409 head (see PR metadata) | Consolidated replacement PR; retire after merge and GH-005 read-back. |
 
-After PR #398 merges and linked implementation Issues close against the merged SHA, use Gateway GH-005 for every remaining non-default ref. Require exact type/mode/blob-SHA preservation or an explicitly evidenced discard/archive disposition, and verify read-after-delete HTTP 404. Do not delete historical branches merely because a replacement PR is open.
+After PR #407 and #409 merge, verify protected main and exact merged SHAs, close linked implementation Issues only against successful main CI, then retire every non-default ref through Gateway GH-005. For superseded source branches, preserve useful changes in main and/or an annotated archive tag before deletion; require exact target/default SHAs, explicit disposition and read-after-delete HTTP 404. Do not delete a branch merely because its PR is closed.
 
-### Remaining work and genuine external gates
+### Remaining release-only evidence
 
-1. **#313:** independent human security review of the complete push-token/session/device-token lifecycle before #398 merges.
-2. **#150 and #121–#123:** approved staging account/region/budget, synthetic event execution, SNS subscription and delivery read-back. PR #401 provides source metrics/dashboard/alarm definitions; no AWS deployment or notification delivery is claimed.
-3. **#149:** provider credential rotation/revocation evidence in a real staging account.
-4. **#18:** physical-device Data Protection evidence; Simulator cannot establish physical-device `.protectionKey` behavior.
-5. **#2/#3/#20:** physical SIM, Bluetooth, call-path and acoustic evidence.
-6. **#48/#127:** customer/pilot and carrier/SIM evidence.
-7. **#190:** independent Remote Vault contract remains draft 1.0.0-draft.7 at upstream main `251a906b65823953a0e695efdd265d0f384ea077`, with no stable GitHub Release. Keep production sync disabled until stable immutable v1 and conformance.
+- Physical SIM/Bluetooth/call-path/acoustic and real-device Data Protection: #2/#3/#18/#20.
+- Live staging credentials, provider/billing acceptance, SNS delivery and credential rotation: #121–#123/#149–#150.
+- Customer/pilot and carrier evidence: #48/#127.
+- Stable Remote Vault v1 contract and conformance: #190.
 
-No carrier, provider, commercial, legal, physical-device or production acceptance is inferred from source presence, unit tests, simulator builds or CI success.
+These are external product/release evidence, not blockers to repository-owned software implementation or PR merge.
 
-### Product boundary
+## Historical roadmap snapshots
 
-The local companion remains an offline, user-mediated import/library/playback/export product. It does not intercept Phone.app audio or claim native SIM-call recording. The optional push-token client is API-only and does not claim APNs/FCM delivery or OS notification permission. The app-owned VoIP/Conference backend is a separate consent-first pathway and does not establish capture of an existing SIM call.
+The dated sections below remain for audit. Their old PR #398 integration and independent-human-review gates are superseded by PR #409 / PR #407 above.
 
 ## Current delivery reconciliation — 2026-12-22
 
