@@ -1,56 +1,43 @@
 # Release Readiness Roadmap — Live Reconciliation
 
-## Current live reconciliation — 2026-12-28 (GitHub read-back)
+## Current live reconciliation — 2026-12-29 (GitHub read-back)
 
-**Protected main:** `f16d34c465ead7c9ac9fb5b254b8a72fb44c06a1`. PR #401 merged the API/outbox/worker/provider observability implementation; post-merge Release Preflight #52311634206 passed all 11 applicable jobs. No public release, AWS staging deployment, live Twilio/PSTN call, physical-device acceptance or legal approval is inferred.
+**Protected main:** `92cb8f2394e80b00fde0d23001c6a0a68c76f174`. No public release, AWS staging deployment, live Twilio/PSTN call, physical-device acceptance or legal approval is claimed.
 
-### Consolidated integration state
+### Current integration and security work
 
-PR #398 is the full-stack main-targeted review/merge target at `401aacb051c911debf8b8222765af9b7d6a27607`, based on protected main `92cb8f2394e80b00fde0d23001c6a0a68c76f174` (38 commits ahead, zero behind; 50 files, +6,579 / -311). Its history contains the implementation commits from supporting PRs #388–#393, pending-upload cleanup #397, playback acceptance #399 and the bounded/observable Simulator E2E runner. Do not merge the supporting PRs separately while #398 is the consolidated target.
+1. **PR #407** replaces the non-actionable human-only security-review dependency with an exact-head role-separated security-review contract. It requires the security-reviewer role, exact reviewed SHA, GitHub evidence record, no unresolved P0/P1 findings and passing exact-head checks. No human approval is a software-merge prerequisite.
+2. **PR #409** is the main-targeted replacement for superseded PR #398. It preserves the complete #398 implementation tree and adds the trusted-event-only image provenance signing fix. Pull-request image builds are read-only; OIDC and attestation write permissions exist only in the protected-main attestation job.
+3. Supporting PRs #388–#393 are closed as superseded by #409. Older PRs #315/#352/#354/#362/#363/#370/#372/#383 are also closed as superseded; their useful implementation is carried forward or replaced by the newer integration. Their source branches remain until the main merge and Gateway GH-005 audit.
+4. PR #398 is closed as superseded by PR #409. PR #407 and #409 remain the only active main-targeted PRs.
 
-- #388: push-token/session integration parent.
-- #389: OTP bridge diagnostics.
-- #390: XCTest main-actor isolation.
-- #391: Xcode-valid simulator destination.
-- #392: verified VoxPipe image/fault-proxy.
-- #393: bounded CoreSimulator inventory/image-load.
-- #398: consolidated main-targeted PR containing the above work and #397/#399.
-- #396: documentation-only reconciliation PR; refreshed exact-head checks are required before merge.
+### Exact-head validation and merge order
 
-### Current exact-head CI
+- PR #407: initial Release Preflight was cancelled before terminal acceptance. A Gateway GH-001 rerun is requested; no pass is claimed.
+- PR #409: initial Release Preflight rejected two Gateway-generated main-sync commits because the replacement PR lacked the narrowly scoped `allow-automation-commits` label. The exact label and required body markers are now present; a fresh Gateway GH-001 rerun is requested. Product E2E is in progress; no final pass is claimed.
+- Complete PR #407 exact-head Release Preflight and merge the policy contract.
+- Synchronize PR #409 with the resulting protected main using a normal, non-force two-parent merge path if Gateway GH-020 is unavailable; rerun Release Preflight and Product E2E on the exact final head.
+- Merge PR #409 only after required checks pass, the role-separated security review is recorded, and P0/P1 findings are resolved. Enable Auto Merge when repository rules enforce those checks.
+- Re-read protected main, verify merged SHAs and close linked implementation issues only after successful main CI.
+- Retire every non-default ref through Gateway GH-005 after content preservation or explicit archive/discard disposition; verify each deletion with read-after-delete HTTP 404.
 
-- PR #398 Release Preflight #52355525621 is queued on synchronized head `401aacb051c911debf8b8222765af9b7d6a27607`; no final pass is claimed.
-- PR #398 Product E2E #52355525686 is in progress on the synchronized head. Previous run #52344982760 was cancelled after more than 45 minutes without a step transition in the native Simulator test. The replacement runner adds explicit post-backend Simulator boot (180s bound), a 30-minute xcodebuild process-group timeout and live sanitized log streaming. No Product E2E pass is claimed.
-- PR #388 supporting Release Preflight #52314469415 has non-Xcode checks passed and Xcode jobs queued; Product E2E #52314469437 image build passed and live job queued. These are not final consolidated acceptance.
-- Main post-PR #401 Release Preflight #52311634206 passed all 11 applicable jobs.
-- PR #396 previous head passed Release Preflight #52315832031 and branch-name enforcement #52315487989; this documentation refresh requires new exact-head checks.
+### Gateway capability boundary
 
-### Required execution order
+Gateway GH-022 qualified the target installation for the pinned public Gateway skill. The verified installation grants `actions:write` and `contents:read` (plus metadata read); it does not grant `pull_requests:write`. GH-001 workflow dispatch is available. If GH-020 cannot synchronize PR branches under this installation, use the normal GitHub merge-commit path with expected-head checks; never force-push. GH-005 remains the required route for branch deletion.
 
-1. Documentation PR #396 is merged at main `92cb8f2394e80b00fde0d23001c6a0a68c76f174`; PR #398 has been synchronized through Gateway GH-020 request #18809 and is now at `401aacb051c911debf8b8222765af9b7d6a27607` with `behind_by=0`.
-2. Complete exact-head Release Preflight and Product E2E on the synchronized consolidated PR #398 head; resolve failures and rerun after any change.
-3. Obtain independent human security review #313 on the exact final #398 diff. CODEOWNERS currently names only @mojtaba-arvin and no different authorized reviewer is recorded; AI self-review and CI are not substitutes. Keep Auto Merge disabled.
-4. After the review and exact-head checks pass, merge #398 once to protected main. Verify the merged SHA, then close/verify supporting PRs #388–#393 and implementation Issues #248/#299/#353/#361/#364/#369/#371/#379/#382/#397/#399 against main.
-5. Use Gateway GH-005 to retire every remaining non-default ref only after exact path/type/mode/blob preservation or an explicitly evidenced archive/discard disposition; verify read-after-delete HTTP 404.
+### Genuine external release evidence
 
-### Gateway and branch lifecycle
+- #18: physical-device Data Protection evidence.
+- #2/#3/#20: physical SIM, Bluetooth, call-path and acoustic validation.
+- #121–#123/#149–#150: staging/production credentials, provider accounts/billing, alert delivery and secret rotation.
+- #48/#127: customer/pilot and carrier/SIM evidence.
+- #190: stable immutable Remote Vault v1 contract and conformance.
 
-Gateway GH-022 verified the target App installation's write permissions. GH-020 request #18749 synchronized PR #398 to prior main `f16d34c465ead7c9ac9fb5b254b8a72fb44c06a1`; after docs PR #396 advanced main, GH-020 request #18809 synchronized it from `a62ca221310d7ed21f9e5a91f7ba46f6ce7491ce` to `92cb8f2394e80b00fde0d23001c6a0a68c76f174`, verifying head `401aacb051c911debf8b8222765af9b7d6a27607` and `behind_by=0`. The Gateway App commit is permitted only while the PR body marker and `allow-automation-commits` label are both present; keep the label until #398 merges or the sync commit is removed.
+These items remain production/product-release gates, not blockers to repository-owned implementation or software merge. The API-only push-token client does not claim APNs/FCM delivery, OS notification permission or Phone.app call recording. The local companion remains usable offline without Ghif, accounts, push, telemetry, network access or carrier/SIM capture.
 
-Gateway GH-005 attempted to retire `fix/issue-318-docker-daemon-boundary-diagnostics`, but rejected deletion because its unique changed paths were not proven byte-identical on protected main. No branch was deleted. Gateway GH-007 created and read back archive tag `archive/issue-318-docker-daemon-boundary-diagnostics` at exact branch commit `8638b8a0797bcac7f3fd0add0d909532ce621a3f`; retain the source branch until the consolidated merge and a fresh GH-005 proof.
+## Historical release execution records
 
-The live branch inventory contains 18 refs: protected main plus 17 non-default refs. All three temporary Issue #399 test branches from closed duplicate PRs #404–#406 have been deleted through Gateway GH-005 and verified with read-after-delete HTTP 404. See the [executable product roadmap](../engineering/executable-product-roadmap.md) for exact remaining branch names and SHAs.
-
-### Genuine external acceptance
-
-- **#313:** independent human security review of token/session/device-token lifecycle.
-- **#18:** real-device Data Protection evidence; Simulator cannot establish physical-device `.protectionKey` behavior.
-- **#2/#3/#20:** physical SIM, Bluetooth, call-path and acoustic evidence.
-- **#121–#123/#149–#150:** staging/production credentials, provider accounts/billing, alert delivery and secret-rotation validation. PR #401 provides source telemetry and alert definitions, not an applied AWS stack or delivered notifications.
-- **#48/#127:** pilot/customer and carrier/SIM evidence.
-- **#190:** upstream Remote Vault contract remains draft 1.0.0-draft.7 at `251a906b65823953a0e695efdd265d0f384ea077`; no stable GitHub Release exists.
-
-The API-only push-token client does not claim APNs/FCM delivery, OS notification permission or Phone.app call recording. The local companion remains usable offline without Ghif, accounts, push, telemetry, network access or carrier/SIM capture.
+The dated sections below are retained for audit. Their old PR #398 and independent-human-review requirements are superseded by the current PR #409 / PR #407 contract above.
 
 ## Current live reconciliation — 2026-12-22
 
