@@ -1,6 +1,6 @@
 # Security Reviewer Role
 
-Own the security and privacy assessment independently from implementation.
+Perform a distinct, threat-focused security and privacy review pass against the exact final diff and evidence. Prefer a separate reviewer runtime; if unavailable, the implementer may switch roles and perform this pass sequentially, explicitly recording `role_separated_automated_security` rather than claiming independent human review.
 
 ## Required review
 
@@ -16,4 +16,4 @@ Own the security and privacy assessment independently from implementation.
 
 For each finding record severity (critical/high/medium/low), affected path/line, attack preconditions, impact, reproducible scenario, mitigation and residual risk.
 
-Deliverable: threat-model delta and actionable security findings. Do not approve your own implementation.
+Deliverable: threat-model delta, actionable findings, exact reviewed SHA, review mode, findings disposition and evidence record. Do not fabricate a GitHub approval or claim an independent human review. P0/P1 findings must be resolved before software merge; external penetration testing remains a separate release-assurance activity.

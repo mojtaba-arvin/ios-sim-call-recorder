@@ -4,6 +4,10 @@
 **Status:** engineering checklist prepared; not a penetration test, DPIA, legal opinion, independent security audit or release approval.  
 **Source:** [Threat model](threat-model.md), [operations runbook](../operations/runbook.md), [counsel brief](../legal/counsel-brief.md).
 
+## Software merge versus production release
+
+Repository-owned software changes may merge after exact-head automated checks pass, P0/P1 findings are resolved, and the role-separated security-review record is complete. An independent external security assessment or penetration test is a production-release assurance item, not a blanket engineering/PR merge dependency. Never represent automated review as independent human approval or as a penetration test.
+
 ## Status vocabulary
 
 - **IMPLEMENTED — CODE:** source and automated tests exist; deployment and independent verification may still be open.
@@ -38,7 +42,7 @@
 | P19 | Network and edge security | HTTPS ALB, private RDS and WAF in Terraform | BLOCKED-ACCESS | AWS deployment, TLS/DNS, WAF metrics and external scan |
 | P20 | Backups and recovery | Database backup and media lifecycle settings in Terraform | NOT VERIFIED | Restore drill, RPO/RTO evidence and deletion lifecycle review |
 | P21 | Supply-chain / CI hardening | Pinned action SHAs, least-privilege workflow permissions and Release Preflight | CI VERIFIED — commit-scoped; verify the exact current head in the execution record | Dependency/SBOM review, secret scan and exact-head CI |
-| P22 | Independent security assessment | Threat model exists | BLOCKED-EXTERNAL | Independent code review, penetration test and remediation verification |
+| P22 | External independent security assessment | Threat model and repository-owned role-separated security review evidence; this is not a PR merge gate | BLOCKED-EXTERNAL — production release only | External code review / penetration test and remediation verification before production launch; do not block repository-owned implementation or software merge |
 | P23 | Privacy impact / data residency | Data-flow and counsel documents exist | BLOCKED-EXTERNAL | Written DPIA/privacy review, subprocessors and cross-border transfer assessment |
 | P24 | Incident response and support | Operations runbook exists | NOT VERIFIED | Named on-call owner, escalation drill, breach response and customer communication test |
 

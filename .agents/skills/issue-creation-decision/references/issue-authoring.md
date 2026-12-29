@@ -25,7 +25,7 @@ Adapt to the target template; this is a concise writing aid, not a second normat
 [Automated/manual method, exact environment, and what it does not prove]
 
 ## Dependencies and ownership
-[Only genuine dependencies; identify who controls each action]
+[Only dependencies that causally block this lifecycle stage. Identify the responsible actor and exact evidence. Do not use a human/owner decision as a placeholder for agent-executable engineering work; move release-only external acceptance outside software Definition of Done.]
 
 ## Completion boundary
 - [ ] Required for software Definition of Done

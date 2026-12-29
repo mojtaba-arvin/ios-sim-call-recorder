@@ -15,13 +15,25 @@ description: Perform threat-focused review of privacy, consent, file handling, A
 7. Review GitHub workflow permissions, action pinning, checkout credential persistence and untrusted code execution.
 8. Classify findings and specify reproducible abuse cases and mitigations.
 
+## Review execution mode
+
+- Prefer a separate reviewer runtime for high/critical-risk changes.
+- If no separate reviewer runtime is available, perform a distinct sequential pass under the security-reviewer role against the complete diff and exact final head.
+- Record the mode as `role_separated_automated_security`; do not call it independent human review and do not fabricate a GitHub approval.
+- The review must inspect source and test evidence directly, not rely on the implementation summary.
+
 ## Output
+
+- Exact reviewed head SHA.
+- Review mode and reviewer role.
 - Threat-model delta.
-- Findings with severity, path/line, preconditions, impact and remediation.
-- Residual risk and untested areas.
+- Findings with severity, path/line, preconditions, impact, reproducible scenario and remediation.
+- Findings disposition: `none` or `all_blocking_resolved`.
+- Evidence record URL and residual risks / untested areas.
 
 ## Completion gate
-P0/P1 findings block readiness; privacy and consent limitations are explicitly documented.
+
+P0/P1 findings block software merge until resolved. High/critical-risk work requires this exact-head role-separated review plus successful exact-head automated checks; a human reviewer is preferred but is not a repository-owned software-completion prerequisite. Privacy, consent, legal, physical-device, carrier and external penetration-test limitations must remain explicit and must not be overstated.
 
 
 ## Telephony payload privacy regression
