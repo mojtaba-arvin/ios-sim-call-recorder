@@ -99,8 +99,8 @@ jobs:
         for job in ("build-voxpipe-images", "another-job"):
             with self.subTest(job=job):
                 workflow = self.valid_workflow().replace(
-                    "  checks:\\n    runs-on: ubuntu-latest",
-                    f"  {job}:\\n    permissions:\\n      id-token: write\\n      attestations: write\\n    runs-on: ubuntu-latest",
+                    "  checks:\n    runs-on: ubuntu-latest",
+                    f"  {job}:\n    permissions:\n      id-token: write\n      attestations: write\n    runs-on: ubuntu-latest",
                 )
                 result = self.run_validator(workflow, filename="ghif-product-e2e.yml")
                 self.assertNotEqual(result.returncode, 0)
@@ -108,8 +108,8 @@ jobs:
 
     def test_image_attestation_exception_does_not_apply_to_other_workflows(self) -> None:
         workflow = self.valid_workflow().replace(
-            "  checks:\\n    runs-on: ubuntu-latest",
-            "  attest-voxpipe-images:\\n    permissions:\\n      id-token: write\\n      attestations: write\\n    runs-on: ubuntu-latest",
+            "  checks:\n    runs-on: ubuntu-latest",
+            "  attest-voxpipe-images:\n    permissions:\n      id-token: write\n      attestations: write\n    runs-on: ubuntu-latest",
         )
         result = self.run_validator(workflow, filename="test.yml")
         self.assertNotEqual(result.returncode, 0)
@@ -120,15 +120,15 @@ jobs:
             REPOSITORY_ROOT / ".github" / "workflows" / "ghif-product-e2e.yml"
         ).read_text(encoding="utf-8")
         build = re.search(
-            r"(?ms)^  build-voxpipe-images:\\n(?P<body>.*?)(?=^  [A-Za-z0-9_-]+:\\n|\\Z)",
+            r"(?ms)^  build-voxpipe-images:\n(?P<body>.*?)(?=^  [A-Za-z0-9_-]+:\n|\\Z)",
             workflow,
         )
         attest = re.search(
-            r"(?ms)^  attest-voxpipe-images:\\n(?P<body>.*?)(?=^  [A-Za-z0-9_-]+:\\n|\\Z)",
+            r"(?ms)^  attest-voxpipe-images:\n(?P<body>.*?)(?=^  [A-Za-z0-9_-]+:\n|\\Z)",
             workflow,
         )
         live = re.search(
-            r"(?ms)^  live-ios-product-e2e:\\n(?P<body>.*?)(?=^  [A-Za-z0-9_-]+:\\n|\\Z)",
+            r"(?ms)^  live-ios-product-e2e:\n(?P<body>.*?)(?=^  [A-Za-z0-9_-]+:\n|\\Z)",
             workflow,
         )
         self.assertIsNotNone(build)
