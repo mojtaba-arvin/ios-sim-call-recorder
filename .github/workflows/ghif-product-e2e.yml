@@ -9,6 +9,18 @@ on:
         description: Gateway request ID for exact run correlation
         required: false
         type: string
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/ghif-product-e2e.yml"
+      - "Apps/CallRecorderApp/Sources/GhifAccountSettingsView.swift"
+      - "Apps/CallRecorderApp/UITests/**"
+      - "Apps/CallRecorderApp/Resources/LiveE2E/**"
+      - "Packages/GhifMobileClient/Sources/**"
+      - "project.yml"
+      - "scripts/ios/**"
+      - "scripts/tests/test_ghif_product_e2e_ci*.py"
+      - "scripts/tests/test_ghif_simulator_destination.py"
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     branches: [main]
@@ -40,8 +52,6 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
-      id-token: write
-      attestations: write
     steps:
       - name: Check out exact VoxPipe source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -164,11 +174,6 @@ jobs:
           tar -czf "$GITHUB_WORKSPACE/dist/voxpipe-ci-image-bundle.tar.gz" -C "$RUNNER_TEMP" voxpipe-ci-image-bundle
           (cd "$GITHUB_WORKSPACE/dist" && sha256sum voxpipe-ci-image-bundle.tar.gz > voxpipe-ci-image-bundle.tar.gz.sha256)
 
-      - name: Attest the exact-source VoxPipe image bundle
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
-        with:
-          subject-path: dist/voxpipe-ci-image-bundle.tar.gz
-
       - name: Upload exact-source VoxPipe image bundle
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -179,8 +184,36 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-  live-ios-product-e2e:
+  attest-voxpipe-images:
+    # OIDC signing is available only after the workflow is running from protected main.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build-voxpipe-images
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Download exact-source VoxPipe image bundle
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: voxpipe-ci-image-bundle-${{ env.VOXPIPE_SOURCE_SHA }}
+          path: ${{ runner.temp }}/voxpipe-ci-images
+
+      - name: Attest the exact-source VoxPipe image bundle
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-path: ${{ runner.temp }}/voxpipe-ci-images/voxpipe-ci-image-bundle.tar.gz
+
+  live-ios-product-e2e:
+    needs: [build-voxpipe-images, attest-voxpipe-images]
+    if: >-
+      always() &&
+      needs.build-voxpipe-images.result == 'success' &&
+      (needs.attest-voxpipe-images.result == 'success' ||
+       needs.attest-voxpipe-images.result == 'skipped')
     permissions:
       contents: read
       actions: read
@@ -362,11 +395,15 @@ jobs:
           run_bounded 120 sh -c 'cd "$1" && shasum -a 256 -c voxpipe-ci-image-bundle.tar.gz.sha256' _ "$RUNNER_TEMP/voxpipe-ci-images"
           echo "::notice::Bundle checksum verified in $((SECONDS-stage_start))s"
           echo "::endgroup::"
-          stage_start=$SECONDS
-          echo "::group::Verify GitHub build provenance"
-          run_bounded 900 gh attestation verify "$bundle" --repo "$GITHUB_REPOSITORY" --source-digest "$GITHUB_SHA" --signer-workflow "github.com/$GITHUB_REPOSITORY/.github/workflows/ghif-product-e2e.yml"
-          echo "::notice::Build provenance verified in $((SECONDS-stage_start))s"
-          echo "::endgroup::"
+          if [[ "$GITHUB_EVENT_NAME" != "pull_request" && "$GITHUB_REF" == "refs/heads/main" ]]; then
+            stage_start=$SECONDS
+            echo "::group::Verify GitHub build provenance"
+            run_bounded 900 gh attestation verify "$bundle" --repo "$GITHUB_REPOSITORY" --source-digest "$GITHUB_SHA" --signer-workflow "github.com/$GITHUB_REPOSITORY/.github/workflows/ghif-product-e2e.yml"
+            echo "::notice::Build provenance verified in $((SECONDS-stage_start))s"
+            echo "::endgroup::"
+          else
+            echo "Signed provenance is intentionally unavailable to pull-request and non-main manual runs. Exact pinned-source manifest, image IDs, labels and checksums remain mandatory." >> "$GITHUB_STEP_SUMMARY"
+          fi
           stage_start=$SECONDS
           echo "::group::Extract and verify image-bundle checksums"
           run_bounded 300 tar -xzf "$bundle" -C "$RUNNER_TEMP/voxpipe-ci-images"
