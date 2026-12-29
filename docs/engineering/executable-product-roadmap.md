@@ -8,15 +8,15 @@
 
 | PR | Role | Current disposition |
 |---|---|---|
-| #409 | Consolidated iOS/Ghif integration plus CI provenance trust-boundary repair; replaces #398 | Sole active main-targeted PR; synced with protected main by non-force two-parent merge commit `6a1e37af7be33f922ee61efd5d440ac68bde65d4`; exact-head Release Preflight and Product E2E pending. |
+| #409 | Consolidated iOS/Ghif integration plus CI provenance trust-boundary repair; replaces #398 | Sole active main-targeted PR; synced with protected main by non-force two-parent merge commit `6a1e37af7be33f922ee61efd5d440ac68bde65d4`; exact-head Release Preflight and Product E2E pending on the current PR metadata head. |
 
 PR #409 is based on the exact former #398 head and preserves its complete integration tree. It adds a read-only pull-request image-build job and moves OIDC/attestation write permissions into a separate protected-main-only attestation job. PR #398 is closed as superseded. Supporting PRs #388–#393 are closed as superseded; their work is carried by #409. The older closed PRs #315/#352/#354/#362/#363/#370/#372/#383 are also superseded by the current integration and remain available as historical evidence.
 
 ### Exact-head validation
 
 - PR #407 merged automatically by squash at protected-main commit `4fe3ca486675e69406dd67346ad4d5a5f1ef2a3a`. Its exact-head Release Preflight passed all required jobs, and the post-merge main Release Preflight also succeeded. GitHub automatically removed its source branch; no human approval was required.
-- PR #409 is synchronized with protected main `4fe3ca486675e69406dd67346ad4d5a5f1ef2a3a` by non-force two-parent merge commit `6a1e37af7be33f922ee61efd5d440ac68bde65d4`. Its current exact head is `6a1e37af7be33f922ee61efd5d440ac68bde65d4`.
-- Exact-head Release Preflight and Product E2E must both pass on PR #409 head `6a1e37af7be33f922ee61efd5d440ac68bde65d4`. Runs on the predecessor head `de080de823a0bf8bbe53deea2ed108581d167897` are historical only. No final PR #409 pass is claimed yet.
+- PR #409 is synchronized with protected main `4fe3ca486675e69406dd67346ad4d5a5f1ef2a3a` by non-force two-parent merge commit `6a1e37af7be33f922ee61efd5d440ac68bde65d4`. Its current exact head is the PR head recorded in GitHub; `6a1e37af7be33f922ee61efd5d440ac68bde65d4` is the non-force main-sync merge commit.
+- Exact-head Release Preflight and Product E2E must both pass on the current PR #409 head recorded in GitHub. Runs on predecessor heads `de080de823a0bf8bbe53deea2ed108581d167897` and sync-only commit `6a1e37af7be33f922ee61efd5d440ac68bde65d4` are historical only. No final PR #409 pass is claimed yet.
 - PR #409 Product E2E must verify the pinned VoxPipe source, manifest, image IDs, OCI labels, inner/outer checksums, bounded loading, OTP flow, WAV upload, transcript projection, app-restart restoration, sanitized evidence upload and cleanup. Pull-request runs do not claim signed provenance; protected-main runs perform the separate attestation step.
 
 ### Security review and merge contract
@@ -43,7 +43,7 @@ High/critical-risk software work requires a role-separated security-review pass 
 | `fix/issue-371-bound-simctl-inventory-timeout-v2` | `a73edd6d3adb38feb8d2b0d2bf2bd314d8c3e5e3` | Closed PR #393; ancestor of #409. |
 | `fix/issue-382-extend-voxpipe-image-load-timeout` | `35169c8e386aac80d28c8be8c2735aa6a557867f` | Closed PR #383 predecessor; bounded 2100-second budget carried by #409. |
 | `fix/issue-397-surface-pending-upload-cleanup` | `49654cf76d791561d8f99caa633f48d7b2aceda2` | Closed PR #398 source; complete tree preserved in replacement PR #409. |
-| `fix/issue-408-restrict-image-provenance-signing` | `6a1e37af7be33f922ee61efd5d440ac68bde65d4` | Sole active main-targeted PR #409; synchronized with main by non-force merge commit; retire after merge and GH-005 read-back. |
+| `fix/issue-408-restrict-image-provenance-signing` | Current PR #409 head (see PR metadata) | Sole active main-targeted PR #409; synchronized with main by non-force merge commit; retire after merge and GH-005 read-back. |
 
 PR #407 has merged and its main CI is verified. After PR #409 merges, verify protected main and exact merged SHAs, close linked implementation Issues only against successful main CI, then retire every remaining non-default ref through Gateway GH-005. For superseded source branches, preserve useful changes in main and/or an annotated archive tag before deletion; require exact target/default SHAs, explicit disposition and read-after-delete HTTP 404. Do not delete a branch merely because its PR is closed.
 

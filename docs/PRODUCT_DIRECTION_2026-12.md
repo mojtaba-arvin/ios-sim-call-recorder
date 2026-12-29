@@ -10,7 +10,7 @@
 - **PR #407** merged automatically at protected-main commit `4fe3ca486675e69406dd67346ad4d5a5f1ef2a3a`. Its exact-head Release Preflight and post-merge main verification passed. It replaces the unavailable human-only high/critical security-review gate with an executable role-separated review tied to the exact final SHA, exact-head checks, a GitHub evidence record and resolved P0/P1 findings; it does not claim independent human approval.
 - PR #398 is closed as superseded by #409. Supporting PRs #388–#393 are closed as superseded; their implementation work is included in #409. Their source branches remain until the final main merge and Gateway GH-005 retirement audit.
 - PR #409 also closes Issue #408 (PR image-build OIDC/attestation permission boundary), Issue #397 (pending-upload cleanup), Issue #399 (deterministic playback acceptance), Issue #364 (Product E2E runtime baseline), Issue #319 (VoxPipe image loading) and Issue #379 (launch-source fixture) plus related implementation issues when the exact final head merges successfully.
-- PR #409 is now based on protected main `4fe3ca486675e69406dd67346ad4d5a5f1ef2a3a` at exact head `6a1e37af7be33f922ee61efd5d440ac68bde65d4`. Exact-head Release Preflight and Product E2E are pending on this synchronized head; predecessor runs are not final evidence. No final CI pass is claimed yet.
+- PR #409 is now based on protected main `4fe3ca486675e69406dd67346ad4d5a5f1ef2a3a` at its current exact head as recorded in GitHub; merge commit `6a1e37af7be33f922ee61efd5d440ac68bde65d4` synchronizes the branch with main. Exact-head Release Preflight and Product E2E are pending on the current PR head; predecessor runs are not final evidence. No final CI pass is claimed yet.
 
 ### Security and merge contract
 

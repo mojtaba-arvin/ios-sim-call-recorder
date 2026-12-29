@@ -14,7 +14,7 @@
 ### Exact-head validation and merge order
 
 - PR #407 exact-head Release Preflight passed all required jobs; PR #407 merged at `4fe3ca486675e69406dd67346ad4d5a5f1ef2a3a`, and the post-merge main Release Preflight succeeded.
-- PR #409 is synchronized to that protected main by non-force two-parent merge commit `6a1e37af7be33f922ee61efd5d440ac68bde65d4`. Rerun Release Preflight and Product E2E on exact head `6a1e37af7be33f922ee61efd5d440ac68bde65d4`; no final pass is claimed until both finish successfully.
+- PR #409 is synchronized to that protected main by non-force two-parent merge commit `6a1e37af7be33f922ee61efd5d440ac68bde65d4`. Rerun Release Preflight and Product E2E on the current exact PR #409 head recorded in GitHub; merge commit `6a1e37af7be33f922ee61efd5d440ac68bde65d4` is the main-sync parent. No final pass is claimed until both finish successfully.
 - Complete exact-head Release Preflight, Product E2E and the role-separated security review on PR #409.
 - Merge PR #409 only after required checks pass, the role-separated security review is recorded, and P0/P1 findings are resolved. Enable Auto Merge when repository rules enforce those checks.
 - Re-read protected main, verify merged SHAs and close linked implementation issues only after successful main CI.
