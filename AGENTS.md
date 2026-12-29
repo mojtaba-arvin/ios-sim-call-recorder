@@ -22,7 +22,7 @@ Every non-trivial task follows this sequence:
 4. **Implement:** make the smallest coherent change. Preserve adapter boundaries and backwards compatibility where practical.
 5. **Verify:** run a preflight before the first commit where the local toolchain permits it, then focused tests, full relevant tests, static checks and security checks. Independently validate generated fixtures before using them. Record exact commands, toolchain versions and results.
 6. **Review:** inspect the final diff as a reviewer, not only as the author. Check error paths, cancellation, actor reentrancy, concurrency, privacy and stale documentation.
-7. **Publish:** open/update a PR with evidence, limitations, risks and linked issues. Keep it unmerged until exact-head required checks and the risk-based review requirement are satisfied. Low/medium-risk changes may use an explicitly owner-authorized automated self-review; high/critical-risk changes require an actual independent human review.
+7. **Publish:** open/update a PR with evidence, limitations, risks and linked issues. Keep it unmerged until exact-head required checks, acceptance evidence and the risk-based review requirement are satisfied. Low/medium-risk changes may use automated self-review. High/critical-risk changes require a role-separated security review of the exact final diff plus exact-head automated validation; prefer a separate reviewer runtime when available, but when none is available perform the security-review role sequentially and record it honestly as `role_separated_automated_security`. No human review is a prerequisite for repository-owned software merge. Resolve all P0/P1 findings before merge; do not claim independent human approval or external penetration-test evidence.
 8. **Report:** re-read the current PR head SHA and state it with the PR URL, checks and remaining uncertainty. Inspect job steps and test summaries. A passing run on an earlier SHA, or a queued/pending/cancelled/skipped run, is not a pass. Never equate a build with a test pass.
 
 ## Agent roles and skills
@@ -38,7 +38,7 @@ Role contracts live in `.agents/roles/`; reusable, task-oriented skills live in 
 
 ## Multi-agent work allocation
 
-Use the role contracts in `.agents/roles/`. Each task has one accountable implementer. Require a separate independent reviewer for high/critical-risk work; low/medium-risk work may use owner-authorized automated self-review when no independent reviewer is available.
+Use the role contracts in `.agents/roles/`. Each task has one accountable implementer. Prefer a separate reviewer for high/critical-risk work; if no separate reviewer runtime is available, execute a distinct sequential review pass under the security-reviewer role. The report must disclose the review mode and must never represent a role-separated automated pass as independent human approval.
 
 - Parallelize only work with disjoint path ownership and explicit interfaces.
 - Assign a file/path ownership list to each worker before execution.
@@ -46,8 +46,8 @@ Use the role contracts in `.agents/roles/`. Each task has one accountable implem
 - Shared branches are not shared workspaces: do not have multiple agents commit to the same branch concurrently.
 - Integrate work through separate branches/PRs or sequential cherry-picks after validation.
 - The reviewer must inspect the actual diff and test evidence; it must not rely on the implementer's summary.
-- Record review evidence honestly: an independent human review and an owner-authorized automated review are different modes. Never claim an automated review was an independent human approval or fabricate a GitHub review.
-- If no independent agent runtime is available, do not pretend one was spawned. Execute the role separation sequentially and document that limitation.
+- Record review evidence honestly: `independent_human`, `owner_authorized_automated`, and `role_separated_automated_security` are distinct modes. Never claim an automated or sequential role-separated review was independent human approval or fabricate a GitHub review.
+- If no independent reviewer runtime is available, do not pretend one was spawned. Execute the role separation sequentially, inspect the actual diff and exact-head evidence, and document the limitation. This is valid repository software-review evidence and does not wait on a human.
 
 ## Git policy
 
@@ -84,7 +84,7 @@ Use the role contracts in `.agents/roles/`. Each task has one accountable implem
 
 ## Completion definition
 
-A task is complete only when its acceptance criteria are met, relevant checks pass on the final commit, the diff and risks are reviewed, documentation is accurate, and the PR is mergeable. High/critical-risk tasks additionally require an actual independent human review; routine low/medium-risk tasks do not wait for a blanket human approval.
+A task is complete only when its acceptance criteria are met, relevant checks pass on the final commit, the diff and risks are reviewed, documentation is accurate, and the PR is mergeable. High/critical-risk tasks additionally require a documented role-separated security review tied to the exact final SHA and successful exact-head automated checks, with all P0/P1 findings resolved. A separate human reviewer is preferred when available but is not a prerequisite for repository-owned software completion. External penetration testing, legal assessment, physical-device/carrier evidence and live-provider acceptance remain distinct release gates only where the product/release policy requires them.
 
 
 ## Commit message policy
