@@ -240,6 +240,33 @@ class AgentTaskValidatorTests(unittest.TestCase):
                 })
                 self.assertEqual(validate_task_graph([task]), [])
 
+    def test_independent_human_security_review_requires_exact_head_record(self) -> None:
+        task = make_task("IOS-1")
+        task["status"] = "done"
+        task["risk"] = "critical"
+        task["evidence"] = {
+            "exact_head_sha": "a" * 40,
+            "ci_run_sha": "a" * 40,
+            "tests_status": "success",
+            "ci_run_url": "https://github.com/example/repo/actions/runs/123",
+            "review_mode": "independent_human",
+            "reviewer": "reviewer@example.com",
+            "reviewed_head_sha": "a" * 40,
+            "security_review_record": "https://github.com/example/repo/pull/123#pullrequestreview-456",
+            "findings_disposition": "none",
+            "documentation_updated": True,
+        }
+        self.assertEqual(validate_task_graph([task]), [])
+
+        task["evidence"].pop("reviewed_head_sha")
+        errors = validate_task_graph([task])
+        self.assertTrue(any("security review SHA must match exact_head_sha" in error for error in errors))
+
+        task["evidence"]["reviewed_head_sha"] = "a" * 40
+        task["evidence"].pop("security_review_record")
+        errors = validate_task_graph([task])
+        self.assertTrue(any("security review requires a GitHub evidence record URL" in error for error in errors))
+
     def test_role_separated_security_review_rejects_mismatched_sha_or_missing_record(self) -> None:
         task = make_task("IOS-1")
         task["status"] = "done"
