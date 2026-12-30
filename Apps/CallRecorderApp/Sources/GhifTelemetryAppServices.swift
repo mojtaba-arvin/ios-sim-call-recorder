@@ -14,11 +14,12 @@ final class GhifTelemetryConsentGate: @unchecked Sendable {
 
     func beginTransition(disabling: () -> Void) -> UInt64 {
         lock.lock()
-        defer { lock.unlock() }
         generation &+= 1
         enabled = false
+        let current = generation
+        lock.unlock()
         disabling()
-        return generation
+        return current
     }
 
     func currentGeneration() -> UInt64 {
@@ -41,10 +42,13 @@ final class GhifTelemetryConsentGate: @unchecked Sendable {
 
     func completeEnable(_ candidate: UInt64, enabling: () -> Void) -> Bool {
         lock.lock()
-        defer { lock.unlock() }
-        guard generation == candidate else { return false }
-        enabling()
+        guard generation == candidate else {
+            lock.unlock()
+            return false
+        }
         enabled = true
+        lock.unlock()
+        enabling()
         return true
     }
 }
@@ -159,6 +163,7 @@ enum GhifTelemetryAppServices {
             }) else {
                 return false
             }
+            guard consentGate.isCurrentAndEnabled(generation) else { return false }
         }
         return true
     }
