@@ -33,7 +33,6 @@ class OutboxPayloadValidationError(ValueError):
 def validate_outbox_command_payload(
     command_type: str,
     payload: Mapping[str, object],
-    session_id: str,
 ) -> None:
     """Fail closed on unknown command types or fields before provider I/O.
 
@@ -102,7 +101,7 @@ class OutboxCommand:
             value = getattr(self, name)
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"{name} must be a non-empty string")
-        validate_outbox_command_payload(self.command_type, self.payload, self.session_id)
+        validate_outbox_command_payload(self.command_type, self.payload)
         try:
             json.dumps(dict(self.payload), separators=(",", ":"), sort_keys=True)
         except (TypeError, ValueError) as exc:
