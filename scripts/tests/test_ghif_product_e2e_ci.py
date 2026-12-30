@@ -193,11 +193,23 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
   voxpipe-workflow-worker:
     environment:
       VOXPIPE_WORKFLOW_LEASE_SECONDS: "60"
+      VOXPIPE_WORKFLOW_POLL_INTERVAL_SECONDS: "1"
   voxpipe-fault-proxy:
     image: python:3.13-alpine
     command: ["python3", "-u", "/app/voxpipe_fault_proxy.py"]
     volumes:
       - ./scripts/voxpipe_fault_proxy.py:/app/voxpipe_fault_proxy.py:ro
+    healthcheck:
+      test: ["CMD", "python3", "-c", "pass"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+  ghif-worker:
+    environment:
+      GHIF_PROCESSING_POLL_INTERVAL: 1s
+      GHIF_PROCESSING_RETRY_BASE_DELAY: 1s
+      GHIF_PROCESSING_RETRY_MAX_DELAY: 5s
 """,
                 encoding="utf-8",
             )
@@ -215,6 +227,37 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
             self.assertNotIn("python:3.13-alpine", second)
             self.assertEqual(second.count("build: !reset null"), 7)
             self.assertIn('VOXPIPE_WORKFLOW_LEASE_SECONDS: "60"', second)
+            self.assertIn('VOXPIPE_WORKFLOW_POLL_INTERVAL_SECONDS: "5"', second)
+            self.assertIn("GHIF_PROCESSING_POLL_INTERVAL: 5s", second)
+            self.assertIn("GHIF_PROCESSING_RETRY_BASE_DELAY: 5s", second)
+            self.assertIn("GHIF_PROCESSING_RETRY_MAX_DELAY: 15s", second)
+            self.assertIn("interval: 10s", second)
+
+    def test_resource_aware_e2e_polling_patch_is_idempotent(self) -> None:
+        source = """services:
+  voxpipe-workflow-worker:
+    environment:
+      VOXPIPE_WORKFLOW_POLL_INTERVAL_SECONDS: "1"
+  ghif-worker:
+    environment:
+      GHIF_PROCESSING_POLL_INTERVAL: 1s
+      GHIF_PROCESSING_RETRY_BASE_DELAY: 1s
+      GHIF_PROCESSING_RETRY_MAX_DELAY: 5s
+  voxpipe-fault-proxy:
+    healthcheck:
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+"""
+        first = prepare.configure_resource_aware_e2e_polling(source)
+        second = prepare.configure_resource_aware_e2e_polling(first)
+        self.assertEqual(first, second)
+        self.assertIn('VOXPIPE_WORKFLOW_POLL_INTERVAL_SECONDS: "5"', first)
+        self.assertIn("GHIF_PROCESSING_POLL_INTERVAL: 5s", first)
+        self.assertIn("GHIF_PROCESSING_RETRY_BASE_DELAY: 5s", first)
+        self.assertIn("GHIF_PROCESSING_RETRY_MAX_DELAY: 15s", first)
+        self.assertIn("interval: 10s", first)
 
     def test_prebuilt_voxpipe_mode_fails_closed_without_fault_proxy_service(self) -> None:
         source_sha = "d" * 40
