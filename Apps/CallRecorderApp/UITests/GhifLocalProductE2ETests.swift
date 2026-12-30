@@ -17,8 +17,14 @@ private struct GhifLocalAuthFixture: Decodable, Sendable {
     }
 }
 
+private struct GhifLocalAuthContext: Sendable {
+    let fixture: GhifLocalAuthFixture
+    let bridgeURL: URL
+    let bridgeToken: String
+}
+
 final class GhifLocalProductE2ETests: XCTestCase {
-    private func loadLocalAuthFixture() async throws -> GhifLocalAuthFixture {
+    private func loadLocalAuthFixture() async throws -> GhifLocalAuthContext {
         guard let configURL = Bundle(for: Self.self).url(
             forResource: "ghif-local-otp-bridge",
             withExtension: "json"
@@ -67,7 +73,39 @@ final class GhifLocalProductE2ETests: XCTestCase {
                 userInfo: [NSLocalizedDescriptionKey: "The local OTP bridge returned an invalid fixture."]
             )
         }
-        return fixture
+        return GhifLocalAuthContext(fixture: fixture, bridgeURL: endpoint, bridgeToken: config.token)
+    }
+
+    private func startProcessingServices(using context: GhifLocalAuthContext) async throws {
+        guard var components = URLComponents(url: context.bridgeURL, resolvingAgainstBaseURL: false) else {
+            throw NSError(
+                domain: "GhifLocalProductE2E",
+                code: 4,
+                userInfo: [NSLocalizedDescriptionKey: "The local processing-start bridge URL is invalid."]
+            )
+        }
+        components.path = "/start-processing"
+        guard let endpoint = components.url else {
+            throw NSError(
+                domain: "GhifLocalProductE2E",
+                code: 5,
+                userInfo: [NSLocalizedDescriptionKey: "The local processing-start bridge URL is invalid."]
+            )
+        }
+        var request = URLRequest(url: endpoint)
+        request.httpMethod = "GET"
+        request.setValue("Bearer \(context.bridgeToken)", forHTTPHeaderField: "Authorization")
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.timeoutInterval = 660
+        let (_, response) = try await URLSession.shared.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
+            let status = (response as? HTTPURLResponse)?.statusCode ?? -1
+            throw NSError(
+                domain: "GhifLocalProductE2E",
+                code: status,
+                userInfo: [NSLocalizedDescriptionKey: "Deferred GHif/VoxPipe processing startup returned HTTP \(status)."]
+            )
+        }
     }
 
     @MainActor
@@ -85,12 +123,13 @@ final class GhifLocalProductE2ETests: XCTestCase {
     @MainActor
     func testNativeSimulatorUploadsRealVoxPipeAudioAndRestoresTranscriptAfterRestart() async throws {
         // Fetch the short-lived fixture off the UI actor; XCTest UI work is isolated below.
-        let fixture = try await loadLocalAuthFixture()
-        try runProductFlow(with: fixture)
+        let context = try await loadLocalAuthFixture()
+        try await runProductFlow(with: context)
     }
 
     @MainActor
-    private func runProductFlow(with fixture: GhifLocalAuthFixture) throws {
+    private func runProductFlow(with context: GhifLocalAuthContext) async throws {
+        let fixture = context.fixture
         // The real five-minute GHif OTP is created only after XCTest has started.
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing", "--ghif-live-product-e2e"]
@@ -132,6 +171,10 @@ final class GhifLocalProductE2ETests: XCTestCase {
         )
         XCTAssertEqual(XCTWaiter.wait(for: [verifyEnabled], timeout: 10), .completed)
         verifyCode.tap()
+
+        // Keep the expensive VoxPipe/processing services stopped during Simulator boot and OTP.
+        // Start them only after the native app has submitted its OTP verification.
+        try await startProcessingServices(using: context)
 
         let transcript = app.staticTexts["ghif.transcriptResult"]
         let refresh = app.buttons["ghif.refreshTranscript"]
