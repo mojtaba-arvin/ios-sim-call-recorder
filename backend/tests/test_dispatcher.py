@@ -104,7 +104,7 @@ def leased_command(*, participant_ref=_DEFAULT_PARTICIPANT, command_type="confer
     return LeasedCommand(
         command_id=uuid4(),
         command_type=command_type,
-        idempotency_key="recording-start:twilio:account-opaque:session-opaque",
+        idempotency_key="conference-close:twilio:account-opaque:session-opaque",
         session_id="session-opaque",
         provider="twilio",
         provider_account_id="account-opaque",
