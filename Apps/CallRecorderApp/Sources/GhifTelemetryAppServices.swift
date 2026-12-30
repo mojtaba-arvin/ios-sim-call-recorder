@@ -15,6 +15,8 @@ enum GhifTelemetryAppServices {
     private static var didEnqueueLaunchEvent = false
     private static var telemetryQueue: GhifTelemetryQueue?
     private static var activeFlushTask: Task<Void, Never>?
+    private static var consentGeneration: UInt64 = 0
+    private static var flushGeneration: UInt64 = 0
 
     static let apiClient: GhifMobileAPIClient? = {
         guard AppBrandConfiguration.isGhif,
@@ -37,55 +39,79 @@ enum GhifTelemetryAppServices {
             .appendingPathComponent("queue.json")
     }
 
-    static func setOptIn(_ enabled: Bool) async throws {
+    /// Starts a consent transition synchronously so a newer user intent can
+    /// invalidate any older async transition before it resumes from disk I/O.
+    @discardableResult
+    static func beginConsentTransition(_ enabled: Bool) -> UInt64 {
+        consentGeneration &+= 1
+        flushGeneration &+= 1
+        // Keep delivery disabled until the transition has completed its queue
+        // purge. This also prevents a foreground flush from racing the purge.
+        UserDefaults.standard.set(false, forKey: optInKey)
+        didEnqueueLaunchEvent = false
+        activeFlushTask?.cancel()
+        return consentGeneration
+    }
+
+    static func isCurrentConsentTransition(_ generation: UInt64) -> Bool {
+        consentGeneration == generation
+    }
+
+    /// Completes only the latest requested consent transition. A stale opt-in
+    /// must never re-enable telemetry after a later opt-out or sign-out.
+    @discardableResult
+    static func completeConsentTransition(
+        _ enabled: Bool,
+        generation: UInt64
+    ) async throws -> Bool {
+        guard generation == consentGeneration else { return false }
         guard AppBrandConfiguration.isGhif else {
             throw GhifMobileAPIError.invalidBaseURL
         }
 
-        if enabled {
-            // A previous opt-out may have set the preference to false but failed
-            // while deleting the queue. Never let those pre-consent events cross
-            // a later consent boundary.
-            activeFlushTask?.cancel()
-            if let activeFlushTask {
-                await activeFlushTask.value
-                self.activeFlushTask = nil
-            }
-            didEnqueueLaunchEvent = false
-            guard let queueURL else {
-                throw GhifTelemetryAppServiceError.storageUnavailable
-            }
-            let queue: GhifTelemetryQueue
-            if let telemetryQueue {
-                queue = telemetryQueue
-            } else {
-                queue = try GhifTelemetryQueue(storageURL: queueURL, enabled: true)
-            }
-            try await purgePendingEventsBeforeOptIn(queue: queue)
-            telemetryQueue = nil
-            UserDefaults.standard.set(true, forKey: optInKey)
-            return
-        }
-
-        // Disable sending before awaiting cancellation or disk cleanup.
-        UserDefaults.standard.set(false, forKey: optInKey)
-        didEnqueueLaunchEvent = false
-        activeFlushTask?.cancel()
         if let activeFlushTask {
             await activeFlushTask.value
+            guard generation == consentGeneration else { return false }
             self.activeFlushTask = nil
         }
-        guard let queueURL else { return }
-        // Serialize opt-out with the same queue actor used by any in-flight
-        // flush, then discard only telemetry records.
+
+        guard let queueURL else {
+            telemetryQueue = nil
+            if enabled {
+                throw GhifTelemetryAppServiceError.storageUnavailable
+            }
+            return true
+        }
+
         let queue: GhifTelemetryQueue
         if let telemetryQueue {
             queue = telemetryQueue
         } else {
             queue = try GhifTelemetryQueue(storageURL: queueURL, enabled: true)
         }
-        try await queue.unbindAccount(discardPendingEvents: true)
+
+        if enabled {
+            // A previous opt-out may have set the preference to false but failed
+            // while deleting the queue. Never let those pre-consent events cross
+            // a later consent boundary.
+            try await purgePendingEventsBeforeOptIn(queue: queue)
+        } else {
+            // Serialize opt-out with the same queue actor used by any in-flight
+            // flush, then discard only telemetry records.
+            try await queue.unbindAccount(discardPendingEvents: true)
+        }
+
+        guard generation == consentGeneration else { return false }
         telemetryQueue = nil
+        if enabled {
+            UserDefaults.standard.set(true, forKey: optInKey)
+        }
+        return true
+    }
+
+    static func setOptIn(_ enabled: Bool) async throws {
+        let generation = beginConsentTransition(enabled)
+        _ = try await completeConsentTransition(enabled, generation: generation)
     }
 
     /// Enforces a fresh consent boundary before telemetry can be enabled again.
@@ -106,10 +132,16 @@ enum GhifTelemetryAppServices {
             await activeFlushTask.value
             return
         }
+        flushGeneration &+= 1
+        let generation = flushGeneration
         let task = Task { await performFlush(sceneIsActive: sceneIsActive) }
         activeFlushTask = task
         await task.value
-        activeFlushTask = nil
+        // An older flush must not clear the handle for a newer flush created
+        // after a consent transition cancelled this one.
+        if flushGeneration == generation {
+            activeFlushTask = nil
+        }
     }
 
     private static func performFlush(sceneIsActive: Bool) async {
