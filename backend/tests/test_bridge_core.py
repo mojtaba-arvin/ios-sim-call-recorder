@@ -227,12 +227,27 @@ class BridgeCoreTests(unittest.TestCase):
             payload={"participant_ref": "participant-a"},
         )
         OutboxCommand(
+            command_type="conference.create",
+            idempotency_key="conference-create-allowed",
+            session_id="session-opaque-1",
+            provider="test-provider",
+            payload={"participant_ref": "participant-a", "recording_mode": "from_start"},
+        )
+        OutboxCommand(
             command_type="conference.close",
             idempotency_key="conference-close-allowed",
             session_id="session-opaque-1",
             provider="test-provider",
             payload={},
         )
+        with self.assertRaises(ValueError):
+            OutboxCommand(
+                command_type="conference.create",
+                idempotency_key="conference-create-missing-required",
+                session_id="session-opaque-1",
+                provider="test-provider",
+                payload={"participant_ref": "participant-a"},
+            )
         with self.assertRaises(ValueError):
             OutboxCommand(
                 command_type="recording.start",
