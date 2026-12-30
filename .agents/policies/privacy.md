@@ -3,6 +3,7 @@
 - Collect the minimum data needed to import, process or troubleshoot a recording.
 - Do not persist original filenames, phone numbers, contact names or raw provider payloads unless an approved product requirement and retention policy explicitly require them.
 - Keep imported media in app-private storage with platform file protection.
+- The optional RemoteVault draft background-sync feature uses a separate staging copy protected with `completeUntilFirstUserAuthentication` and excluded from backup so background transfers can resume after first unlock. Sync is disabled by default; turning it off cancels active transfers and pauses pending jobs but does not delete completed remote copies. This weaker protection class and retention behavior must be disclosed and accepted before production release.
 - Make export and external transfer user initiated and visible.
 - Never place recordings, tokens, phone numbers or personal conversation content in source control, CI artifacts, ordinary logs or public issue comments.
 - Consent must be represented by verifiable evidence from a trusted component; a caller-controlled non-empty string or boolean is not proof.
