@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from typing import Mapping
+from types import MappingProxyType
 from uuid import UUID, uuid4
 from .domain import BridgeSession
 
@@ -103,11 +104,17 @@ class OutboxCommand:
             value = getattr(self, name)
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"{name} must be a non-empty string")
-        validate_outbox_command_payload(self.command_type, self.payload)
+        if not isinstance(self.payload, Mapping):
+            validate_outbox_command_payload(self.command_type, self.payload)
+        payload = dict(self.payload)
+        validate_outbox_command_payload(self.command_type, payload)
         try:
-            json.dumps(dict(self.payload), separators=(",", ":"), sort_keys=True)
+            json.dumps(payload, separators=(",", ":"), sort_keys=True)
         except (TypeError, ValueError) as exc:
             raise ValueError("outbox payload must be JSON serializable") from exc
+        # The allowlist only admits immutable scalar values. Freeze a defensive
+        # copy so callers cannot mutate the validated payload before persistence.
+        object.__setattr__(self, "payload", MappingProxyType(payload))
 
 
 @dataclass(frozen=True, slots=True)
