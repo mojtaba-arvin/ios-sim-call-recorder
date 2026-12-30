@@ -241,6 +241,7 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         source = """services:
   voxpipe-workflow-worker:
     environment:
+      VOXPIPE_WORKFLOW_LEASE_SECONDS: "60"
       VOXPIPE_WORKFLOW_POLL_INTERVAL_SECONDS: "1"
   ghif-worker:
     environment:
