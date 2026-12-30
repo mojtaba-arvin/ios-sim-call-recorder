@@ -8,9 +8,10 @@ final class AudioVaultAcceptanceUITests: XCTestCase {
         app = XCUIApplication()
     }
 
-    private func launch(seedRecording: Bool = false, accessibilitySize: Bool = false) {
+    private func launch(seedRecording: Bool = false, longRecording: Bool = false, accessibilitySize: Bool = false) {
         app.launchArguments = ["--ui-testing"]
         if seedRecording { app.launchArguments.append("--ui-testing-seed-recording") }
+        if longRecording { app.launchArguments.append("--ui-testing-seed-long-recording") }
         if accessibilitySize { app.launchArguments.append("--ui-testing-accessibility-size") }
         app.launch()
     }
@@ -118,17 +119,20 @@ final class AudioVaultAcceptanceUITests: XCTestCase {
     }
 
     func testPlaybackCanStartPauseAndResumeForImportedRecording() {
-        launch(seedRecording: true)
+        // XCTest accessibility snapshots can take longer than a short audio clip.
+        // Use a dedicated long fixture so resume-state assertions test the control,
+        // not whether the 12-second fixture finishes during automation overhead.
+        launch(seedRecording: true, longRecording: true)
         let search = app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         XCTAssertTrue(search.isHittable)
         search.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
-        search.typeText("0:12")
+        search.typeText("2:00")
 
         let row = recordingRows.firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
-        XCTAssertTrue(row.label.contains("duration 0:12"))
+        XCTAssertTrue(row.label.contains("duration 2:00"))
 
         let play = app.buttons["library.recordingPlaybackButton"]
         XCTAssertTrue(play.waitForExistence(timeout: 5))
