@@ -88,6 +88,9 @@ enum GhifTelemetryAppServices {
             queue = telemetryQueue
         } else {
             queue = try GhifTelemetryQueue(storageURL: queueURL, enabled: true)
+            // Publish the shared actor before the first await so a newer
+            // consent transition serializes against the same on-disk queue.
+            telemetryQueue = queue
         }
 
         if enabled {
