@@ -7,7 +7,10 @@ import runpy
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
+import urllib.error
+import urllib.request
 from pathlib import Path
 from unittest.mock import MagicMock, Mock, patch
 
@@ -607,6 +610,67 @@ class LocalOTPFixtureTests(unittest.TestCase):
                 "123456",
                 "+12025550123",
             )
+
+    def test_processing_start_bridge_requires_fixture_auth_and_is_idempotent(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            ghif_dir = Path(temporary) / "ghif"
+            ghif_dir.mkdir()
+            start_processing = Mock()
+            server = bridge.OTPBridgeServer(
+                ("127.0.0.1", 0),
+                bridge_token="a" * 48,
+                phone="+12025550123",
+                ghif_dir=ghif_dir,
+                fixture_path=Path(temporary) / "fixture.json",
+                http_timeout_seconds=90,
+                docker_timeout_seconds=60,
+                docker_attempts=2,
+                retry_delay_seconds=2,
+                processing_timeout_seconds=600,
+                start_processing_fn=start_processing,
+            )
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            base_url = f"http://127.0.0.1:{server.server_address[1]}/start-processing"
+
+            def request(token: str):
+                req = urllib.request.Request(
+                    base_url,
+                    headers={"Authorization": f"Bearer {token}"},
+                )
+                return urllib.request.urlopen(req, timeout=3)
+
+            try:
+                with self.assertRaises(urllib.error.HTTPError) as missing_fixture:
+                    request("a" * 48)
+                self.assertEqual(missing_fixture.exception.code, 409)
+                server.fixture = {
+                    "challenge_id": "challenge-123",
+                    "otp": "123456",
+                    "phone": "+12025550123",
+                }
+                with self.assertRaises(urllib.error.HTTPError) as unauthorized:
+                    request("wrong-token")
+                self.assertEqual(unauthorized.exception.code, 401)
+                with request("a" * 48) as response:
+                    self.assertEqual(response.status, 200)
+                with request("a" * 48) as response:
+                    self.assertEqual(response.status, 200)
+                start_processing.assert_called_once_with(ghif_dir, timeout_seconds=600)
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join(timeout=3)
+
+    def test_processing_start_runner_is_bounded_and_does_not_log_command_output(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            ghif_dir = Path(temporary) / "ghif"
+            ghif_dir.mkdir()
+            runner = Mock(return_value=subprocess.CompletedProcess([], 0, stdout="", stderr=""))
+            bridge.start_processing_services(ghif_dir, timeout_seconds=600, run_fn=runner)
+            self.assertEqual(runner.call_args.args[0][-1], "processing")
+            self.assertEqual(runner.call_args.kwargs["timeout"], 600)
+            self.assertEqual(runner.call_args.kwargs["env"]["GHIF_PRODUCT_CHECKOUT"], str(ghif_dir))
 
     def test_fixture_is_written_with_private_permissions(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
