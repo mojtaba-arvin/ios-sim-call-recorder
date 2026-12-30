@@ -286,6 +286,96 @@ final class GhifTelemetryQueueTests: XCTestCase {
     }
 
 
+    func testConsentFenceAfterBatchSelectionDoesNotSendOrAcknowledgeTelemetry() async throws {
+        let queue = try GhifTelemetryQueue(storageURL: try temporaryStore(), enabled: true)
+        try await queue.bindAccount("account-a")
+        _ = try await enqueueAppOpen(queue)
+
+        let tokenJSON = """
+        {
+          "access_token": "access-token-test",
+          "refresh_token": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+          "token_type": "Bearer",
+          "expires_at": "2035-01-01T00:00:00Z"
+        }
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let tokenSet = try decoder.decode(GhifTokenSet.self, from: Data(tokenJSON.utf8))
+        let api = try GhifMobileAPIClient(
+            baseURL: URL(string: "https://api.example.test")!,
+            transport: CountingTelemetryTransport(),
+            credentialStore: FixedTelemetryCredentialStore(
+                credentials: GhifStoredCredentials(tokenSet: tokenSet)
+            )
+        )
+        let transport = CountingTelemetryTransport()
+        let countedAPI = try GhifMobileAPIClient(
+            baseURL: URL(string: "https://api.example.test")!,
+            transport: transport,
+            credentialStore: FixedTelemetryCredentialStore(
+                credentials: GhifStoredCredentials(tokenSet: tokenSet)
+            )
+        )
+        _ = api
+        let coordinator = GhifTelemetrySyncCoordinator(
+            queue: queue,
+            apiClient: countedAPI,
+            accountBinding: "account-a"
+        )
+
+        do {
+            _ = try await coordinator.flushOneBatch(shouldSend: { false })
+            XCTFail("A revoked consent permit must prevent a batch send.")
+        } catch is CancellationError {
+            // Expected: the consent fence is checked after batch selection.
+        }
+
+        let requestCount = await transport.requestCount()
+        XCTAssertEqual(requestCount, 0)
+        let snapshot = await queue.snapshot()
+        XCTAssertEqual(snapshot.pendingEventCount, 1)
+    }
+
+    func testAPIClientChecksConsentAgainAtTheTelemetryTransportBoundary() async throws {
+        let event = try GhifTelemetryEvent(
+            sequence: 1,
+            eventType: .appOpened,
+            appVersion: "1.2.3",
+            properties: ["launch_source": "launcher"]
+        )
+        let batch = try GhifTelemetryBatch(events: [event])
+        let transport = CountingTelemetryTransport()
+        let tokenJSON = """
+        {
+          "access_token": "access-token-test",
+          "refresh_token": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+          "token_type": "Bearer",
+          "expires_at": "2035-01-01T00:00:00Z"
+        }
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let tokenSet = try decoder.decode(GhifTokenSet.self, from: Data(tokenJSON.utf8))
+        let api = try GhifMobileAPIClient(
+            baseURL: URL(string: "https://api.example.test")!,
+            transport: transport,
+            credentialStore: FixedTelemetryCredentialStore(
+                credentials: GhifStoredCredentials(tokenSet: tokenSet)
+            )
+        )
+
+        do {
+            _ = try await api.sendTelemetryBatch(batch, shouldSend: { false })
+            XCTFail("A revoked consent permit must prevent the telemetry HTTP request.")
+        } catch is CancellationError {
+            // Expected: no telemetry request may start after the consent fence closes.
+        }
+
+        let requestCount = await transport.requestCount()
+        XCTAssertEqual(requestCount, 0)
+    }
+
     func testPreCancelledFlushDoesNotSendOrAcknowledgeTelemetry() async throws {
         let queue = try GhifTelemetryQueue(storageURL: try temporaryStore(), enabled: true)
         try await queue.bindAccount("account-a")
