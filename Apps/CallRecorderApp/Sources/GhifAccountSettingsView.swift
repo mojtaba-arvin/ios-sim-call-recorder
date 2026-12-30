@@ -113,7 +113,10 @@ struct GhifAccountSettingsView: View {
                         "Share privacy-minimized app events",
                         isOn: Binding(
                             get: { telemetryOptIn },
-                            set: { enabled in Task { await updateTelemetryOptIn(enabled) } }
+                            set: { enabled in
+                                let generation = GhifTelemetryAppServices.beginConsentTransition(enabled)
+                                Task { await updateTelemetryOptIn(enabled, generation: generation) }
+                            }
                         )
                     )
                     .disabled(isWorking)
@@ -456,15 +459,34 @@ struct GhifAccountSettingsView: View {
     }
 
     @MainActor
-    private func updateTelemetryOptIn(_ enabled: Bool) async {
+    private func updateTelemetryOptIn(_ enabled: Bool, generation: UInt64) async {
+        guard GhifTelemetryAppServices.isCurrentConsentTransition(generation) else { return }
         guard !enabled || sessionID != nil else {
+            _ = try? await GhifTelemetryAppServices.completeConsentTransition(false, generation: generation)
+            telemetryOptIn = false
             showError("Sign in before enabling telemetry.")
             return
         }
         isWorking = true
         defer { isWorking = false }
         do {
-            try await GhifTelemetryAppServices.setOptIn(enabled)
+            let applied = try await GhifTelemetryAppServices.completeConsentTransition(
+                enabled,
+                generation: generation
+            )
+            guard applied,
+                  GhifTelemetryAppServices.isCurrentConsentTransition(generation) else {
+                return
+            }
+            if enabled && sessionID == nil {
+                // The session may expire while the consent queue is being purged.
+                // A new opt-out generation prevents this stale enable from
+                // surviving sign-out or session invalidation.
+                try await GhifTelemetryAppServices.setOptIn(false)
+                telemetryOptIn = false
+                showError("The Ghif session expired before telemetry could be enabled.")
+                return
+            }
             telemetryOptIn = enabled
             if enabled {
                 await GhifTelemetryAppServices.flushIfOptedIn(sceneIsActive: scenePhase == .active)
@@ -473,6 +495,7 @@ struct GhifAccountSettingsView: View {
                 showStatus("Telemetry disabled and pending telemetry discarded. Local recordings are unchanged.")
             }
         } catch {
+            guard GhifTelemetryAppServices.isCurrentConsentTransition(generation) else { return }
             telemetryOptIn = false
             showError("The telemetry preference could not be saved safely.")
         }
