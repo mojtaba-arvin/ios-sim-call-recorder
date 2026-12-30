@@ -50,7 +50,7 @@ final class GhifLocalProductE2ETests: XCTestCase {
             )
         }
         var request = URLRequest(url: endpoint)
-        request.httpMethod = "GET"
+        request.httpMethod = "POST"
         request.setValue("Bearer \(config.token)", forHTTPHeaderField: "Authorization")
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.timeoutInterval = 180
