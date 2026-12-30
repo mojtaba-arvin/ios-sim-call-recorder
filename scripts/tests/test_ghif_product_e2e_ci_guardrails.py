@@ -120,6 +120,11 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
 
         self.assertIn("ghif-local-otp-bridge.log", workflow)
         self.assertIn("GHIF_PRODUCT_PROCESSING_TIMEOUT_SECONDS", run_script)
+        product_run_start = workflow.index("- name: Run native iOS Simulator product E2E")
+        product_run_end = workflow.index("\n      - name:", product_run_start + 1)
+        product_run_step = workflow[product_run_start:product_run_end]
+        self.assertIn('GHIF_PRODUCT_E2E: "1"', product_run_step)
+        self.assertIn('GHIF_PRODUCT_PROCESSING_TIMEOUT_SECONDS: "600"', product_run_step)
         self.assertIn('"/start-processing"', bridge_script)
         self.assertIn("processing_lock", bridge_script)
         self.assertIn("processing_started", bridge_script)
