@@ -638,7 +638,9 @@ class LocalOTPFixtureTests(unittest.TestCase):
             def request(token: str):
                 req = urllib.request.Request(
                     base_url,
+                    data=b"",
                     headers={"Authorization": f"Bearer {token}"},
+                    method="POST",
                 )
                 return urllib.request.urlopen(req, timeout=3)
 
