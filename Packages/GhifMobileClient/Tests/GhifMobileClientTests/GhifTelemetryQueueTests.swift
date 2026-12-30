@@ -462,6 +462,7 @@ final class GhifTelemetryQueueTests: XCTestCase {
 private final class ConsentPermitSequence: @unchecked Sendable {
     private let lock = NSLock()
     private var values: [Bool]
+    private var calls = 0
 
     init(_ values: [Bool]) {
         self.values = values
@@ -470,12 +471,13 @@ private final class ConsentPermitSequence: @unchecked Sendable {
     var callCount: Int {
         lock.lock()
         defer { lock.unlock() }
-        return values.count
+        return calls
     }
 
     func next() -> Bool {
         lock.lock()
         defer { lock.unlock() }
+        calls += 1
         guard !values.isEmpty else { return false }
         return values.removeFirst()
     }
