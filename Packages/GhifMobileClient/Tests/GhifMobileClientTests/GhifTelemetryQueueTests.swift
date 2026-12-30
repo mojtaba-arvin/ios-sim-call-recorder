@@ -302,25 +302,17 @@ final class GhifTelemetryQueueTests: XCTestCase {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let tokenSet = try decoder.decode(GhifTokenSet.self, from: Data(tokenJSON.utf8))
-        let api = try GhifMobileAPIClient(
-            baseURL: URL(string: "https://api.example.test")!,
-            transport: CountingTelemetryTransport(),
-            credentialStore: FixedTelemetryCredentialStore(
-                credentials: GhifStoredCredentials(tokenSet: tokenSet)
-            )
-        )
         let transport = CountingTelemetryTransport()
-        let countedAPI = try GhifMobileAPIClient(
+        let api = try GhifMobileAPIClient(
             baseURL: URL(string: "https://api.example.test")!,
             transport: transport,
             credentialStore: FixedTelemetryCredentialStore(
                 credentials: GhifStoredCredentials(tokenSet: tokenSet)
             )
         )
-        _ = api
         let coordinator = GhifTelemetrySyncCoordinator(
             queue: queue,
-            apiClient: countedAPI,
+            apiClient: api,
             accountBinding: "account-a"
         )
 
