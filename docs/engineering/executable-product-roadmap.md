@@ -1,6 +1,6 @@
 # Executable Product Roadmap
 
-## Current live reconciliation — 2026-12-29 (GitHub read-back)
+## Current live reconciliation — 2026-12-30 (GitHub read-back)
 
 **Protected main:** `4fe3ca486675e69406dd67346ad4d5a5f1ef2a3a`. **Live refs:** 17 total (protected main + 16 non-default). This is repository source/CI evidence, not production release acceptance.
 
@@ -15,9 +15,11 @@ PR #409 is based on the exact former #398 head and preserves its complete integr
 ### Exact-head validation
 
 - PR #407 merged automatically by squash at protected-main commit `4fe3ca486675e69406dd67346ad4d5a5f1ef2a3a`. Its exact-head Release Preflight passed all required jobs, and the post-merge main Release Preflight also succeeded. GitHub automatically removed its source branch; no human approval was required.
-- PR #409 is synchronized with protected main `4fe3ca486675e69406dd67346ad4d5a5f1ef2a3a` by non-force two-parent merge commit `6a1e37af7be33f922ee61efd5d440ac68bde65d4`. Its current exact head is the PR head recorded in GitHub; `6a1e37af7be33f922ee61efd5d440ac68bde65d4` is the non-force main-sync merge commit.
-- Exact-head Release Preflight and Product E2E must both pass on the current PR #409 head recorded in GitHub. Runs on predecessor heads `de080de823a0bf8bbe53deea2ed108581d167897` and sync-only commit `6a1e37af7be33f922ee61efd5d440ac68bde65d4` are historical only. No final PR #409 pass is claimed yet.
-- PR #409 Product E2E must verify the pinned VoxPipe source, manifest, image IDs, OCI labels, inner/outer checksums, bounded loading, OTP flow, WAV upload, transcript projection, app-restart restoration, sanitized evidence upload and cleanup. Pull-request runs do not claim signed provenance; protected-main runs perform the separate attestation step.
+- PR #409 is synchronized with protected main `4fe3ca486675e69406dd67346ad4d5a5f1ef2a3a` by non-force two-parent merge commit `6a1e37af7be33f922ee61efd5d440ac68bde65d4`. It remains the sole active main-targeted PR and already has Auto Merge enabled.
+- The latest implementation head before this roadmap refresh was `3401d4fdb7d7746ad28267d591505fab7f827409`. Its Release Preflight (#52710626782) and Product E2E (#52710626888) were queued; this documentation commit supersedes that head, so only checks on the new PR metadata head count as final evidence. No final PR #409 pass is claimed yet.
+- Previous exact-head failures were traced and repaired without weakening acceptance: the 12-second playback fixture could finish during XCTest accessibility-snapshot overhead, so #399 now uses a dedicated 120-second synthetic fixture; the iPhone 16 Simulator first-boot LaunchServices migration exceeded the old 180-second boot bound, so #371 now uses a bounded 360-second default with a strict 60–900 second range and timeout diagnostics.
+- The latest incremental implementation changes are limited to deterministic UI-test fixture selection, the bounded simulator boot allowance and regression tests. The role-separated security review must be recorded against the final post-documentation head; earlier reviews are historical and do not replace exact-head validation.
+- PR #409 Product E2E must still verify the pinned VoxPipe source, manifest, image IDs, OCI labels, inner/outer checksums, bounded loading, OTP flow, WAV upload, transcript projection, app-restart restoration, sanitized evidence upload and cleanup. Pull-request runs do not claim signed provenance; protected-main runs perform the separate attestation step.
 
 ### Security review and merge contract
 
@@ -43,7 +45,7 @@ High/critical-risk software work requires a role-separated security-review pass 
 | `fix/issue-371-bound-simctl-inventory-timeout-v2` | `a73edd6d3adb38feb8d2b0d2bf2bd314d8c3e5e3` | Closed PR #393; ancestor of #409. |
 | `fix/issue-382-extend-voxpipe-image-load-timeout` | `35169c8e386aac80d28c8be8c2735aa6a557867f` | Closed PR #383 predecessor; bounded 2100-second budget carried by #409. |
 | `fix/issue-397-surface-pending-upload-cleanup` | `49654cf76d791561d8f99caa633f48d7b2aceda2` | Closed PR #398 source; complete tree preserved in replacement PR #409. |
-| `fix/issue-408-restrict-image-provenance-signing` | Current PR #409 head (see PR metadata) | Sole active main-targeted PR #409; synchronized with main by non-force merge commit; retire after merge and GH-005 read-back. |
+| `fix/issue-408-restrict-image-provenance-signing` | Current PR #409 head (see PR metadata) | Sole active main-targeted PR #409; Auto Merge enabled; retire after successful main verification and GH-005 read-back. |
 
 PR #407 has merged and its main CI is verified. After PR #409 merges, verify protected main and exact merged SHAs, close linked implementation Issues only against successful main CI, then retire every remaining non-default ref through Gateway GH-005. For superseded source branches, preserve useful changes in main and/or an annotated archive tag before deletion; require exact target/default SHAs, explicit disposition and read-after-delete HTTP 404. Do not delete a branch merely because its PR is closed.
 
