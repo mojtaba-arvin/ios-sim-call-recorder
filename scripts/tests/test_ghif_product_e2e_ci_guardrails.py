@@ -133,6 +133,8 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertIn('GHIF_PRODUCT_E2E: "1"', product_run_step)
         self.assertIn('GHIF_PRODUCT_PROCESSING_TIMEOUT_SECONDS: "600"', product_run_step)
         self.assertIn('"/start-processing"', bridge_script)
+        self.assertIn("def do_POST", bridge_script)
+        self.assertIn('request.httpMethod = "POST"', ui_test)
         self.assertIn("processing_lock", bridge_script)
         self.assertIn("processing_started", bridge_script)
         self.assertIn("start_processing_services", bridge_script)
