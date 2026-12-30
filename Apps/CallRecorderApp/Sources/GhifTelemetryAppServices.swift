@@ -3,6 +3,7 @@ import GhifMobileClient
 
 enum GhifTelemetryAppServiceError: Error {
     case storageUnavailable
+    case consentTransitionSuperseded
 }
 
 /// Synchronous, thread-safe consent fence shared with the API actor. A newer
@@ -170,7 +171,9 @@ enum GhifTelemetryAppServices {
 
     static func setOptIn(_ enabled: Bool) async throws {
         let generation = beginConsentTransition(enabled)
-        _ = try await completeConsentTransition(enabled, generation: generation)
+        guard try await completeConsentTransition(enabled, generation: generation) else {
+            throw GhifTelemetryAppServiceError.consentTransitionSuperseded
+        }
     }
 
     /// Enforces a fresh consent boundary before telemetry can be enabled again.
