@@ -5,6 +5,50 @@ enum GhifTelemetryAppServiceError: Error {
     case storageUnavailable
 }
 
+/// Synchronous, thread-safe consent fence shared with the API actor. A newer
+/// transition invalidates every older flush generation before any later send.
+final class GhifTelemetryConsentGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var generation: UInt64 = 0
+    private var enabled = false
+
+    func beginTransition(disabling: () -> Void) -> UInt64 {
+        lock.lock()
+        defer { lock.unlock() }
+        generation &+= 1
+        enabled = false
+        disabling()
+        return generation
+    }
+
+    func currentGeneration() -> UInt64 {
+        lock.lock()
+        defer { lock.unlock() }
+        return generation
+    }
+
+    func isCurrent(_ candidate: UInt64) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return generation == candidate
+    }
+
+    func isCurrentAndEnabled(_ candidate: UInt64) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return generation == candidate && enabled
+    }
+
+    func completeEnable(_ candidate: UInt64, enabling: () -> Void) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard generation == candidate else { return false }
+        enabling()
+        enabled = true
+        return true
+    }
+}
+
 /// App-layer opt-in and foreground delivery. This service is never called by
 /// recording, import, playback, export, or delete operations. With consent, it
 /// emits at most one allowlisted app-open event per process launch.
@@ -15,7 +59,7 @@ enum GhifTelemetryAppServices {
     private static var didEnqueueLaunchEvent = false
     private static var telemetryQueue: GhifTelemetryQueue?
     private static var activeFlushTask: Task<Void, Never>?
-    private static var consentGeneration: UInt64 = 0
+    private static let consentGate = GhifTelemetryConsentGate()
     private static var flushGeneration: UInt64 = 0
 
     static let apiClient: GhifMobileAPIClient? = {
@@ -43,18 +87,19 @@ enum GhifTelemetryAppServices {
     /// invalidate any older async transition before it resumes from disk I/O.
     @discardableResult
     static func beginConsentTransition(_ enabled: Bool) -> UInt64 {
-        consentGeneration &+= 1
+        let generation = consentGate.beginTransition {
+            // Disable the persisted preference inside the same critical section
+            // that invalidates any stale pre-send consent permit.
+            UserDefaults.standard.set(false, forKey: optInKey)
+        }
         flushGeneration &+= 1
-        // Keep delivery disabled until the transition has completed its queue
-        // purge. This also prevents a foreground flush from racing the purge.
-        UserDefaults.standard.set(false, forKey: optInKey)
         didEnqueueLaunchEvent = false
         activeFlushTask?.cancel()
-        return consentGeneration
+        return generation
     }
 
     static func isCurrentConsentTransition(_ generation: UInt64) -> Bool {
-        consentGeneration == generation
+        consentGate.isCurrent(generation)
     }
 
     /// Completes only the latest requested consent transition. A stale opt-in
@@ -64,7 +109,7 @@ enum GhifTelemetryAppServices {
         _ enabled: Bool,
         generation: UInt64
     ) async throws -> Bool {
-        guard generation == consentGeneration else { return false }
+        guard consentGate.isCurrent(generation) else { return false }
         guard AppBrandConfiguration.isGhif else {
             throw GhifMobileAPIError.invalidBaseURL
         }
@@ -77,10 +122,16 @@ enum GhifTelemetryAppServices {
 
         guard let queueURL else {
             telemetryQueue = nil
-            if enabled {
-                throw GhifTelemetryAppServiceError.storageUnavailable
+        if enabled {
+            // Persist opt-in and enable the send permit atomically relative to
+            // any newer opt-out transition.
+            guard consentGate.completeEnable(generation, enabling: {
+                UserDefaults.standard.set(true, forKey: optInKey)
+            }) else {
+                return false
             }
-            return true
+        }
+        return true
         }
 
         let queue: GhifTelemetryQueue
@@ -135,9 +186,16 @@ enum GhifTelemetryAppServices {
             await activeFlushTask.value
             return
         }
+        let consentGeneration = consentGate.currentGeneration()
+        guard consentGate.isCurrentAndEnabled(consentGeneration) else { return }
         flushGeneration &+= 1
         let generation = flushGeneration
-        let task = Task { await performFlush(sceneIsActive: sceneIsActive) }
+        let task = Task {
+            await performFlush(
+                sceneIsActive: sceneIsActive,
+                consentGeneration: consentGeneration
+            )
+        }
         activeFlushTask = task
         await task.value
         // An older flush must not clear the handle for a newer flush created
@@ -147,16 +205,18 @@ enum GhifTelemetryAppServices {
         }
     }
 
-    private static func performFlush(sceneIsActive: Bool) async {
-        guard let apiClient, let queueURL else { return }
+    private static func performFlush(sceneIsActive: Bool, consentGeneration: UInt64) async {
+        guard consentGate.isCurrentAndEnabled(consentGeneration),
+              let apiClient, let queueURL else { return }
         do {
             let session = try await apiClient.inspectCurrentSession()
-            guard GhifTelemetryAppLifecyclePolicy.shouldFlush(
-                isGhifBuild: AppBrandConfiguration.isGhif,
-                optedIn: UserDefaults.standard.bool(forKey: optInKey),
-                sceneIsActive: sceneIsActive,
-                hasAuthenticatedSession: true
-            ) else {
+            guard consentGate.isCurrentAndEnabled(consentGeneration),
+                  GhifTelemetryAppLifecyclePolicy.shouldFlush(
+                    isGhifBuild: AppBrandConfiguration.isGhif,
+                    optedIn: UserDefaults.standard.bool(forKey: optInKey),
+                    sceneIsActive: sceneIsActive,
+                    hasAuthenticatedSession: true
+                  ) else {
                 return
             }
             let queue: GhifTelemetryQueue
@@ -171,6 +231,7 @@ enum GhifTelemetryAppServices {
                 accountBinding,
                 onMismatch: .discardPreviousAccountEvents
             )
+            guard consentGate.isCurrentAndEnabled(consentGeneration) else { return }
 
             if !didEnqueueLaunchEvent {
                 let appVersion = Bundle.main.object(
@@ -181,6 +242,7 @@ enum GhifTelemetryAppServices {
                     appVersion: appVersion,
                     properties: ["launch_source": "launcher"]
                 )
+                guard consentGate.isCurrentAndEnabled(consentGeneration) else { return }
                 didEnqueueLaunchEvent = true
             }
 
@@ -189,7 +251,9 @@ enum GhifTelemetryAppServices {
                 apiClient: apiClient,
                 accountBinding: accountBinding
             )
-            _ = try await coordinator.flushOneBatch()
+            _ = try await coordinator.flushOneBatch(
+                shouldSend: { consentGate.isCurrentAndEnabled(consentGeneration) }
+            )
         } catch {
             // Telemetry is best-effort. Errors never affect the offline app.
         }
