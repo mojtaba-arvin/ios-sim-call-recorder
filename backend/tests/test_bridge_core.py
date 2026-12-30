@@ -218,6 +218,30 @@ class BridgeCoreTests(unittest.TestCase):
             SessionState.AWAITING_USER_ACTION,
         )
 
+    def test_outbox_payload_accepts_only_supported_command_contracts(self):
+        OutboxCommand(
+            command_type="consent.request",
+            idempotency_key="consent-request-allowed",
+            session_id="session-opaque-1",
+            provider="test-provider",
+            payload={"participant_ref": "participant-a"},
+        )
+        OutboxCommand(
+            command_type="conference.close",
+            idempotency_key="conference-close-allowed",
+            session_id="session-opaque-1",
+            provider="test-provider",
+            payload={},
+        )
+        with self.assertRaises(ValueError):
+            OutboxCommand(
+                command_type="recording.start",
+                idempotency_key="unsupported-recording-command",
+                session_id="session-opaque-1",
+                provider="test-provider",
+                payload={"session_id": "session-opaque-1"},
+            )
+
     def test_outbox_payload_uses_command_allowlist_and_rejects_nested_pii(self):
         unsafe_payloads = (
             {
