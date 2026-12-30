@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Serve one just-in-time GHif local OTP fixture to the iOS Simulator test runner."""
+"""Serve a just-in-time GHif OTP fixture and start processing only after login."""
 from __future__ import annotations
 
 import hmac
 import json
 import os
+import subprocess
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -66,6 +67,39 @@ def issue_fixture(
     return {"challenge_id": challenge_id, "otp": otp, "phone": phone}
 
 
+def start_processing_services(
+    ghif_dir: Path,
+    *,
+    timeout_seconds: int = 600,
+    run_fn: Callable | None = None,
+) -> None:
+    if timeout_seconds < 60 or timeout_seconds > 600:
+        raise ValueError("processing startup timeout must be between 60 and 600 seconds")
+    command = [
+        sys.executable,
+        str(ROOT / "scripts/ios/start_ghif_product_backend.py"),
+        "processing",
+    ]
+    environment = os.environ.copy()
+    environment["GHIF_PRODUCT_CHECKOUT"] = str(ghif_dir)
+    runner = run_fn or subprocess.run
+    try:
+        runner(
+            command,
+            cwd=str(ROOT),
+            env=environment,
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=timeout_seconds,
+        )
+    except subprocess.TimeoutExpired:
+        raise SystemExit("Processing services did not become ready before the bounded deadline.") from None
+    except subprocess.CalledProcessError as error:
+        raise SystemExit(f"Processing service startup failed (exit={error.returncode}).") from None
+    print("Deferred GHif/VoxPipe processing services became healthy.", flush=True)
+
+
 class OTPBridgeHandler(BaseHTTPRequestHandler):
     def _send_json(self, status: int, payload: dict[str, str]) -> None:
         body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
@@ -79,18 +113,45 @@ class OTPBridgeHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _authorized(self) -> bool:
+        expected = f"Bearer {self.server.bridge_token}"
+        supplied = self.headers.get("Authorization", "")
+        return hmac.compare_digest(supplied, expected)
+
     def do_GET(self) -> None:
         if self.path == "/healthz":
             self._send_json(200, {"status": "ok"})
             return
-        if self.path != "/fixture":
+        if self.path not in {"/fixture", "/start-processing"}:
             self._send_json(404, {"error": "not_found"})
             return
-        expected = f"Bearer {self.server.bridge_token}"
-        supplied = self.headers.get("Authorization", "")
-        if not hmac.compare_digest(supplied, expected):
+        if not self._authorized():
             self._send_json(401, {"error": "unauthorized"})
             return
+
+        if self.path == "/start-processing":
+            if self.server.fixture is None:
+                self._send_json(409, {"error": "otp_fixture_required"})
+                return
+            try:
+                with self.server.processing_lock:
+                    if not self.server.processing_started:
+                        self.server.start_processing_fn(
+                            self.server.ghif_dir,
+                            timeout_seconds=self.server.processing_timeout_seconds,
+                        )
+                        self.server.processing_started = True
+            except (SystemExit, OSError, ValueError, subprocess.SubprocessError) as error:
+                print(
+                    f"Deferred processing service startup failed ({type(error).__name__}).",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                self._send_json(503, {"error": "processing_unavailable"})
+                return
+            self._send_json(200, {"status": "ready"})
+            return
+
         try:
             with self.server.fixture_lock:
                 if self.server.fixture is None:
@@ -131,6 +192,8 @@ class OTPBridgeServer(ThreadingHTTPServer):
         docker_timeout_seconds: int,
         docker_attempts: int,
         retry_delay_seconds: int,
+        processing_timeout_seconds: int = 600,
+        start_processing_fn: Callable | None = None,
     ) -> None:
         self.bridge_token = bridge_token
         self.phone = phone
@@ -140,8 +203,12 @@ class OTPBridgeServer(ThreadingHTTPServer):
         self.docker_timeout_seconds = docker_timeout_seconds
         self.docker_attempts = docker_attempts
         self.retry_delay_seconds = retry_delay_seconds
+        self.processing_timeout_seconds = processing_timeout_seconds
+        self.start_processing_fn = start_processing_fn or start_processing_services
         self.fixture: dict[str, str] | None = None
         self.fixture_lock = threading.Lock()
+        self.processing_started = False
+        self.processing_lock = threading.Lock()
         super().__init__(address, OTPBridgeHandler)
 
 
@@ -165,6 +232,7 @@ def main() -> int:
         docker_timeout_seconds=setting("GHIF_OTP_DOCKER_EXEC_TIMEOUT_SECONDS", 60, 1, 120),
         docker_attempts=setting("GHIF_OTP_DOCKER_EXEC_ATTEMPTS", 2, 1, 3),
         retry_delay_seconds=setting("GHIF_OTP_DOCKER_EXEC_RETRY_DELAY_SECONDS", 2, 0, 10),
+        processing_timeout_seconds=setting("GHIF_PRODUCT_PROCESSING_TIMEOUT_SECONDS", 600, 60, 600),
     )
     print("Loopback-only GHif OTP fixture bridge ready; no challenge has been issued yet.", flush=True)
     try:
