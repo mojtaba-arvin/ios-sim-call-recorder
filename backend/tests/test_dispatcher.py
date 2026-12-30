@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from dataclasses import replace
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -86,12 +87,14 @@ class FakeAdapter:
 _DEFAULT_PARTICIPANT = object()
 
 
-def leased_command(*, participant_ref=_DEFAULT_PARTICIPANT, command_type="recording.start"):
-    payload = {"session_id": "session-opaque"}
+def leased_command(*, participant_ref=_DEFAULT_PARTICIPANT, command_type="conference.close"):
+    payload = {}
     if participant_ref is _DEFAULT_PARTICIPANT:
         participant_ref = (
             "participant-opaque-1"
-            if command_type in {"conference.create", "participant.add"}
+            if command_type in {
+                "consent.request", "consent.cancel", "conference.create", "participant.add"
+            }
             else None
         )
     if participant_ref is not None:
@@ -235,6 +238,30 @@ class DispatcherTests(unittest.TestCase):
         self.assertEqual(repo.acked, [])
         self.assertEqual(repo.failed[0][2], "provider_reconciliation_invalid")
         self.assertFalse(repo.terminals[0])
+
+    def test_nested_or_unknown_outbox_payload_is_rejected_before_provider_io(self):
+        command = replace(
+            leased_command(command_type="consent.request"),
+            payload={
+                "participant_ref": "participant-opaque-1",
+                "metadata": {"notes": "call +12025550123"},
+            },
+        )
+        repo = FakeRepository([command])
+        adapter = FakeAdapter(ReconciliationResult(ReconciliationState.NOT_APPLIED))
+        dispatcher = OutboxCommandDispatcher(
+            repository=repo,
+            adapters={("twilio", "account-opaque"): adapter},
+            worker_id="worker-test",
+        )
+
+        result = dispatcher.dispatch_once()
+
+        self.assertEqual(result[0].error_code, "outbox_payload_invalid")
+        self.assertEqual(adapter.reconcile_calls, [])
+        self.assertEqual(adapter.execute_calls, [])
+        self.assertEqual(repo.failed[0][2], "outbox_payload_invalid")
+        self.assertEqual(repo.terminals, [True])
 
     def test_invalid_participant_reference_is_dead_lettered_before_provider_io(self):
         invalid_references = (None, "", "   ", "participant ref", "x" * 129)
