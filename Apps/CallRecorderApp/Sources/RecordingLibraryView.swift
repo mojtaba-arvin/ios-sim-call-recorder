@@ -510,7 +510,11 @@ struct RecordingLibraryView: View {
         }
 
         if ProcessInfo.processInfo.arguments.contains("--ui-testing-seed-recording") {
-            for duration: UInt32 in [12, 1] {
+            var fixtureDurations: [UInt32] = [12, 1]
+            if ProcessInfo.processInfo.arguments.contains("--ui-testing-seed-long-recording") {
+                fixtureDurations.append(120)
+            }
+            for duration in fixtureDurations {
                 let fixtureURL = fileManager.temporaryDirectory
                     .appendingPathComponent("call-recorder-ui-fixture-\(UUID().uuidString).wav")
                 do {
