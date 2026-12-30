@@ -21,6 +21,14 @@ except ImportError:  # Direct script execution from scripts/ios.
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE_PATH = ROOT / "Apps/CallRecorderApp/UITests/Fixtures/ghif-local-auth.json"
 
+_PROCESSING_START_ENV_KEYS = frozenset({
+    "PATH", "HOME", "TMPDIR", "TMP", "TEMP", "USER", "LOGNAME", "LANG", "LC_ALL",
+    "DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_CONFIG", "DOCKER_CERT_PATH", "DOCKER_TLS_VERIFY",
+    "GHIF_API_IMAGE", "GHIF_WORKER_IMAGE",
+    "VOXPIPE_API_IMAGE", "VOXPIPE_POSTGRES_IMAGE", "VOXPIPE_BOOTSTRAP_IMAGE",
+    "VOXPIPE_WORKER_IMAGE", "VOXPIPE_MODEL_INIT_IMAGE", "VOXPIPE_WORKFLOW_WORKER_IMAGE",
+})
+
 
 def setting(name: str, default: int, minimum: int = 1, maximum: int = 600) -> int:
     raw = os.environ.get(name, str(default))
@@ -80,7 +88,14 @@ def start_processing_services(
         str(ROOT / "scripts/ios/start_ghif_product_backend.py"),
         "processing",
     ]
-    environment = os.environ.copy()
+    # Do not forward the bridge bearer token, OTP settings, application secrets,
+    # or unrelated runner credentials into the Docker/Compose subprocess tree.
+    environment = {
+        key: value for key, value in os.environ.items()
+        if key in _PROCESSING_START_ENV_KEYS
+    }
+    environment["GHIF_PRODUCT_E2E"] = "1"
+    environment["GHIF_PRODUCT_PROCESSING_TIMEOUT_SECONDS"] = str(timeout_seconds)
     environment["GHIF_PRODUCT_CHECKOUT"] = str(ghif_dir)
     runner = run_fn or subprocess.run
     try:
