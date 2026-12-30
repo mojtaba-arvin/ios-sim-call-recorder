@@ -31,7 +31,7 @@ class StableMatrixCheckTests(unittest.TestCase):
         self.assertIn(f"if: needs.classify.outputs.{key} != 'true'", block)
         self.assertIn(f"if: needs.classify.outputs.{key} == 'true'", block)
         if job_id == "xctest":
-            self.assertIn("runs-on: ${{ needs.classify.outputs.ios_ci == 'true' && 'macos-15' || 'ubuntu-latest' }}", block)
+            self.assertIn("runs-on: ${{ needs.classify.outputs.ios_ci == 'true' && 'macos-15-intel' || 'ubuntu-latest' }}", block)
 
     def test_postgres_matrix_expands_required_contexts_even_when_skipped(self) -> None:
         self.assert_matrix_job_keeps_stable_check_name(
@@ -56,6 +56,14 @@ class StableMatrixCheckTests(unittest.TestCase):
         self.assertIn("name: swift-core", block)
         self.assertIn("timeout-minutes: 30", block)
 
+    def test_xcodegen_install_is_pinned_and_checksum_verified(self) -> None:
+        block = job_block(self.workflow, "xctest")
+        self.assertIn('archive="$RUNNER_TEMP/xcodegen-2.49.1.zip"', block)
+        self.assertIn("https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip", block)
+        self.assertIn("85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b", block)
+        self.assertIn("shasum -a 256 -c -", block)
+        self.assertNotIn("brew install xcodegen", block)
+
     def test_classifier_and_required_policy_contexts_run_on_metadata_edits(self) -> None:
         classify = job_block(self.workflow, "classify")
         identity = job_block(self.workflow, "commit-identity")
@@ -66,19 +74,17 @@ class StableMatrixCheckTests(unittest.TestCase):
         self.assertIn("if: always()", policy)
         self.assertNotIn("github.event.action != 'edited'", policy)
 
-
-    def test_xctest_cache_discards_stale_module_cache_before_build(self) -> None:
-        block = job_block(self.workflow, "xctest")
-        restore = block.index("name: Restore Xcode DerivedData")
-        invalidate = block.index("name: Discard stale Clang module cache")
-        run_tests = block.index("name: Run XCTest on simulator")
-        self.assertLess(restore, invalidate)
-        self.assertLess(invalidate, run_tests)
-        self.assertIn('rm -rf "$RUNNER_TEMP/DerivedData/ModuleCache.noindex"', block)
-        self.assertIn("deriveddata-v2", block)
-        self.assertIn("${{ matrix.device }}", block)
-        self.assertIn("arm64", block)
-
+    def test_xcode_cache_is_runner_versioned_and_discards_sdk_sensitive_modules(self) -> None:
+        self.assertIn("macos-15-${{ env.ImageVersion }}-deriveddata-", self.workflow)
+        restore = self.workflow.index("Restore Xcode DerivedData")
+        discard = self.workflow.index("Discard SDK-sensitive compiler module caches")
+        simulator = self.workflow.index("Resolve required simulator destination")
+        run_tests = self.workflow.index("Run XCTest on simulator")
+        self.assertLess(restore, discard)
+        self.assertLess(discard, simulator)
+        self.assertLess(simulator, run_tests)
+        self.assertIn('rm -rf "$RUNNER_TEMP/DerivedData/ModuleCache.noindex"', self.workflow)
+        self.assertIn('rm -rf "$RUNNER_TEMP/DerivedData/Build/Intermediates.noindex/PrecompiledHeaders"', self.workflow)
     def test_required_jobs_remain_fail_safe_on_workflow_changes(self) -> None:
         classifier = (ROOT / "scripts" / "classify_ci.py").read_text(encoding="utf-8")
         self.assertIn('path.startswith(".github/workflows/")', classifier)
@@ -89,7 +95,7 @@ class StableMatrixCheckTests(unittest.TestCase):
         block = job_block(self.workflow, "swift-core")
         self.assertIn("name: swift-core", block)
         self.assertNotRegex(block, r"(?m)^    if:")
-        self.assertIn("runs-on: ${{ needs.classify.outputs.swift_ci == 'true' && 'macos-15' || 'ubuntu-latest' }}", block)
+        self.assertIn("runs-on: ${{ needs.classify.outputs.swift_ci == 'true' && 'macos-15-intel' || 'ubuntu-latest' }}", block)
         self.assertIn("if: needs.classify.outputs.swift_ci != 'true'", block)
         self.assertIn("if: needs.classify.outputs.swift_ci == 'true'", block)
 

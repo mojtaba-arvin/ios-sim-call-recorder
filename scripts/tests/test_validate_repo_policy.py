@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import re
 from pathlib import Path
 
 
@@ -85,6 +86,61 @@ jobs:
         ).replace("cancel-in-progress: true", "cancel-in-progress: false")
         result = self.run_validator(workflow, filename="deploy-staging.yml")
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_accepts_scoped_trusted_image_attestation_permissions(self) -> None:
+        workflow = self.valid_workflow().replace(
+            "  checks:\n    runs-on: ubuntu-latest",
+            "  attest-voxpipe-images:\n    permissions:\n      contents: read\n      actions: read\n      id-token: write\n      attestations: write\n    runs-on: ubuntu-latest",
+        )
+        result = self.run_validator(workflow, filename="ghif-product-e2e.yml")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_image_attestation_exception_does_not_apply_to_build_or_other_jobs(self) -> None:
+        for job in ("build-voxpipe-images", "another-job"):
+            with self.subTest(job=job):
+                workflow = self.valid_workflow().replace(
+                    "  checks:\n    runs-on: ubuntu-latest",
+                    f"  {job}:\n    permissions:\n      id-token: write\n      attestations: write\n    runs-on: ubuntu-latest",
+                )
+                result = self.run_validator(workflow, filename="ghif-product-e2e.yml")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("write permission (id-token)", result.stderr)
+
+    def test_image_attestation_exception_does_not_apply_to_other_workflows(self) -> None:
+        workflow = self.valid_workflow().replace(
+            "  checks:\n    runs-on: ubuntu-latest",
+            "  attest-voxpipe-images:\n    permissions:\n      id-token: write\n      attestations: write\n    runs-on: ubuntu-latest",
+        )
+        result = self.run_validator(workflow, filename="test.yml")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("write permission (id-token)", result.stderr)
+
+    def test_ghif_pr_build_has_no_signing_permissions_and_attestation_is_main_only(self) -> None:
+        workflow = (
+            REPOSITORY_ROOT / ".github" / "workflows" / "ghif-product-e2e.yml"
+        ).read_text(encoding="utf-8")
+        build = re.search(
+            r"(?ms)^  build-voxpipe-images:\n(?P<body>.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)",
+            workflow,
+        )
+        attest = re.search(
+            r"(?ms)^  attest-voxpipe-images:\n(?P<body>.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)",
+            workflow,
+        )
+        live = re.search(
+            r"(?ms)^  live-ios-product-e2e:\n(?P<body>.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)",
+            workflow,
+        )
+        self.assertIsNotNone(build)
+        self.assertIsNotNone(attest)
+        self.assertIsNotNone(live)
+        self.assertNotIn("id-token: write", build.group("body"))
+        self.assertNotIn("attestations: write", build.group("body"))
+        self.assertIn("if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'", attest.group("body"))
+        self.assertIn("id-token: write", attest.group("body"))
+        self.assertIn("attestations: write", attest.group("body"))
+        self.assertIn("needs.attest-voxpipe-images.result == 'skipped'", live.group("body"))
+        self.assertIn("Signed provenance is intentionally unavailable to pull-request", workflow)
 
     def test_oidc_write_exception_does_not_apply_to_other_workflows(self) -> None:
         workflow = self.valid_workflow().replace(

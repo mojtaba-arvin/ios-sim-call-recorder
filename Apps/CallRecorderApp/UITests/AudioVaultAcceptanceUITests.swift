@@ -8,15 +8,37 @@ final class AudioVaultAcceptanceUITests: XCTestCase {
         app = XCUIApplication()
     }
 
-    private func launch(seedRecording: Bool = false, accessibilitySize: Bool = false) {
+    private func launch(seedRecording: Bool = false, longRecording: Bool = false, accessibilitySize: Bool = false) {
         app.launchArguments = ["--ui-testing"]
         if seedRecording { app.launchArguments.append("--ui-testing-seed-recording") }
+        if longRecording { app.launchArguments.append("--ui-testing-seed-long-recording") }
         if accessibilitySize { app.launchArguments.append("--ui-testing-accessibility-size") }
         app.launch()
     }
 
     private var recordingRows: XCUIElementQuery {
         app.descendants(matching: .any).matching(identifier: "library.recordingSummary")
+    }
+
+    private func waitForAccessibilityLabel(
+        _ label: String,
+        on element: XCUIElement,
+        timeout: TimeInterval = 5,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let expectation = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label == %@", label),
+            object: element
+        )
+        let result = XCTWaiter.wait(for: [expectation], timeout: timeout)
+        XCTAssertEqual(
+            result,
+            .completed,
+            "Expected accessibility label to become \\(label)",
+            file: file,
+            line: line
+        )
     }
 
     func testInitialLibraryExposesAccessibleImportAndStatus() {
@@ -97,17 +119,20 @@ final class AudioVaultAcceptanceUITests: XCTestCase {
     }
 
     func testPlaybackCanStartPauseAndResumeForImportedRecording() {
-        launch(seedRecording: true)
+        // XCTest accessibility snapshots can take longer than a short audio clip.
+        // Use a dedicated long fixture so resume-state assertions test the control,
+        // not whether the 12-second fixture finishes during automation overhead.
+        launch(seedRecording: true, longRecording: true)
         let search = app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         XCTAssertTrue(search.isHittable)
         search.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
-        search.typeText("0:12")
+        search.typeText("2:00")
 
         let row = recordingRows.firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
-        XCTAssertTrue(row.label.contains("duration 0:12"))
+        XCTAssertTrue(row.label.contains("duration 2:00"))
 
         let play = app.buttons["library.recordingPlaybackButton"]
         XCTAssertTrue(play.waitForExistence(timeout: 5))
@@ -115,18 +140,19 @@ final class AudioVaultAcceptanceUITests: XCTestCase {
 
         let playbackToggle = app.buttons["library.playbackToggleButton"]
         XCTAssertTrue(playbackToggle.waitForExistence(timeout: 5))
-        XCTAssertEqual(playbackToggle.label, "Pause playback")
+        waitForAccessibilityLabel("Pause playback", on: playbackToggle)
+
+        // Pause immediately: the seeded clip is intentionally short, and extra
+        // accessibility-tree queries here can consume most of its playback time.
+        playbackToggle.tap()
+        waitForAccessibilityLabel("Resume playback", on: playbackToggle)
+
+        playbackToggle.tap()
+        waitForAccessibilityLabel("Pause playback", on: playbackToggle)
+
         let status = app.descendants(matching: .any)
             .matching(identifier: "library.status").firstMatch
         XCTAssertTrue(status.label.contains("Playing selected recording"))
-
-        playbackToggle.tap()
-        XCTAssertEqual(playbackToggle.label, "Resume playback")
-        playbackToggle.tap()
-        let pauseAgain = app.buttons.matching(
-            NSPredicate(format: "identifier == %@ AND label == %@", "library.playbackToggleButton", "Pause playback")
-        ).firstMatch
-        XCTAssertTrue(pauseAgain.waitForExistence(timeout: 5))
     }
 
     func testOutgoingShareSheetCanBeOpenedAndDismissedWithoutDeletingRecording() {

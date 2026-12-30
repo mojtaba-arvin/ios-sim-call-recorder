@@ -142,6 +142,15 @@ def validate_task_graph(tasks: list[dict[str, Any]]) -> list[str]:
                     f"{task_id}: high/critical-risk tasks require an independent_human "
                     "or role_separated_automated_security review"
                 )
+            if review_mode in {"independent_human", "role_separated_automated_security"}:
+                if evidence.get("reviewed_head_sha") != sha:
+                    errors.append(f"{task_id}: security review SHA must match exact_head_sha")
+                record = evidence.get("security_review_record")
+                if not isinstance(record, str) or not record.startswith("https://github.com/"):
+                    errors.append(f"{task_id}: security review requires a GitHub evidence record URL")
+                disposition = evidence.get("findings_disposition")
+                if disposition not in {"none", "all_blocking_resolved"}:
+                    errors.append(f"{task_id}: security review findings must be none or all_blocking_resolved")
             if review_mode == "independent_human":
                 reviewer = evidence.get("reviewer")
                 if not isinstance(reviewer, str) or not reviewer.strip():
@@ -154,14 +163,6 @@ def validate_task_graph(tasks: list[dict[str, Any]]) -> list[str]:
                 reviewer_role = evidence.get("reviewer_role")
                 if reviewer_role != "security-reviewer":
                     errors.append(f"{task_id}: role-separated security review requires reviewer_role security-reviewer")
-                if evidence.get("reviewed_head_sha") != sha:
-                    errors.append(f"{task_id}: security review SHA must match exact_head_sha")
-                record = evidence.get("security_review_record")
-                if not isinstance(record, str) or not record.startswith("https://github.com/"):
-                    errors.append(f"{task_id}: role-separated security review requires a GitHub evidence record URL")
-                disposition = evidence.get("findings_disposition")
-                if disposition not in {"none", "all_blocking_resolved"}:
-                    errors.append(f"{task_id}: security review findings must be none or all_blocking_resolved")
             else:
                 errors.append(
                     f"{task_id}: done tasks require review_mode independent_human, "

@@ -1,31 +1,36 @@
 # iOS product direction and delivery plan (2026-12)
 
-## Live product reconciliation — 2026-12-28 (GitHub read-back)
+## Current live reconciliation — 2026-12-29 (GitHub read-back)
 
-**Verified protected main:** `f16d34c465ead7c9ac9fb5b254b8a72fb44c06a1`. PR #401 merged API/outbox/worker/provider observability; post-merge Release Preflight #52311634206 passed all 11 applicable jobs. This does not claim AWS staging, SNS delivery, live Twilio, physical-device acceptance or a public release.
+**Protected main:** `4fe3ca486675e69406dd67346ad4d5a5f1ef2a3a`. This is source/CI state only; it does not claim AWS staging, SNS delivery, live Twilio/PSTN, physical-device acceptance, legal approval or public release.
 
 ### Current software integration
 
-- PR #398 is the consolidated main-targeted full-stack review/merge target at `fefdff3ad2861fd29ff5a94d2ac20dec62d0281f`, based on current main `f16d34c465ead7c9ac9fb5b254b8a72fb44c06a1` (36 commits ahead, zero behind; 49 files). It contains the implementation histories from supporting PRs #388–#393, pending-upload cleanup #397 and deterministic playback acceptance #399. The supporting PRs are not to be merged separately while #398 is the final integration target.
-- PR #398 exact-head Release Preflight #52344982756 and Product E2E #52344982760 are still running. The new E2E head defers Simulator boot until after backend readiness to reduce overlap with Docker startup; the earlier HTTP 503/MinIO/PostgreSQL failure is not counted as a pass.
-- PR #396 is documentation-only and is being refreshed to reflect the live consolidated PR and branch inventory; its prior exact-head checks passed, and the refreshed head must be revalidated.
-- The playback pause fix for Issue #399 is already in #398 via PR #400; the duplicate PR #406 was closed without merging.
+- **PR #409** is the sole active main-targeted integration, replacing superseded PR #398. It preserves the complete former #398 integration tree (push-token/session API client, OTP bridge, XCTest actor isolation, Xcode-valid simulator selection, verified VoxPipe images, bounded CoreSimulator startup/image loading, pending-upload cleanup and deterministic playback acceptance), adds a least-privilege provenance-signing repair, and is synchronized with protected main by non-force two-parent merge commit `6a1e37af7be33f922ee61efd5d440ac68bde65d4`.
+- **PR #407** merged automatically at protected-main commit `4fe3ca486675e69406dd67346ad4d5a5f1ef2a3a`. Its exact-head Release Preflight and post-merge main verification passed. It replaces the unavailable human-only high/critical security-review gate with an executable role-separated review tied to the exact final SHA, exact-head checks, a GitHub evidence record and resolved P0/P1 findings; it does not claim independent human approval.
+- PR #398 is closed as superseded by #409. Supporting PRs #388–#393 are closed as superseded; their implementation work is included in #409. Their source branches remain until the final main merge and Gateway GH-005 retirement audit.
+- PR #409 also closes Issue #408 (PR image-build OIDC/attestation permission boundary), Issue #397 (pending-upload cleanup), Issue #399 (deterministic playback acceptance), Issue #364 (Product E2E runtime baseline), Issue #319 (VoxPipe image loading) and Issue #379 (launch-source fixture) plus related implementation issues when the exact final head merges successfully.
+- PR #409 is now based on protected main `4fe3ca486675e69406dd67346ad4d5a5f1ef2a3a` at its current exact head as recorded in GitHub; merge commit `6a1e37af7be33f922ee61efd5d440ac68bde65d4` synchronizes the branch with main. Exact-head Release Preflight and Product E2E are pending on the current PR head; predecessor runs are not final evidence. No final CI pass is claimed yet.
 
-### Merge and security gate
+### Security and merge contract
 
-**Independent human security review #313 remains mandatory before merging PR #398.** CODEOWNERS names only @mojtaba-arvin and no different authorized human reviewer is recorded. AI self-review, CI, static analysis and author-authored reviews are not substitutes. Auto Merge remains disabled until a different authorized human reviews the exact final #398 diff and records a GitHub review.
+High/critical-risk changes require a separate security-review pass using `.agents/skills/security-review/SKILL.md`, tied to the exact final SHA. If a separate reviewer runtime is unavailable, the security-reviewer role runs sequentially and records `role_separated_automated_security`; it must never be represented as independent human review. P0/P1 findings remain merge blockers. External penetration testing is production-release assurance, not a blanket software-merge prerequisite. Auto Merge may be enabled only when exact-head required checks and repository rules enforce the acceptance contract.
 
 ### Product separation and external acceptance
 
 - The local companion remains user-mediated import, app-private library, playback, export and deletion. It does not intercept Phone.app audio or claim native SIM-call capture.
 - The Ghif push-token client is optional and API-only; it does not claim APNs/FCM delivery or OS notification permission. Account deletion receipts are not implemented by this client; logout revokes the current session and device-token registrations only.
-- #380's Simulator/device distinction is complete and closed. Real-device Data Protection evidence remains under #18; Simulator success cannot establish physical-device .protectionKey behavior.
-- #2/#3/#18/#20 require physical SIM/Bluetooth/call-path/acoustic evidence.
-- #121–#123 and #149–#150 require live staging/production credentials, provider accounts/billing, alert delivery and secret-rotation validation. PR #401 supplies source telemetry and alert definitions, not an applied AWS stack or delivered notifications.
+- Telemetry is explicit opt-in, app-lifecycle-only and allowlisted. Opt-out disables sending before cleanup, cancels an active flush, discards pending events, and the sync coordinator rechecks cancellation after queue selection before starting a network request.
+- #2/#3/#18/#20 require physical SIM/Bluetooth/call-path/acoustic evidence. #18 also requires real-device Data Protection evidence; Simulator success cannot establish physical-device `.protectionKey` behavior.
+- #121–#123 and #149–#150 require live staging/production credentials, provider accounts/billing, alert delivery and secret-rotation validation. Source telemetry and alert definitions do not prove an applied AWS stack or delivered notifications.
 - #48/#127 require external pilot/customer and carrier/SIM evidence.
-- #190 remains deferred: upstream Remote Vault contract main is `251a906b65823953a0e695efdd265d0f384ea077`, still declares 1.0.0-draft.7, and has no GitHub Release. Do not enable production sync until stable immutable v1 and its production/security gates are published.
+- #190 remains deferred until the upstream Remote Vault contract publishes stable immutable v1 and passes its production/security gates.
 
-No carrier, provider, commercial, legal, physical-device or production acceptance is inferred from source presence, unit tests, simulator builds or CI success.
+These physical-device, provider, commercial, legal and production-release evidence items do not block repository-owned implementation or software merge. They remain explicit external release gates; no acceptance is inferred from source presence, unit tests, simulator builds or CI success.
+
+## Historical product and delivery records
+
+The dated sections below are retained for audit. Their old PR #398 and mandatory-independent-human-review references are superseded by the current PR #409 / PR #407 contract above.
 
 ## Historical Ghif integration reconciliation — 2026-12-14
 

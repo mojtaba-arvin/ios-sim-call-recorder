@@ -66,10 +66,13 @@ struct GhifAccountSettingsView: View {
                     Text("Upload a WAV recording through the versioned Ghif API. The app never connects to VoxPipe directly.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                    Text("Only one retry copy can be pending at a time. Resume or finish it before choosing another WAV.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                     Button("Choose WAV recording") {
                         isImportingRecording = true
                     }
-                    .disabled(isWorking)
+                    .disabled(isWorking || pendingUploadURL != nil)
                     .accessibilityIdentifier("ghif.chooseRecording")
                     if pendingUploadURL != nil {
                         Button("Resume pending upload") {
@@ -164,7 +167,7 @@ struct GhifAccountSettingsView: View {
 
     @MainActor
     private func uploadRecording(from sourceURL: URL?, copyToQueue: Bool) async {
-        guard let apiClient, sessionID != nil, let sourceURL else { return }
+        guard let apiClient, let uploadSessionID = sessionID, let sourceURL else { return }
         isWorking = true
         defer { isWorking = false }
         let hasSecurityScope = copyToQueue && sourceURL.startAccessingSecurityScopedResource()
@@ -173,14 +176,30 @@ struct GhifAccountSettingsView: View {
         }
 
         do {
+            if copyToQueue && !GhifPendingUploadQueueBinding.matches(sessionID: uploadSessionID, defaults: .standard) {
+                guard clearPendingUploadQueue() else {
+                    showError("A previous pending upload copy could not be deleted. Its session binding and idempotency keys were cleared; no new upload was queued. The protected, backup-excluded file may remain on disk and cleanup will retry on the next sign-in.")
+                    return
+                }
+            }
             let directory = try pendingUploadDirectory()
             let sourceHash = try GhifMobileAPIClient.sha256(of: sourceURL)
             let queuedURL = directory.appendingPathComponent(sourceHash + ".wav")
             if copyToQueue && !FileManager.default.fileExists(atPath: queuedURL.path) {
-                try FileManager.default.copyItem(at: sourceURL, to: queuedURL)
+                do {
+                    try FileManager.default.copyItem(at: sourceURL, to: queuedURL)
+                } catch {
+                    // copyItem may leave a partial destination; never resume it as a valid upload.
+                    try? FileManager.default.removeItem(at: queuedURL)
+                    throw error
+                }
             }
             let uploadURL = copyToQueue ? queuedURL : sourceURL
-            let keyName = idempotencyKeyPrefix + sourceHash
+            try protectPendingUploadFile(uploadURL)
+            let keyName = GhifPendingUploadQueueBinding.idempotencyKeyName(sourceHash: sourceHash, sessionID: uploadSessionID)
+            if copyToQueue {
+                GhifPendingUploadQueueBinding.bind(sessionID: uploadSessionID, defaults: .standard)
+            }
             let idempotencyKey = UserDefaults.standard.string(forKey: keyName) ?? UUID().uuidString.lowercased()
             UserDefaults.standard.set(idempotencyKey, forKey: keyName)
 
@@ -209,13 +228,28 @@ struct GhifAccountSettingsView: View {
             recordingID = recording.id
             UserDefaults.standard.set(recording.id.uuidString, forKey: lastRecordingIDKey)
             UserDefaults.standard.removeObject(forKey: keyName)
-            try? FileManager.default.removeItem(at: uploadURL)
-            pendingUploadURL = nil
-            showStatus("Recording accepted by Ghif. Waiting for the transcript result.")
+            let retryCopyRemoved = clearPendingUploadQueue()
+            let cleanupWarning = retryCopyRemoved
+                ? nil
+                : "The local retry copy could not be deleted. Its session binding was cleared, so another account cannot resume it; the protected, backup-excluded file may remain on disk and cleanup will retry on the next sign-in."
+            if let cleanupWarning {
+                showError("Recording accepted by Ghif. " + cleanupWarning)
+            } else {
+                showStatus("Recording accepted by Ghif. Waiting for the transcript result.")
+            }
             await refreshRecordingResult(waitForCompletion: true)
+            if let cleanupWarning, !status.contains(cleanupWarning) {
+                showError(status + " " + cleanupWarning)
+            }
         } catch {
-            loadPendingUploadReference()
-            showError("The upload did not finish. The private retry copy and idempotency key were retained; retry to resume from stored parts.")
+            let cleanupSucceeded = loadPendingUploadReference()
+            if !cleanupSucceeded {
+                showError("The upload did not finish. The retry file may remain unbound on disk; its session binding and idempotency keys were cleared, so another account cannot resume it. Cleanup will retry on the next sign-in.")
+            } else if pendingUploadURL != nil {
+                showError("The upload did not finish. The protected, backup-excluded retry copy and idempotency key remain bound to this account; resume to continue from stored parts.")
+            } else {
+                showError("The upload did not finish. No resumable retry copy is available; choose the WAV again to retry.")
+            }
         }
     }
 
@@ -252,31 +286,64 @@ struct GhifAccountSettingsView: View {
         ).first else {
             throw GhifMobileAPIError.invalidResponse
         }
-        let directory = support.appendingPathComponent("GhifUploads", isDirectory: true)
+        var directory = support.appendingPathComponent("GhifUploads", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes(
+            [.protectionKey: FileProtectionType.complete],
+            ofItemAtPath: directory.path
+        )
+        var resourceValues = URLResourceValues()
+        resourceValues.isExcludedFromBackup = true
+        try directory.setResourceValues(resourceValues)
         return directory
     }
 
-    private func loadPendingUploadReference() {
-        guard let directory = try? pendingUploadDirectory(),
+    private func protectPendingUploadFile(_ url: URL) throws {
+        try FileManager.default.setAttributes(
+            [.protectionKey: FileProtectionType.complete],
+            ofItemAtPath: url.path
+        )
+        var resourceValues = URLResourceValues()
+        resourceValues.isExcludedFromBackup = true
+        var mutableURL = url
+        try mutableURL.setResourceValues(resourceValues)
+    }
+
+    @discardableResult
+    private func loadPendingUploadReference() -> Bool {
+        guard let sessionID,
+              GhifPendingUploadQueueBinding.matches(sessionID: sessionID, defaults: .standard),
+              let directory = try? pendingUploadDirectory(),
               let files = try? FileManager.default.contentsOfDirectory(
                 at: directory,
                 includingPropertiesForKeys: nil
               ) else {
+            let removed = clearPendingUploadQueue()
+            if !removed {
+                showError("A previous pending upload copy could not be deleted. Its session binding was removed, so another account cannot resume it; cleanup will retry on the next sign-in.")
+            }
             pendingUploadURL = nil
-            return
+            return removed
         }
         pendingUploadURL = files.first { $0.pathExtension.lowercased() == "wav" }
+        return true
     }
 
-    private func clearPendingUploadQueue() {
-        if let directory = try? pendingUploadDirectory() {
-            try? FileManager.default.removeItem(at: directory)
-        }
-        for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix(idempotencyKeyPrefix) {
-            UserDefaults.standard.removeObject(forKey: key)
+    @discardableResult
+    private func clearPendingUploadQueue() -> Bool {
+        let removed = GhifPendingUploadQueueBinding.clear(defaults: .standard) {
+            if let support = FileManager.default.urls(
+                for: .applicationSupportDirectory,
+                in: .userDomainMask
+            ).first {
+                let directory = support.appendingPathComponent("GhifUploads", isDirectory: true)
+                if FileManager.default.fileExists(atPath: directory.path) {
+                    try FileManager.default.removeItem(at: directory)
+                }
+            }
         }
         pendingUploadURL = nil
+        return removed
     }
 
     @MainActor
@@ -329,11 +396,15 @@ struct GhifAccountSettingsView: View {
             processingStatus = nil
             processingResult = nil
             UserDefaults.standard.removeObject(forKey: lastRecordingIDKey)
-            clearPendingUploadQueue()
+            let previousUploadRemoved = clearPendingUploadQueue()
             self.challenge = nil
             verificationCode = ""
             phoneNumber = ""
-            showStatus("Signed in. Telemetry remains off until you explicitly enable it.")
+            if previousUploadRemoved {
+                showStatus("Signed in. Telemetry remains off until you explicitly enable it.")
+            } else {
+                showError("Signed in. A previous pending upload copy could not be deleted. Its old session binding was removed, so this account cannot resume it; cleanup will retry on the next sign-in.")
+            }
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("--ghif-live-product-e2e"),
                let fixtureURL = Bundle.main.url(forResource: "ghif-local-sample", withExtension: "wav", subdirectory: "LiveE2E") {
@@ -367,7 +438,11 @@ struct GhifAccountSettingsView: View {
             case .notAuthenticated, .unauthorized:
                 if telemetryOptIn {
                     telemetryOptIn = false
-                    try? await GhifTelemetryAppServices.setOptIn(false)
+                    do {
+                        try await GhifTelemetryAppServices.setOptIn(false)
+                    } catch {
+                        showError("The Ghif session expired. Telemetry is disabled; pending events could not be deleted and will be discarded before any future opt-in.")
+                    }
                 }
             default:
                 // Preserve explicit opt-in and the account-scoped queue when
@@ -409,13 +484,35 @@ struct GhifAccountSettingsView: View {
         isWorking = true
         defer { isWorking = false }
         telemetryOptIn = false
-        try? await GhifTelemetryAppServices.setOptIn(false)
+        var telemetryPurgeFailed = false
+        do {
+            try await GhifTelemetryAppServices.setOptIn(false)
+        } catch {
+            // The preference is already false, so no further telemetry is sent.
+            // A later opt-in purges the queue again before enabling delivery.
+            telemetryPurgeFailed = true
+        }
+
+        var message = telemetryPurgeFailed
+            ? "Signed out. Telemetry remains disabled; pending events could not be deleted and will be discarded before any future opt-in."
+            : "Signed out. Local recordings are unchanged."
+        var isError = telemetryPurgeFailed
         do {
             try await apiClient.logoutCurrentSession()
-            showStatus("Signed out. Local recordings are unchanged.")
+        } catch GhifMobileAPIError.credentialStoreFailure {
+            showError("Local credentials could not be cleared. Sign-out is incomplete; retry.")
+            return
+        } catch GhifMobileAPIError.sessionChanged {
+            showError("The account session changed during sign-out. The current session remains active.")
+            return
         } catch {
-            showError("Local credentials were cleared, but server-side logout could not be confirmed.")
+            message = "Local credentials were cleared, but server-side logout or push-token revocation could not be confirmed."
+            if telemetryPurgeFailed {
+                message += " Telemetry remains disabled; pending events could not be deleted and will be discarded before any future opt-in."
+            }
+            isError = true
         }
+
         sessionID = nil
         challenge = nil
         verificationCode = ""
@@ -423,7 +520,15 @@ struct GhifAccountSettingsView: View {
         processingStatus = nil
         processingResult = nil
         UserDefaults.standard.removeObject(forKey: lastRecordingIDKey)
-        clearPendingUploadQueue()
+        if !clearPendingUploadQueue() {
+            message += " The pending upload copy could not be deleted. Its session binding and idempotency keys were cleared, so another account cannot resume it; the protected, backup-excluded file may remain on disk and cleanup will retry on the next sign-in."
+            isError = true
+        }
+        if isError {
+            showError(message)
+        } else {
+            showStatus(message)
+        }
     }
 
     @MainActor
@@ -439,5 +544,4 @@ struct GhifAccountSettingsView: View {
     }
 
     private let lastRecordingIDKey = "ghif.recording.last_id"
-    private let idempotencyKeyPrefix = "ghif.recording.upload.idempotency."
 }

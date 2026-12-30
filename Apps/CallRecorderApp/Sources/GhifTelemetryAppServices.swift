@@ -1,6 +1,10 @@
 import Foundation
 import GhifMobileClient
 
+enum GhifTelemetryAppServiceError: Error {
+    case storageUnavailable
+}
+
 /// App-layer opt-in and foreground delivery. This service is never called by
 /// recording, import, playback, export, or delete operations. With consent, it
 /// emits at most one allowlisted app-open event per process launch.
@@ -37,26 +41,57 @@ enum GhifTelemetryAppServices {
         guard AppBrandConfiguration.isGhif else {
             throw GhifMobileAPIError.invalidBaseURL
         }
-        UserDefaults.standard.set(enabled, forKey: optInKey)
-        if !enabled {
-            didEnqueueLaunchEvent = false
+
+        if enabled {
+            // A previous opt-out may have set the preference to false but failed
+            // while deleting the queue. Never let those pre-consent events cross
+            // a later consent boundary.
             activeFlushTask?.cancel()
             if let activeFlushTask {
                 await activeFlushTask.value
                 self.activeFlushTask = nil
             }
-            guard let queueURL else { return }
-            // Serialize opt-out with the same queue actor used by any in-flight
-            // flush, then discard only telemetry records.
+            didEnqueueLaunchEvent = false
+            guard let queueURL else {
+                throw GhifTelemetryAppServiceError.storageUnavailable
+            }
             let queue: GhifTelemetryQueue
             if let telemetryQueue {
                 queue = telemetryQueue
             } else {
                 queue = try GhifTelemetryQueue(storageURL: queueURL, enabled: true)
             }
-            try await queue.unbindAccount(discardPendingEvents: true)
+            try await purgePendingEventsBeforeOptIn(queue: queue)
             telemetryQueue = nil
+            UserDefaults.standard.set(true, forKey: optInKey)
+            return
         }
+
+        // Disable sending before awaiting cancellation or disk cleanup.
+        UserDefaults.standard.set(false, forKey: optInKey)
+        didEnqueueLaunchEvent = false
+        activeFlushTask?.cancel()
+        if let activeFlushTask {
+            await activeFlushTask.value
+            self.activeFlushTask = nil
+        }
+        guard let queueURL else { return }
+        // Serialize opt-out with the same queue actor used by any in-flight
+        // flush, then discard only telemetry records.
+        let queue: GhifTelemetryQueue
+        if let telemetryQueue {
+            queue = telemetryQueue
+        } else {
+            queue = try GhifTelemetryQueue(storageURL: queueURL, enabled: true)
+        }
+        try await queue.unbindAccount(discardPendingEvents: true)
+        telemetryQueue = nil
+    }
+
+    /// Enforces a fresh consent boundary before telemetry can be enabled again.
+    /// Exposed internally so the app-target test suite can verify stale-event purge.
+    static func purgePendingEventsBeforeOptIn(queue: GhifTelemetryQueue) async throws {
+        try await queue.unbindAccount(discardPendingEvents: true)
     }
 
     static func flushIfOptedIn(sceneIsActive: Bool) async {

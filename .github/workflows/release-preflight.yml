@@ -20,7 +20,7 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: release-preflight-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: release-preflight-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event.action || github.event_name }}
   cancel-in-progress: true
 
 jobs:
@@ -154,7 +154,7 @@ jobs:
   swift-core:
     needs: classify
     name: swift-core
-    runs-on: ${{ needs.classify.outputs.swift_ci == 'true' && 'macos-15' || 'ubuntu-latest' }}
+    runs-on: ${{ needs.classify.outputs.swift_ci == 'true' && 'macos-15-intel' || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
       - name: Skip Swift core tests when unrelated
@@ -183,7 +183,7 @@ jobs:
   xctest:
     needs: classify
     name: xctest (${{ matrix.device }})
-    runs-on: ${{ needs.classify.outputs.ios_ci == 'true' && 'macos-15' || 'ubuntu-latest' }}
+    runs-on: ${{ needs.classify.outputs.ios_ci == 'true' && 'macos-15-intel' || 'ubuntu-latest' }}
     timeout-minutes: 45
     strategy:
       # Keep both simulator targets observable when a hosted image is missing a runtime.
@@ -200,7 +200,19 @@ jobs:
           persist-credentials: false
       - name: Install XcodeGen
         if: needs.classify.outputs.ios_ci == 'true'
-        run: command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
+        run: |
+          if command -v xcodegen >/dev/null 2>&1; then
+            xcodegen --version
+            exit 0
+          fi
+          archive="$RUNNER_TEMP/xcodegen-2.49.1.zip"
+          curl --fail --location --silent --show-error --retry 3 --retry-delay 2 --connect-timeout 20 --max-time 180 \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip" \
+            --output "$archive"
+          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  $archive" | shasum -a 256 -c -
+          unzip -q "$archive" -d "$RUNNER_TEMP"
+          bash "$RUNNER_TEMP/XcodeGen/install.sh" /usr/local
+          xcodegen --version
       - name: Test Remote Vault Swift package
         if: needs.classify.outputs.ios_ci == 'true'
         run: swift test --package-path Packages/RemoteVaultClient
@@ -229,12 +241,13 @@ jobs:
         with:
           path: ${{ runner.temp }}/DerivedData
           key: macos-15-${{ env.ImageVersion }}-deriveddata-v2-${{ steps.xcode-version.outputs.version }}-${{ matrix.device }}-arm64-${{ hashFiles('project.yml', 'project.ghif.yml', 'Packages/**/Package.swift', 'Packages/**/*.swift', 'Apps/**/*.swift') }}
-      - name: Discard stale Clang module cache
+      - name: Discard SDK-sensitive compiler module caches
         if: needs.classify.outputs.ios_ci == 'true'
         shell: bash
         run: |
           set -euo pipefail
           rm -rf "$RUNNER_TEMP/DerivedData/ModuleCache.noindex"
+          rm -rf "$RUNNER_TEMP/DerivedData/Build/Intermediates.noindex/PrecompiledHeaders"
       - name: Resolve required simulator destination
         if: needs.classify.outputs.ios_ci == 'true'
         id: simulator
@@ -280,7 +293,7 @@ jobs:
           if ! xcrun simctl list devices available | grep -F "$DEVICE_ID" | grep -q '(Booted)'; then
             xcrun simctl boot "$DEVICE_ID"
           fi
-          xcrun simctl bootstatus "$DEVICE_ID" -b
+          python3 scripts/ios/run_bounded_command.py --timeout-seconds 360 -- xcrun simctl bootstatus "$DEVICE_ID" -b
       - name: Run XCTest on simulator
         if: needs.classify.outputs.ios_ci == 'true'
         shell: bash

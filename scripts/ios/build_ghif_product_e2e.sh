@@ -30,23 +30,14 @@ python3 scripts/ios/create_test_ghif_assets.py
 python3 scripts/ios/validate_ghif_build_config.py
 GHIF_BUILD_ENABLED=true xcodegen generate
 
-DEVICE_ID="$(xcrun simctl list devices available -j | python3 -c '
-import json, os, sys
-data = json.load(sys.stdin)
-name = os.environ.get("SIMULATOR_NAME", "iPhone 16")
-matches = [
-    device["udid"]
-    for group in data["devices"].values()
-    for device in group
-    if device.get("isAvailable") and device.get("name") == name
-]
-print(matches[0] if matches else "")
-')"
-if [[ -z "$DEVICE_ID" ]]; then
-  echo "No available iOS Simulator named '$SIMULATOR_NAME' was found." >&2
-  xcrun simctl list devices available >&2
-  exit 2
-fi
+SIMULATOR_DESTINATION_FILE="${SIMULATOR_DESTINATION_FILE:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/ghif-product-e2e-simulator.json}"
+export SIMULATOR_DESTINATION_FILE
+DEVICE_ID="$(python3 scripts/ios/resolve_ghif_product_simulator.py \
+  --project CallRecorder.xcodeproj \
+  --scheme Ghif \
+  --configuration "Ghif Debug" \
+  --name "$SIMULATOR_NAME" \
+  --selection-file "$SIMULATOR_DESTINATION_FILE")"
 
 xcodebuild -quiet \
   -project CallRecorder.xcodeproj \
@@ -67,7 +58,19 @@ xcodebuild -quiet \
   "GHIF_CLIENT_ID=$GHIF_CLIENT_ID" \
   build-for-testing
 
-if ! xcrun simctl list devices available | grep -F "$DEVICE_ID" | grep -q '(Booted)'; then
-  xcrun simctl boot "$DEVICE_ID"
-fi
-xcrun simctl bootstatus "$DEVICE_ID" -b
+BOOT_SIMULATOR="${GHIF_PRODUCT_E2E_BOOT_SIMULATOR:-true}"
+case "$BOOT_SIMULATOR" in
+  true|1)
+    if ! xcrun simctl list devices available | grep -F "$DEVICE_ID" | grep -q '(Booted)'; then
+      xcrun simctl boot "$DEVICE_ID"
+    fi
+    xcrun simctl bootstatus "$DEVICE_ID" -b
+    ;;
+  false|0)
+    echo "Simulator boot deferred until GHif product E2E execution (device=$DEVICE_ID)."
+    ;;
+  *)
+    echo "GHIF_PRODUCT_E2E_BOOT_SIMULATOR must be true or false." >&2
+    exit 2
+    ;;
+esac
