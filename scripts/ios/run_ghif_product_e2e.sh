@@ -138,13 +138,17 @@ DEVICE_ID="$(python3 scripts/ios/resolve_ghif_product_simulator.py \
   --reuse-selection)"
 
 echo "Booting selected iOS Simulator after backend readiness (device_id=$DEVICE_ID)."
-python3 - "$DEVICE_ID" "${GHIF_PRODUCT_SIMULATOR_BOOT_TIMEOUT_SECONDS:-180}" <<'PY'
+python3 - "$DEVICE_ID" "${GHIF_PRODUCT_SIMULATOR_BOOT_TIMEOUT_SECONDS:-360}" <<'PY'
 import json
 import subprocess
 import sys
 
 device_id = sys.argv[1]
 boot_timeout = int(sys.argv[2])
+if not 60 <= boot_timeout <= 900:
+    raise SystemExit(
+        "GHIF_PRODUCT_SIMULATOR_BOOT_TIMEOUT_SECONDS must be an integer between 60 and 900."
+    )
 
 def run(command, timeout):
     try:
