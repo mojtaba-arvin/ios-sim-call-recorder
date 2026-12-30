@@ -257,6 +257,21 @@ class BridgeCoreTests(unittest.TestCase):
                 payload={"session_id": "session-opaque-1"},
             )
 
+    def test_outbox_payload_is_frozen_after_validation(self):
+        payload = {"participant_ref": "participant-a"}
+        command = OutboxCommand(
+            command_type="consent.request",
+            idempotency_key="consent-request-immutable",
+            session_id="session-opaque-1",
+            provider="test-provider",
+            payload=payload,
+        )
+
+        payload["metadata"] = {"notes": "phone +15555550123"}
+        self.assertEqual(dict(command.payload), {"participant_ref": "participant-a"})
+        with self.assertRaises(TypeError):
+            command.payload["metadata"] = {"notes": "phone +15555550123"}
+
     def test_outbox_payload_uses_command_allowlist_and_rejects_nested_pii(self):
         unsafe_payloads = (
             {
