@@ -18,6 +18,7 @@ These modes must remain distinct in product copy, API contracts and release clai
 
 - iOS catalog stores only an opaque UUID, allowlisted container extension, byte count, duration and import timestamp. It does not persist original filename, phone number, contact name, transcript or call content.
 - Imported media remains in app-private storage, is excluded from device backup and receives complete file protection. Export is user-initiated.
+- The separate, optional RemoteVault draft background-sync queue uses `completeUntilFirstUserAuthentication` for staged copies and excludes them from backup. Sync defaults off; disabling it cancels active transfers and pauses pending jobs but does not delete remote copies. This is an explicit background-transfer tradeoff and remains a production-release gate until the stable-v1 contract, retention behavior and user disclosure are accepted.
 - Session API accepts bounded opaque participant references. Responses do not expose provider IDs or participant addresses.
 - API bearer credentials are supplied as SHA-256 token digests mapped to tenant IDs; raw bearer tokens are not stored by the authenticator.
 - PostgreSQL session reads, cancellation and participant-address provisioning are tenant-scoped.
