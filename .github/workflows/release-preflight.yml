@@ -293,7 +293,7 @@ jobs:
           if ! xcrun simctl list devices available | grep -F "$DEVICE_ID" | grep -q '(Booted)'; then
             xcrun simctl boot "$DEVICE_ID"
           fi
-          xcrun simctl bootstatus "$DEVICE_ID" -b
+          python3 scripts/ios/run_bounded_command.py --timeout-seconds 360 -- xcrun simctl bootstatus "$DEVICE_ID" -b
       - name: Run XCTest on simulator
         if: needs.classify.outputs.ios_ci == 'true'
         shell: bash
