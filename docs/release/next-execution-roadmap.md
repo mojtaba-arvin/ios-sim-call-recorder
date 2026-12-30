@@ -1,6 +1,6 @@
 # Release Readiness Roadmap — Live Reconciliation
 
-## Current live reconciliation — 2026-12-29 (GitHub read-back)
+## Current live reconciliation — 2026-12-30 (GitHub read-back)
 
 **Protected main:** `4fe3ca486675e69406dd67346ad4d5a5f1ef2a3a`. No public release, AWS staging deployment, live Twilio/PSTN call, physical-device acceptance or legal approval is claimed.
 
@@ -14,15 +14,15 @@
 ### Exact-head validation and merge order
 
 - PR #407 exact-head Release Preflight passed all required jobs; PR #407 merged at `4fe3ca486675e69406dd67346ad4d5a5f1ef2a3a`, and the post-merge main Release Preflight succeeded.
-- PR #409 is synchronized to that protected main by non-force two-parent merge commit `6a1e37af7be33f922ee61efd5d440ac68bde65d4`. Rerun Release Preflight and Product E2E on the current exact PR #409 head recorded in GitHub; merge commit `6a1e37af7be33f922ee61efd5d440ac68bde65d4` is the main-sync parent. No final pass is claimed until both finish successfully.
-- Complete exact-head Release Preflight, Product E2E and the role-separated security review on PR #409.
-- Merge PR #409 only after required checks pass, the role-separated security review is recorded, and P0/P1 findings are resolved. Enable Auto Merge when repository rules enforce those checks.
+- PR #409 is synchronized to that protected main by non-force two-parent merge commit `6a1e37af7be33f922ee61efd5d440ac68bde65d4`; Auto Merge is already enabled. The latest implementation head before this roadmap refresh was `3401d4fdb7d7746ad28267d591505fab7f827409`, with Release Preflight #52710626782 and Product E2E #52710626888 queued. This documentation commit creates a newer exact head, so both workflows and the role-separated review must be read back on the final PR metadata head.
+- The preceding UI acceptance failure was caused by a 12-second test recording ending during XCTest accessibility-snapshot overhead; #399 now opts into a dedicated 120-second fixture while preserving the other short fixtures. The preceding Product E2E failure was a cold iPhone 16 Simulator LaunchServices migration exceeding the 180-second boot bound; #371 now allows 360 seconds within a strict 60–900 second limit. Neither test assertions nor simulator destination validation were weakened.
+- Complete exact-head Release Preflight, Product E2E and the role-separated security review on the final PR #409 head.
 - Re-read protected main, verify merged SHAs and close linked implementation issues only after successful main CI.
 - Retire every non-default ref through Gateway GH-005 after content preservation or explicit archive/discard disposition; verify each deletion with read-after-delete HTTP 404.
 
 ### Gateway capability boundary
 
-Gateway GH-022 request #19037 qualified the target against public Gateway skill `0.4.0` at immutable ref `1adf15e1a814099b07c9430b4a83ce0162de8e26` (App `6081322`, installation `189590100`). Verified target permissions are `contents:write`, `administration:read`, `pull_requests:read`, `issues:read`, `actions:read` and `metadata:read`. This is sufficient for GH-005 branch retirement; it does not grant `pull_requests:write` or `actions:write`, so do not claim GH-020 branch synchronization or GH-001 target workflow dispatch under this installation. PR synchronization was performed through a normal non-force two-parent merge commit with exact-head checks. Use GH-005 for every source-branch deletion.
+Gateway GH-022 request #19549 qualified the target against public Gateway skill `0.4.0` at immutable ref `1adf15e1a814099b07c9430b4a83ce0162de8e26` (App `6081322`, installation `189590100`). Verified target permissions are `contents:write`, `administration:read`, `pull_requests:read`, `issues:read`, `actions:read` and `metadata:read`. This is sufficient for GH-005 branch retirement; it does not grant `pull_requests:write` or `actions:write`, so do not claim GH-020 branch synchronization or GH-001 target workflow dispatch under this installation. PR synchronization was performed through a normal non-force two-parent merge commit with exact-head checks. Use GH-005 for every source-branch deletion.
 
 ### Genuine external release evidence
 
