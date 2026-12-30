@@ -1,5 +1,6 @@
 """Atomic domain applications and provider-command outbox records."""
 from __future__ import annotations
+
 import json
 from dataclasses import dataclass, field
 from typing import Mapping
@@ -107,6 +108,7 @@ class OutboxCommand:
             json.dumps(dict(self.payload), separators=(",", ":"), sort_keys=True)
         except (TypeError, ValueError) as exc:
             raise ValueError("outbox payload must be JSON serializable") from exc
+
 
 @dataclass(frozen=True, slots=True)
 class EventApplication:
