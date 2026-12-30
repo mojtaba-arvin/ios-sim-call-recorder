@@ -1,0 +1,24 @@
+# GHif local Product E2E
+
+The dedicated `ghif-product-e2e.yml` workflow verifies the native iOS app against the pinned GHif API and the real pinned VoxPipe processing pipeline. It is an integration/simulator check, not physical-device or carrier-capture evidence.
+
+## Resource-aware startup phases
+
+The workflow deliberately stages the local Compose stack around the native Simulator lifecycle:
+
+1. **Prepare** — check out exact GHif/VoxPipe revisions, build or load exact-source images, verify image labels and provenance where available, and validate the Compose overlay.
+2. **Core backend** — start only `ghif-postgres`, `ghif-minio`, `ghif-minio-ready` and `ghif-api`. Require healthy PostgreSQL/API and successful MinIO initialization, then provision the disposable GHif identity. Do not start VoxPipe processing or the GHif worker yet.
+3. **Simulator + OTP** — boot the selected iOS Simulator after core API readiness. The test runner fetches a short-lived OTP fixture through a bearer-authenticated bridge bound exclusively to `127.0.0.1`. The bridge does not log fixture values or tokens.
+4. **Processing backend** — after the app submits OTP verification, the UI test calls the bridge's authenticated, idempotent `/start-processing` endpoint. It starts `ghif-worker` and only its actual Compose dependency graph: VoxPipe PostgreSQL/bootstrap/API/model initialization/workflow worker and the E2E fault proxy. The standalone `voxpipe-worker` service is not started because this GHif processing path uses the VoxPipe API/workflow worker.
+5. **Product acceptance** — upload the real WAV generated from the pinned VoxPipe workflow-worker image, verify the transcript in the app, terminate/relaunch the app, and verify transcript restoration. Upload sanitized evidence and diagnostics, then clean up the disposable stack.
+
+## Bounds and invariants
+
+- Core backend startup and processing startup have separate finite deadlines. Processing startup is bounded to 600 seconds; Compose startup and service readiness each receive at most half of that budget.
+- Health-bearing services must be `running healthy`; one-shot initialization services must be `exited 0`. A process being merely present is not readiness.
+- E2E worker polling uses a 5-second interval and the fault-proxy healthcheck uses a 10-second interval to avoid unnecessary contention with the Simulator. Readiness and transcript assertions remain mandatory.
+- The bridge accepts only the loopback bind address and compares bearer tokens in constant time. The processing action is unavailable until an OTP fixture exists and runs at most once after successful completion.
+- Image source revisions, immutable GHif image digests, test assertions, sanitized evidence, and cleanup requirements are not relaxed by the staged startup.
+- A failed, cancelled, queued, or stale run is not acceptance. Close the tracking Issue only after the exact PR-head run and a fresh merged-main verification both pass.
+
+The orchestration is implemented by `scripts/ios/start_ghif_product_backend.py`, `scripts/ios/ghif_local_otp_bridge.py`, `scripts/ios/prepare_ghif_product_backend.py`, and `Apps/CallRecorderApp/UITests/GhifLocalProductE2ETests.swift`.
