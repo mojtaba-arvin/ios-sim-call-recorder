@@ -200,7 +200,7 @@ class SimulatorDestinationTests(unittest.TestCase):
         run_script = (repository_root / "scripts/ios/run_ghif_product_e2e.sh").read_text(
             encoding="utf-8"
         )
-        self.assertIn('GHIF_PRODUCT_SIMULATOR_BOOT_TIMEOUT_SECONDS:-360', run_script)
+        self.assertIn('GHIF_PRODUCT_SIMULATOR_BOOT_TIMEOUT_SECONDS:-900', run_script)
         self.assertIn("if not 60 <= boot_timeout <= 900:", run_script)
         self.assertIn("subprocess.run(command, capture_output=True, text=True, timeout=timeout", run_script)
         self.assertIn("xcrun", run_script)
