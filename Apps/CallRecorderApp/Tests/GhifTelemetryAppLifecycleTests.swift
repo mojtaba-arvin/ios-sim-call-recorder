@@ -48,6 +48,7 @@ final class GhifTelemetryAppLifecycleTests: XCTestCase {
         ))
     }
 
+    @MainActor
     func testConsentGateInvalidatesAStalePreSendPermit() {
         let gate = GhifTelemetryConsentGate()
         let oldOptIn = gate.beginTransition(disabling: {})
