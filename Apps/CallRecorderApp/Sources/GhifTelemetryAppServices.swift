@@ -86,7 +86,7 @@ enum GhifTelemetryAppServices {
     /// Starts a consent transition synchronously so a newer user intent can
     /// invalidate any older async transition before it resumes from disk I/O.
     @discardableResult
-    static func beginConsentTransition(_ enabled: Bool) -> UInt64 {
+    static func beginConsentTransition(_: Bool) -> UInt64 {
         let generation = consentGate.beginTransition {
             // Disable the persisted preference inside the same critical section
             // that invalidates any stale pre-send consent permit.
