@@ -119,6 +119,23 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertIn("--total-timeout-seconds 180", failure_diagnostics)
 
         self.assertIn("ghif-local-otp-bridge.log", workflow)
+        self.assertIn("GHIF_PRODUCT_PROCESSING_TIMEOUT_SECONDS", run_script)
+        self.assertIn('"/start-processing"', bridge_script)
+        self.assertIn("processing_lock", bridge_script)
+        self.assertIn("processing_started", bridge_script)
+        self.assertIn("start_processing_services", bridge_script)
+        starter = (ROOT / "scripts/ios/start_ghif_product_backend.py").read_text(encoding="utf-8")
+        self.assertIn('_CORE_HEALTHY_SERVICES = ("ghif-postgres", "ghif-api")', starter)
+        self.assertIn('_CORE_COMPLETED_SERVICES = ("ghif-minio-ready",)', starter)
+        self.assertIn('"ghif-api", "ghif-postgres", "ghif-minio-ready"', starter)
+        self.assertIn('"up", "--detach", "--no-build", "ghif-worker"', starter)
+        self.assertIn('_PROCESSING_HEALTHY_SERVICES = (', starter)
+        self.assertNotIn('product_dev.compose("up", "--detach", "--no-build")', starter)
+        polling = (ROOT / "scripts/ios/prepare_ghif_product_backend.py").read_text(encoding="utf-8")
+        self.assertIn("configure_resource_aware_e2e_polling", polling)
+        ui_test = (ROOT / "Apps/CallRecorderApp/UITests/GhifLocalProductE2ETests.swift").read_text(encoding="utf-8")
+        self.assertIn("try await startProcessingServices(using: context)", ui_test)
+        self.assertIn("request.timeoutInterval = 660", ui_test)
         project = (ROOT / "project.yml").read_text(encoding="utf-8")
         live_e2e_entry = project.split(
             "path: Apps/CallRecorderApp/Resources/LiveE2E", 1
