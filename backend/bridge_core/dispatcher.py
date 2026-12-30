@@ -137,7 +137,6 @@ class OutboxCommandDispatcher:
             validate_outbox_command_payload(
                 command.command_type,
                 command.payload,
-                command.session_id,
             )
         except OutboxPayloadValidationError as error:
             self._repository.fail_outbox(
