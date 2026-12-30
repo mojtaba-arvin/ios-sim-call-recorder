@@ -13,6 +13,7 @@ final class GhifTelemetryConsentGate: @unchecked Sendable {
     private var generation: UInt64 = 0
     private var enabled = false
 
+    @MainActor
     func beginTransition(disabling: () -> Void) -> UInt64 {
         lock.lock()
         generation &+= 1
@@ -41,6 +42,7 @@ final class GhifTelemetryConsentGate: @unchecked Sendable {
         return generation == candidate && enabled
     }
 
+    @MainActor
     func completeEnable(_ candidate: UInt64, enabling: () -> Void) -> Bool {
         lock.lock()
         guard generation == candidate else {
