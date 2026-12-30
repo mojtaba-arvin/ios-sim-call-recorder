@@ -48,6 +48,23 @@ final class GhifTelemetryAppLifecycleTests: XCTestCase {
         ))
     }
 
+    func testConsentGateInvalidatesAStalePreSendPermit() {
+        let gate = GhifTelemetryConsentGate()
+        let oldOptIn = gate.beginTransition(disabling: {})
+        XCTAssertTrue(gate.completeEnable(oldOptIn, enabling: {}))
+
+        let shouldSend: @Sendable () -> Bool = {
+            gate.isCurrentAndEnabled(oldOptIn)
+        }
+        XCTAssertTrue(shouldSend())
+
+        let newerOptOut = gate.beginTransition(disabling: {})
+        XCTAssertFalse(shouldSend())
+        XCTAssertFalse(gate.completeEnable(oldOptIn, enabling: {}))
+        XCTAssertTrue(gate.isCurrent(newerOptOut))
+        XCTAssertFalse(gate.isCurrentAndEnabled(newerOptOut))
+    }
+
     @MainActor
     func testNewerOptOutInvalidatesAnOlderPendingOptIn() async throws {
         let defaults = UserDefaults.standard
