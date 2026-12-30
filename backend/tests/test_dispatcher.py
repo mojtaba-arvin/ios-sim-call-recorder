@@ -239,6 +239,28 @@ class DispatcherTests(unittest.TestCase):
         self.assertEqual(repo.failed[0][2], "provider_reconciliation_invalid")
         self.assertFalse(repo.terminals[0])
 
+    def test_unsupported_outbox_command_is_rejected_before_provider_io(self):
+        command = replace(
+            leased_command(),
+            command_type="recording.start",
+            payload={"session_id": "session-opaque"},
+        )
+        repo = FakeRepository([command])
+        adapter = FakeAdapter(ReconciliationResult(ReconciliationState.NOT_APPLIED))
+        dispatcher = OutboxCommandDispatcher(
+            repository=repo,
+            adapters={("twilio", "account-opaque"): adapter},
+            worker_id="worker-test",
+        )
+
+        result = dispatcher.dispatch_once()
+
+        self.assertEqual(result[0].error_code, "provider_command_unsupported")
+        self.assertEqual(adapter.reconcile_calls, [])
+        self.assertEqual(adapter.execute_calls, [])
+        self.assertEqual(repo.failed[0][2], "provider_command_unsupported")
+        self.assertEqual(repo.terminals, [True])
+
     def test_nested_or_unknown_outbox_payload_is_rejected_before_provider_io(self):
         command = replace(
             leased_command(command_type="consent.request"),
