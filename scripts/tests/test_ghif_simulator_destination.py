@@ -185,6 +185,16 @@ class SimulatorDestinationTests(unittest.TestCase):
         )
         self.assertIn("test-without-building", run_script)
 
+    def test_release_preflight_simulator_bootstatus_has_hard_timeout(self):
+        repository_root = Path(__file__).resolve().parents[2]
+        workflow = (repository_root / ".github/workflows/release-preflight.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn(
+            "run_bounded_command.py --timeout-seconds 360 -- xcrun simctl bootstatus",
+            workflow,
+        )
+
     def test_simulator_boot_timeout_is_bounded_and_allows_cold_runtime_migration(self):
         repository_root = Path(__file__).resolve().parents[2]
         run_script = (repository_root / "scripts/ios/run_ghif_product_e2e.sh").read_text(
