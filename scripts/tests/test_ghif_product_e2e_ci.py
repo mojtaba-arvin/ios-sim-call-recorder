@@ -230,6 +230,7 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
             self.assertNotIn("python:3.13-alpine", second)
             self.assertEqual(second.count("build: !reset null"), 7)
             self.assertIn('VOXPIPE_WORKFLOW_LEASE_SECONDS: "60"', second)
+            self.assertIn('VOXPIPE_WORKFLOW_SCHEDULER_INTERVAL_SECONDS: "5"', second)
             self.assertIn('VOXPIPE_WORKFLOW_POLL_INTERVAL_SECONDS: "5"', second)
             self.assertIn("GHIF_PROCESSING_POLL_INTERVAL: 5s", second)
             self.assertIn("GHIF_PROCESSING_RETRY_BASE_DELAY: 5s", second)
