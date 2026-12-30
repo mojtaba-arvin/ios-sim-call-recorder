@@ -185,6 +185,18 @@ class SimulatorDestinationTests(unittest.TestCase):
         )
         self.assertIn("test-without-building", run_script)
 
+    def test_simulator_boot_timeout_is_bounded_and_allows_cold_runtime_migration(self):
+        repository_root = Path(__file__).resolve().parents[2]
+        run_script = (repository_root / "scripts/ios/run_ghif_product_e2e.sh").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('GHIF_PRODUCT_SIMULATOR_BOOT_TIMEOUT_SECONDS:-360', run_script)
+        self.assertIn("if not 60 <= boot_timeout <= 900:", run_script)
+        self.assertIn("subprocess.run(command, capture_output=True, text=True, timeout=timeout", run_script)
+        self.assertIn("xcrun", run_script)
+        self.assertIn("simctl", run_script)
+        self.assertIn("bootstatus", run_script)
+
     def test_simulator_boot_timeout_diagnostics_decode_bytes_safely(self):
         repository_root = Path(__file__).resolve().parents[2]
         run_script = (repository_root / "scripts/ios/run_ghif_product_e2e.sh").read_text(
