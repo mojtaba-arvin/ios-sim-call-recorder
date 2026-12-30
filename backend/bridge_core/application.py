@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from typing import Mapping
 from types import MappingProxyType
+from typing import Mapping
 from uuid import UUID, uuid4
 from .domain import BridgeSession
 
