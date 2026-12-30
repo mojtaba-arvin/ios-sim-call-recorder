@@ -251,8 +251,9 @@ enum GhifTelemetryAppServices {
                 apiClient: apiClient,
                 accountBinding: accountBinding
             )
+            let consentPermit = consentGate
             _ = try await coordinator.flushOneBatch(
-                shouldSend: { consentGate.isCurrentAndEnabled(consentGeneration) }
+                shouldSend: { consentPermit.isCurrentAndEnabled(consentGeneration) }
             )
         } catch {
             // Telemetry is best-effort. Errors never affect the offline app.
