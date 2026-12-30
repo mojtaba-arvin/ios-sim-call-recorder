@@ -65,6 +65,7 @@ The current app is a local audio-import and recording-library utility, not a nat
 - Every new human-authored branch must use the issue-linked format in [the branch naming policy](docs/governance/branch-naming.md), with a real Issue created/reused first. Validate it with `python3 scripts/validate_branch_name.py <branch-name>`.
 - Use the [bug report form](https://github.com/mojtaba-arvin/ios-sim-call-recorder/issues/new?template=bug_report.yml) for reproducible defects and the [capture evidence form](https://github.com/mojtaba-arvin/ios-sim-call-recorder/issues/new?template=capture_pathway_evidence.yml) for sanitized physical-device results. Never attach raw recordings or personal call data.
 - Record the exact PR head SHA and inspect individual test results. A queued, cancelled, skipped or stale run is not a pass.
+- The [GHif local Product E2E guide](docs/engineering/ghif-local-product-e2e.md) documents the staged core/processing backend startup, loopback OTP bridge, health bounds and evidence requirements.
 - Keep platform research, implementation and physical-device evidence separate.
 
 ## Roadmap and validation

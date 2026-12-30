@@ -71,6 +71,32 @@ def configure_prebuilt_fault_proxy_image(content: str) -> str:
     return result
 
 
+def configure_resource_aware_e2e_polling(content: str) -> str:
+    """Avoid aggressive background polling while a native Simulator shares the host."""
+    scheduler_interval = '      VOXPIPE_WORKFLOW_SCHEDULER_INTERVAL_SECONDS: "5"'
+    if scheduler_interval not in content:
+        lease_setting = '      VOXPIPE_WORKFLOW_LEASE_SECONDS: "60"'
+        if content.count(lease_setting) != 1:
+            raise SystemExit("Pinned GHif E2E workflow-worker lease setting is ambiguous.")
+        content = content.replace(lease_setting, lease_setting + "\n" + scheduler_interval, 1)
+    replacements = (
+        ('      VOXPIPE_WORKFLOW_POLL_INTERVAL_SECONDS: "1"', '      VOXPIPE_WORKFLOW_POLL_INTERVAL_SECONDS: "5"'),
+        ("      GHIF_PROCESSING_POLL_INTERVAL: 1s", "      GHIF_PROCESSING_POLL_INTERVAL: 5s"),
+        ("      GHIF_PROCESSING_RETRY_BASE_DELAY: 1s", "      GHIF_PROCESSING_RETRY_BASE_DELAY: 5s"),
+        ("      GHIF_PROCESSING_RETRY_MAX_DELAY: 5s", "      GHIF_PROCESSING_RETRY_MAX_DELAY: 15s"),
+        ("      interval: 2s\n      timeout: 3s\n      retries: 30\n    restart: unless-stopped",
+         "      interval: 10s\n      timeout: 3s\n      retries: 30\n    restart: unless-stopped"),
+    )
+    for original, replacement in replacements:
+        if original in content:
+            if content.count(original) != 1:
+                raise SystemExit("Pinned GHif E2E polling configuration is ambiguous.")
+            content = content.replace(original, replacement, 1)
+        elif replacement not in content:
+            raise SystemExit("Pinned GHif E2E polling configuration changed; inspect upstream before patching.")
+    return content
+
+
 def configure_prebuilt_voxpipe_images(ghif_root: Path) -> dict[str, str]:
     source_sha = os.environ.get("VOXPIPE_SOURCE_SHA", "")
     expected = expected_prebuilt_voxpipe_images(source_sha)
@@ -95,7 +121,10 @@ def configure_prebuilt_voxpipe_images(ghif_root: Path) -> dict[str, str]:
                 raise SystemExit(f"Prebuilt VoxPipe service override is missing: {service}") from error
             if tuple(lines[index + 1:index + 3]) != required:
                 raise SystemExit(f"Prebuilt VoxPipe service override is inconsistent: {service}")
-        compose_path.write_text(configure_prebuilt_fault_proxy_image(content), encoding="utf-8")
+        compose_path.write_text(
+            configure_resource_aware_e2e_polling(configure_prebuilt_fault_proxy_image(content)),
+            encoding="utf-8",
+        )
         return expected
 
     if not lines or lines[0].strip() != "services:":
@@ -118,7 +147,7 @@ def configure_prebuilt_voxpipe_images(ghif_root: Path) -> dict[str, str]:
         else:
             lines.extend(["", header, *required])
     content = "\n".join(lines).rstrip() + "\n"
-    content = configure_prebuilt_fault_proxy_image(content)
+    content = configure_resource_aware_e2e_polling(configure_prebuilt_fault_proxy_image(content))
     compose_path.write_text(content, encoding="utf-8")
     for service, variable in _PREBUILT_VOXPIPE_IMAGE_ENV.items():
         if f"    image: ${{{variable}:?}}" not in content:
