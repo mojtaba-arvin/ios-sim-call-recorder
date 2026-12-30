@@ -368,6 +368,47 @@ final class GhifTelemetryQueueTests: XCTestCase {
         XCTAssertEqual(requestCount, 0)
     }
 
+    func testAPIClientRechecksConsentAfterActorHopBeforeTransportSend() async throws {
+        let event = try GhifTelemetryEvent(
+            sequence: 1,
+            eventType: .appOpened,
+            appVersion: "1.2.3",
+            properties: ["launch_source": "launcher"]
+        )
+        let batch = try GhifTelemetryBatch(events: [event])
+        let transport = CountingTelemetryTransport()
+        let tokenJSON = """
+        {
+          "access_token": "access-token-test",
+          "refresh_token": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+          "token_type": "Bearer",
+          "expires_at": "2035-01-01T00:00:00Z"
+        }
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let tokenSet = try decoder.decode(GhifTokenSet.self, from: Data(tokenJSON.utf8))
+        let api = try GhifMobileAPIClient(
+            baseURL: URL(string: "https://api.example.test")!,
+            transport: transport,
+            credentialStore: FixedTelemetryCredentialStore(
+                credentials: GhifStoredCredentials(tokenSet: tokenSet)
+            )
+        )
+        let permits = ConsentPermitSequence([true, false])
+
+        do {
+            _ = try await api.sendTelemetryBatch(batch, shouldSend: { permits.next() })
+            XCTFail("The API actor must recheck consent immediately before transport send.")
+        } catch is CancellationError {
+            // Expected: the initial permit is invalidated before transport starts.
+        }
+
+        let requestCount = await transport.requestCount()
+        XCTAssertEqual(permits.callCount, 2)
+        XCTAssertEqual(requestCount, 0)
+    }
+
     func testPreCancelledFlushDoesNotSendOrAcknowledgeTelemetry() async throws {
         let queue = try GhifTelemetryQueue(storageURL: try temporaryStore(), enabled: true)
         try await queue.bindAccount("account-a")
@@ -415,6 +456,28 @@ final class GhifTelemetryQueueTests: XCTestCase {
         XCTAssertEqual(requestCount, 0)
         let snapshot = await queue.snapshot()
         XCTAssertEqual(snapshot.pendingEventCount, 1)
+    }
+}
+
+private final class ConsentPermitSequence: @unchecked Sendable {
+    private let lock = NSLock()
+    private var values: [Bool]
+
+    init(_ values: [Bool]) {
+        self.values = values
+    }
+
+    var callCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return values.count
+    }
+
+    func next() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !values.isEmpty else { return false }
+        return values.removeFirst()
     }
 }
 
