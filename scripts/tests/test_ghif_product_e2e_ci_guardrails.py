@@ -135,7 +135,10 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertIn('"/start-processing"', bridge_script)
         self.assertIn("def do_POST", bridge_script)
         ui_test = (ROOT / "Apps/CallRecorderApp/UITests/GhifLocalProductE2ETests.swift").read_text(encoding="utf-8")
-        self.assertIn('request.httpMethod = "POST"', ui_test)
+        fixture_request = ui_test.split("private func loadLocalAuthFixture", 1)[1].split("private func startProcessingServices", 1)[0]
+        processing_request = ui_test.split("private func startProcessingServices", 1)[1].split("@MainActor", 1)[0]
+        self.assertIn('request.httpMethod = "GET"', fixture_request)
+        self.assertIn('request.httpMethod = "POST"', processing_request)
         self.assertIn("processing_lock", bridge_script)
         self.assertIn("processing_started", bridge_script)
         self.assertIn("start_processing_services", bridge_script)
