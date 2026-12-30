@@ -127,18 +127,15 @@ enum GhifTelemetryAppServices {
             self.activeFlushTask = nil
         }
 
-        guard let queueURL else {
-            telemetryQueue = nil
-            if enabled {
-                throw GhifTelemetryAppServiceError.storageUnavailable
-            }
-            return true
-        }
-
         let queue: GhifTelemetryQueue
         if let telemetryQueue {
             queue = telemetryQueue
         } else {
+            guard let queueURL else {
+                // Without either the live queue actor or its durable path, we
+                // cannot prove that opt-out purged every pending event.
+                throw GhifTelemetryAppServiceError.storageUnavailable
+            }
             queue = try GhifTelemetryQueue(storageURL: queueURL, enabled: true)
             // Publish the shared actor before the first await so a newer
             // consent transition serializes against the same on-disk queue.
