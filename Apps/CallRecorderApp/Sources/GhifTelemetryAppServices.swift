@@ -116,22 +116,16 @@ enum GhifTelemetryAppServices {
 
         if let activeFlushTask {
             await activeFlushTask.value
-            guard generation == consentGeneration else { return false }
+            guard consentGate.isCurrent(generation) else { return false }
             self.activeFlushTask = nil
         }
 
         guard let queueURL else {
             telemetryQueue = nil
-        if enabled {
-            // Persist opt-in and enable the send permit atomically relative to
-            // any newer opt-out transition.
-            guard consentGate.completeEnable(generation, enabling: {
-                UserDefaults.standard.set(true, forKey: optInKey)
-            }) else {
-                return false
+            if enabled {
+                throw GhifTelemetryAppServiceError.storageUnavailable
             }
-        }
-        return true
+            return true
         }
 
         let queue: GhifTelemetryQueue
@@ -155,10 +149,16 @@ enum GhifTelemetryAppServices {
             try await queue.unbindAccount(discardPendingEvents: true)
         }
 
-        guard generation == consentGeneration else { return false }
+        guard consentGate.isCurrent(generation) else { return false }
         telemetryQueue = nil
         if enabled {
-            UserDefaults.standard.set(true, forKey: optInKey)
+            // Persist opt-in and enable the send permit atomically relative to
+            // any newer opt-out transition.
+            guard consentGate.completeEnable(generation, enabling: {
+                UserDefaults.standard.set(true, forKey: optInKey)
+            }) else {
+                return false
+            }
         }
         return true
     }
