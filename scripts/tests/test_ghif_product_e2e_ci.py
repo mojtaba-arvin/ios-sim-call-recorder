@@ -671,10 +671,28 @@ class LocalOTPFixtureTests(unittest.TestCase):
             ghif_dir = Path(temporary) / "ghif"
             ghif_dir.mkdir()
             runner = Mock(return_value=subprocess.CompletedProcess([], 0, stdout="", stderr=""))
-            bridge.start_processing_services(ghif_dir, timeout_seconds=600, run_fn=runner)
+            with patch.dict(
+                bridge.os.environ,
+                {
+                    "PATH": "/usr/bin",
+                    "GHIF_LOCAL_OTP_BRIDGE_TOKEN": "must-not-propagate",
+                    "GHIF_LOCAL_PHONE": "+12025550123",
+                    "GHIF_API_IMAGE": "ghcr.io/example/ghif-api@sha256:abc",
+                    "GHIF_WORKER_IMAGE": "ghcr.io/example/ghif-worker@sha256:def",
+                    "VOXPIPE_API_IMAGE": "ghcr.io/example/voxpipe-api@sha256:123",
+                },
+                clear=True,
+            ):
+                bridge.start_processing_services(ghif_dir, timeout_seconds=600, run_fn=runner)
+            environment = runner.call_args.kwargs["env"]
             self.assertEqual(runner.call_args.args[0][-1], "processing")
             self.assertEqual(runner.call_args.kwargs["timeout"], 600)
-            self.assertEqual(runner.call_args.kwargs["env"]["GHIF_PRODUCT_CHECKOUT"], str(ghif_dir))
+            self.assertEqual(environment["GHIF_PRODUCT_CHECKOUT"], str(ghif_dir))
+            self.assertEqual(environment["GHIF_PRODUCT_E2E"], "1")
+            self.assertEqual(environment["GHIF_PRODUCT_PROCESSING_TIMEOUT_SECONDS"], "600")
+            self.assertEqual(environment["GHIF_API_IMAGE"], "ghcr.io/example/ghif-api@sha256:abc")
+            self.assertNotIn("GHIF_LOCAL_OTP_BRIDGE_TOKEN", environment)
+            self.assertNotIn("GHIF_LOCAL_PHONE", environment)
 
     def test_fixture_is_written_with_private_permissions(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
