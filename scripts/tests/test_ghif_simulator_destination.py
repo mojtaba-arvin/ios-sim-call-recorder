@@ -185,6 +185,15 @@ class SimulatorDestinationTests(unittest.TestCase):
         )
         self.assertIn("test-without-building", run_script)
 
+    def test_simulator_boot_timeout_diagnostics_decode_bytes_safely(self):
+        repository_root = Path(__file__).resolve().parents[2]
+        run_script = (repository_root / "scripts/ios/run_ghif_product_e2e.sh").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("isinstance(captured, bytes)", run_script)
+        self.assertIn('captured.decode("utf-8", errors="replace")', run_script)
+        self.assertIn("subprocess.TimeoutExpired", run_script)
+
     def test_product_e2e_shell_scripts_pass_bash_syntax_check(self):
         repository_root = Path(__file__).resolve().parents[2]
         for relative_path in (
