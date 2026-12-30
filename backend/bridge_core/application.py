@@ -72,6 +72,7 @@ def validate_outbox_command_payload(
             or not participant_ref
             or participant_ref != participant_ref.strip()
             or any(character.isspace() for character in participant_ref)
+            or any(character in "/?#" for character in participant_ref)
             or len(participant_ref) > 128
         ):
             raise OutboxPayloadValidationError(
