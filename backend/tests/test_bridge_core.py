@@ -270,7 +270,7 @@ class BridgeCoreTests(unittest.TestCase):
         payload["metadata"] = {"notes": "phone +15555550123"}
         self.assertEqual(dict(command.payload), {"participant_ref": "participant-a"})
         with self.assertRaises(TypeError):
-            command.payload["metadata"] = {"notes": "phone +15555550123"}
+            command.payload["metadata"] = {"notes": "phone +15555550123"}  # type: ignore[index]
 
     def test_outbox_payload_uses_command_allowlist_and_rejects_nested_pii(self):
         unsafe_payloads = (
