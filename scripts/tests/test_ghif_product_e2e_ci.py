@@ -369,14 +369,54 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
                 with patch.object(backend.subprocess, "Popen", return_value=process):
                     self.assertEqual(backend.main(), 7)
 
-    def test_startup_waits_for_each_critical_service_healthcheck(self) -> None:
+    def test_startup_waits_for_healthy_and_successfully_completed_core_services(self) -> None:
         product_dev = Mock()
         product_dev.compose.return_value.stdout = "container-id"
-        result = subprocess.CompletedProcess(["docker", "inspect"], 0, stdout="running healthy", stderr="")
-        with patch.object(starter.subprocess, "run", return_value=result) as inspect_mock:
+        results = [
+            subprocess.CompletedProcess(["docker", "inspect"], 0, stdout="running healthy", stderr=""),
+            subprocess.CompletedProcess(["docker", "inspect"], 0, stdout="running healthy", stderr=""),
+            subprocess.CompletedProcess(["docker", "inspect"], 0, stdout="exited 0", stderr=""),
+        ]
+        with patch.object(starter.subprocess, "run", side_effect=results) as inspect_mock:
             starter.wait_for_compose_health(product_dev, timeout_seconds=30)
-        self.assertEqual(product_dev.compose.call_count, len(starter._REQUIRED_HEALTHY_SERVICES))
-        self.assertEqual(inspect_mock.call_count, len(starter._REQUIRED_HEALTHY_SERVICES))
+        expected = len(starter._CORE_HEALTHY_SERVICES) + len(starter._CORE_COMPLETED_SERVICES)
+        self.assertEqual(product_dev.compose.call_count, expected)
+        self.assertEqual(inspect_mock.call_count, expected)
+
+    def test_core_backend_starts_only_api_database_and_minio(self) -> None:
+        product_dev = Mock()
+        product_dev.read_environment_file.return_value = {"VOXPIPE_TENANT_ID": "voxpipe-tenant"}
+        product_dev.provision_test_identity.return_value = ("ghif-account", "device", "token")
+        with patch.object(starter, "wait_for_compose_health") as wait:
+            starter.start_core_services(product_dev)
+        product_dev.compose.assert_called_once_with(
+            "up", "--detach", "--no-build",
+            "ghif-api", "ghif-postgres", "ghif-minio-ready",
+            timeout_seconds=600,
+        )
+        wait.assert_called_once_with(
+            product_dev,
+            timeout_seconds=240,
+            healthy_services=starter._CORE_HEALTHY_SERVICES,
+            completed_services=starter._CORE_COMPLETED_SERVICES,
+        )
+        product_dev.wait_for_api.assert_called_once_with(timeout_seconds=30)
+        product_dev.provision_test_identity.assert_called_once_with()
+
+    def test_processing_backend_starts_only_the_ghif_worker_dependency_graph(self) -> None:
+        product_dev = Mock()
+        with patch.object(starter, "wait_for_compose_health") as wait:
+            starter.start_processing_services(product_dev, timeout_seconds=600)
+        product_dev.compose.assert_called_once_with(
+            "up", "--detach", "--no-build", "ghif-worker",
+            timeout_seconds=300,
+        )
+        wait.assert_called_once_with(
+            product_dev,
+            timeout_seconds=300,
+            healthy_services=starter._PROCESSING_HEALTHY_SERVICES,
+            completed_services=starter._PROCESSING_COMPLETED_SERVICES,
+        )
 
     def test_pinned_compose_overlay_gets_idempotent_per_service_gha_caches(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
