@@ -151,10 +151,11 @@ def run(command, timeout):
         result = subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False)
     except subprocess.TimeoutExpired as exc:
         print(f"Command timed out after {timeout}s: {' '.join(command)}", file=sys.stderr)
-        if exc.stdout:
-            print(exc.stdout, file=sys.stderr, end="" if exc.stdout.endswith("\n") else "\n")
-        if exc.stderr:
-            print(exc.stderr, file=sys.stderr, end="" if exc.stderr.endswith("\n") else "\n")
+        for captured in (exc.stdout, exc.stderr):
+            if captured:
+                if isinstance(captured, bytes):
+                    captured = captured.decode("utf-8", errors="replace")
+                print(captured, file=sys.stderr, end="" if captured.endswith("\n") else "\n")
         raise SystemExit(124)
     if result.stdout:
         print(result.stdout, end="" if result.stdout.endswith("\n") else "\n")
