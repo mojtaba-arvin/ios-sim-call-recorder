@@ -122,36 +122,12 @@ class OTPBridgeHandler(BaseHTTPRequestHandler):
         if self.path == "/healthz":
             self._send_json(200, {"status": "ok"})
             return
-        if self.path not in {"/fixture", "/start-processing"}:
+        if self.path != "/fixture":
             self._send_json(404, {"error": "not_found"})
             return
         if not self._authorized():
             self._send_json(401, {"error": "unauthorized"})
             return
-
-        if self.path == "/start-processing":
-            if self.server.fixture is None:
-                self._send_json(409, {"error": "otp_fixture_required"})
-                return
-            try:
-                with self.server.processing_lock:
-                    if not self.server.processing_started:
-                        self.server.start_processing_fn(
-                            self.server.ghif_dir,
-                            timeout_seconds=self.server.processing_timeout_seconds,
-                        )
-                        self.server.processing_started = True
-            except (SystemExit, OSError, ValueError, subprocess.SubprocessError) as error:
-                print(
-                    f"Deferred processing service startup failed ({type(error).__name__}).",
-                    file=sys.stderr,
-                    flush=True,
-                )
-                self._send_json(503, {"error": "processing_unavailable"})
-                return
-            self._send_json(200, {"status": "ready"})
-            return
-
         try:
             with self.server.fixture_lock:
                 if self.server.fixture is None:
@@ -170,6 +146,34 @@ class OTPBridgeHandler(BaseHTTPRequestHandler):
             self._send_json(503, {"error": "fixture_unavailable"})
             return
         self._send_json(200, fixture)
+
+    def do_POST(self) -> None:
+        if self.path != "/start-processing":
+            self._send_json(404, {"error": "not_found"})
+            return
+        if not self._authorized():
+            self._send_json(401, {"error": "unauthorized"})
+            return
+        if self.server.fixture is None:
+            self._send_json(409, {"error": "otp_fixture_required"})
+            return
+        try:
+            with self.server.processing_lock:
+                if not self.server.processing_started:
+                    self.server.start_processing_fn(
+                        self.server.ghif_dir,
+                        timeout_seconds=self.server.processing_timeout_seconds,
+                    )
+                    self.server.processing_started = True
+        except (SystemExit, OSError, ValueError, subprocess.SubprocessError) as error:
+            print(
+                f"Deferred processing service startup failed ({type(error).__name__}).",
+                file=sys.stderr,
+                flush=True,
+            )
+            self._send_json(503, {"error": "processing_unavailable"})
+            return
+        self._send_json(200, {"status": "ready"})
 
     def log_message(self, format: str, *args: object) -> None:
         # Never log request headers, fixture values, or bearer tokens.
