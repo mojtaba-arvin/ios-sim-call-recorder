@@ -73,6 +73,12 @@ def configure_prebuilt_fault_proxy_image(content: str) -> str:
 
 def configure_resource_aware_e2e_polling(content: str) -> str:
     """Avoid aggressive background polling while a native Simulator shares the host."""
+    scheduler_interval = '      VOXPIPE_WORKFLOW_SCHEDULER_INTERVAL_SECONDS: "5"'
+    if scheduler_interval not in content:
+        lease_setting = '      VOXPIPE_WORKFLOW_LEASE_SECONDS: "60"'
+        if content.count(lease_setting) != 1:
+            raise SystemExit("Pinned GHif E2E workflow-worker lease setting is ambiguous.")
+        content = content.replace(lease_setting, lease_setting + "\\n" + scheduler_interval, 1)
     replacements = (
         ('      VOXPIPE_WORKFLOW_POLL_INTERVAL_SECONDS: "1"', '      VOXPIPE_WORKFLOW_POLL_INTERVAL_SECONDS: "5"'),
         ("      GHIF_PROCESSING_POLL_INTERVAL: 1s", "      GHIF_PROCESSING_POLL_INTERVAL: 5s"),
