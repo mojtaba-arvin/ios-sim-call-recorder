@@ -468,7 +468,11 @@ struct GhifAccountSettingsView: View {
             return
         }
         isWorking = true
-        defer { isWorking = false }
+        defer {
+            if GhifTelemetryAppServices.isCurrentConsentTransition(generation) {
+                isWorking = false
+            }
+        }
         do {
             let applied = try await GhifTelemetryAppServices.completeConsentTransition(
                 enabled,

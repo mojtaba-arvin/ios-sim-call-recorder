@@ -95,8 +95,9 @@ enum GhifTelemetryAppServices {
     @discardableResult
     static func beginConsentTransition(_: Bool) -> UInt64 {
         let generation = consentGate.beginTransition {
-            // Disable the persisted preference inside the same critical section
-            // that invalidates any stale pre-send consent permit.
+            // Close the synchronous send fence first, then persist false before
+            // returning to the UI; MainActor serialization prevents another consent
+            // transition from interleaving with this preference update.
             UserDefaults.standard.set(false, forKey: optInKey)
         }
         flushGeneration &+= 1
