@@ -48,6 +48,18 @@ final class GhifTelemetryAppLifecycleTests: XCTestCase {
         ))
     }
 
+    func testConsentGateRestoresPreviouslyPersistedExplicitOptIn() {
+        let gate = GhifTelemetryConsentGate(enabled: true)
+        let generation = gate.currentGeneration()
+        XCTAssertTrue(gate.isCurrentAndEnabled(generation))
+    }
+
+    func testConsentGateDefaultsToDisabled() {
+        let gate = GhifTelemetryConsentGate()
+        let generation = gate.currentGeneration()
+        XCTAssertFalse(gate.isCurrentAndEnabled(generation))
+    }
+
     @MainActor
     func testConsentGateInvalidatesAStalePreSendPermit() {
         let gate = GhifTelemetryConsentGate()

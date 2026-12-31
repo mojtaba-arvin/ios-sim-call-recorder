@@ -11,7 +11,11 @@ enum GhifTelemetryAppServiceError: Error {
 final class GhifTelemetryConsentGate: @unchecked Sendable {
     private let lock = NSLock()
     private var generation: UInt64 = 0
-    private var enabled = false
+    private var enabled: Bool
+
+    init(enabled: Bool = false) {
+        self.enabled = enabled
+    }
 
     @MainActor
     func beginTransition(disabling: () -> Void) -> UInt64 {
@@ -66,7 +70,11 @@ enum GhifTelemetryAppServices {
     private static var didEnqueueLaunchEvent = false
     private static var telemetryQueue: GhifTelemetryQueue?
     private static var activeFlushTask: Task<Void, Never>?
-    private static let consentGate = GhifTelemetryConsentGate()
+    // Restore only the previously persisted explicit opt-in. A completed opt-out
+    // persists false before queue cleanup, so a crash cannot reopen the send fence.
+    private static let consentGate = GhifTelemetryConsentGate(
+        enabled: UserDefaults.standard.bool(forKey: optInKey)
+    )
     private static var flushGeneration: UInt64 = 0
 
     static let apiClient: GhifMobileAPIClient? = {
