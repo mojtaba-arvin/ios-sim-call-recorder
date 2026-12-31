@@ -24,17 +24,23 @@ public actor GhifTelemetrySyncCoordinator {
 
     /// Sends at most one bounded batch. Events are removed only after the server
     /// acknowledges every exact event ID as accepted or duplicate.
-    public func flushOneBatch() async throws -> GhifTelemetrySyncOutcome {
+    public func flushOneBatch(
+        shouldSend: @escaping @Sendable () -> Bool = { true }
+    ) async throws -> GhifTelemetrySyncOutcome {
         try Task.checkCancellation()
         guard let batch = try await queue.nextBatch(for: accountBinding) else {
             return .noPendingEvents
         }
-        // Opt-out cancels the app-owned flush task. Recheck after the actor
-        // hop so cancellation while selecting a batch cannot start a new send.
+        // Opt-out cancels the app-owned flush task. Recheck cancellation and
+        // the synchronous consent fence after the queue actor hop, before send.
         try Task.checkCancellation()
+        guard shouldSend() else { throw CancellationError() }
 
         do {
-            let receipt = try await apiClient.sendTelemetryBatch(batch)
+            let receipt = try await apiClient.sendTelemetryBatch(
+                batch,
+                shouldSend: shouldSend
+            )
             let eventIDs = Set(batch.events.map(\.eventID))
             try await queue.acknowledge(eventIDs: eventIDs, for: accountBinding)
             return .acknowledged(

@@ -218,20 +218,86 @@ class BridgeCoreTests(unittest.TestCase):
             SessionState.AWAITING_USER_ACTION,
         )
 
-    def test_outbox_payload_rejects_sensitive_fields_and_telephony_aliases(self):
-        forbidden_keys = (
-            "phone_number", "from", "to", "source", "destination", "caller",
-            "callee", "number", "from_number", "to_number",
-            "destination_number", "e164", "telephone",
+    def test_outbox_payload_accepts_only_supported_command_contracts(self):
+        OutboxCommand(
+            command_type="consent.request",
+            idempotency_key="consent-request-allowed",
+            session_id="session-opaque-1",
+            provider="test-provider",
+            payload={"participant_ref": "participant-a"},
         )
-        for key in forbidden_keys:
-            with self.subTest(key=key), self.assertRaises(ValueError):
+        OutboxCommand(
+            command_type="conference.create",
+            idempotency_key="conference-create-allowed",
+            session_id="session-opaque-1",
+            provider="test-provider",
+            payload={"participant_ref": "participant-a", "recording_mode": "from_start"},
+        )
+        OutboxCommand(
+            command_type="conference.close",
+            idempotency_key="conference-close-allowed",
+            session_id="session-opaque-1",
+            provider="test-provider",
+            payload={},
+        )
+        with self.assertRaises(ValueError):
+            OutboxCommand(
+                command_type="conference.create",
+                idempotency_key="conference-create-missing-required",
+                session_id="session-opaque-1",
+                provider="test-provider",
+                payload={"participant_ref": "participant-a"},
+            )
+        with self.assertRaises(ValueError):
+            OutboxCommand(
+                command_type="recording.start",
+                idempotency_key="unsupported-recording-command",
+                session_id="session-opaque-1",
+                provider="test-provider",
+                payload={"session_id": "session-opaque-1"},
+            )
+
+    def test_outbox_payload_is_frozen_after_validation(self):
+        payload = {"participant_ref": "participant-a"}
+        command = OutboxCommand(
+            command_type="consent.request",
+            idempotency_key="consent-request-immutable",
+            session_id="session-opaque-1",
+            provider="test-provider",
+            payload=payload,
+        )
+
+        payload["metadata"] = {"notes": "phone +15555550123"}
+        self.assertEqual(dict(command.payload), {"participant_ref": "participant-a"})
+        with self.assertRaises(TypeError):
+            command.payload["metadata"] = {"notes": "phone +15555550123"}  # type: ignore[index]
+
+    def test_outbox_payload_uses_command_allowlist_and_rejects_nested_pii(self):
+        unsafe_payloads = (
+            {
+                "participant_ref": "participant-a",
+                "recording_mode": "from_start",
+                "metadata": {"contact": "+15555550123"},
+            },
+            {
+                "participant_ref": "participant-a",
+                "recording_mode": "from_start",
+                "context": [{"description": "recording URL https://media.example.test/private"}],
+            },
+            {
+                "participant_ref": "participant-a",
+                "recording_mode": "from_start",
+                "notes": "participant phone and transcript",
+            },
+        )
+        for index, payload in enumerate(unsafe_payloads):
+            with self.subTest(index=index), self.assertRaises(ValueError):
                 OutboxCommand(
                     command_type="conference.create",
-                    idempotency_key=f"unsafe-{key}",
+                    idempotency_key=f"unsafe-payload-{index}",
                     session_id="session-opaque-1",
                     provider="test-provider",
-                    payload={"nested": [{"metadata": {key: "+15555550123"}}]},
+                    payload=payload,
                 )
 
     def test_decoder_receives_the_exact_verified_request(self):

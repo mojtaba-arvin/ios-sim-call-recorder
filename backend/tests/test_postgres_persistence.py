@@ -45,9 +45,8 @@ class PostgresPersistenceTests(unittest.TestCase):
         self.repo.create_session(self.session)
 
     def command(self, key=None):
-        return OutboxCommand("recording.start", key or f"recording-start:{uuid4()}",
-                             self.session.session_id, "twilio", "account-test",
-                             {"session_id": self.session.session_id})
+        return OutboxCommand("conference.close", key or f"conference-close:{uuid4()}",
+                             self.session.session_id, "twilio", "account-test", {})
 
     def test_concurrent_session_creation_with_same_key_persists_one_session(self):
         barrier = threading.Barrier(8)
@@ -234,7 +233,7 @@ class PostgresPersistenceTests(unittest.TestCase):
         self.assertEqual(evidence.evidence_digest, "sha256:consent-evidence")
 
     def test_event_receipt_session_and_outbox_commit_atomically(self):
-        command = self.command("recording-start:atomic")
+        command = self.command("conference-close:atomic")
         updated = self.session.transition(SessionState.BRIDGE_LEG_RINGING)
         self.assertTrue(self.repo.apply_event_once(
             "twilio", "event-atomic", self.session.session_id,
@@ -260,9 +259,9 @@ class PostgresPersistenceTests(unittest.TestCase):
     def test_outbox_insert_failure_rolls_back_receipt_and_session_update(self):
         updated = self.session.transition(SessionState.BRIDGE_LEG_RINGING)
         wrong_session_command = OutboxCommand(
-            command_type="recording.start", idempotency_key="wrong-session-command",
+            command_type="conference.close", idempotency_key="wrong-session-command",
             session_id="another-session", provider="twilio", provider_account_id="account-test",
-            payload={"session_id": "another-session"},
+            payload={},
         )
         with self.assertRaises(ValueError):
             self.repo.apply_event_once(
@@ -303,10 +302,10 @@ class PostgresPersistenceTests(unittest.TestCase):
         original = self.command("same-command-key")
         self.assertTrue(self.repo.enqueue_command(original))
         conflicting = OutboxCommand(
-            command_type="recording.stop", idempotency_key=original.idempotency_key,
+            command_type="consent.cancel", idempotency_key=original.idempotency_key,
             session_id=original.session_id, provider=original.provider,
             provider_account_id=original.provider_account_id,
-            payload={"session_id": original.session_id},
+            payload={"participant_ref": "participant-a"},
         )
         with self.assertRaises(CommandIdentityConflict):
             self.repo.enqueue_command(conflicting)
