@@ -5,14 +5,22 @@ import XCTest
 private final class ConsentPermitSequence: @unchecked Sendable {
     private let lock = NSLock()
     private var remainingAllowedChecks: Int
+    private var calls = 0
 
     init(allowing allowedChecks: Int) {
         remainingAllowedChecks = allowedChecks
     }
 
+    var callCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return calls
+    }
+
     func next() -> Bool {
         lock.lock()
         defer { lock.unlock() }
+        calls += 1
         guard remainingAllowedChecks > 0 else { return false }
         remainingAllowedChecks -= 1
         return true
@@ -459,7 +467,7 @@ final class GhifTelemetryQueueTests: XCTestCase {
                 credentials: GhifStoredCredentials(tokenSet: tokenSet)
             )
         )
-        let permits = ConsentPermitSequence([true, false])
+        let permits = ConsentPermitSequence(allowing: 1)
 
         do {
             _ = try await api.sendTelemetryBatch(batch, shouldSend: { permits.next() })
@@ -523,29 +531,6 @@ final class GhifTelemetryQueueTests: XCTestCase {
     }
 }
 
-private final class ConsentPermitSequence: @unchecked Sendable {
-    private let lock = NSLock()
-    private var values: [Bool]
-    private var calls = 0
-
-    init(_ values: [Bool]) {
-        self.values = values
-    }
-
-    var callCount: Int {
-        lock.lock()
-        defer { lock.unlock() }
-        return calls
-    }
-
-    func next() -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        calls += 1
-        guard !values.isEmpty else { return false }
-        return values.removeFirst()
-    }
-}
 
 private struct FixedTelemetryCredentialStore: GhifCredentialStore {
     let credentials: GhifStoredCredentials
