@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 from uuid import UUID, uuid4
+from .application import EventApplication, OutboxCommand
+from .domain import BridgeSession, ConsentEvidence, InvalidTransition, SessionState
 
 PAYLOAD_REDACTING_ERROR_CODES = frozenset({
     "outbox_payload_invalid",
@@ -14,8 +16,6 @@ PAYLOAD_REDACTING_ERROR_CODES = frozenset({
     "conference_recording_mode_invalid",
     "provider_command_unsupported",
 })
-from .application import EventApplication, OutboxCommand
-from .domain import BridgeSession, ConsentEvidence, InvalidTransition, SessionState
 
 class EventIdentityConflict(ValueError):
     """A provider reused an event ID for a different session."""
