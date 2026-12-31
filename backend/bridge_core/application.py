@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Mapping
 from uuid import UUID, uuid4
-from .domain import BridgeSession
+from .domain import BridgeSession, InvalidParticipant, validate_opaque_participant_ref
 
 _COMMAND_PAYLOAD_FIELDS = {
     "consent.request": frozenset({"participant_ref"}),
@@ -68,19 +68,13 @@ def validate_outbox_command_payload(
         )
 
     if "participant_ref" in payload:
-        participant_ref = payload["participant_ref"]
-        if (
-            not isinstance(participant_ref, str)
-            or not participant_ref
-            or participant_ref != participant_ref.strip()
-            or any(character.isspace() for character in participant_ref)
-            or any(character in "/?#" for character in participant_ref)
-            or len(participant_ref) > 128
-        ):
+        try:
+            validate_opaque_participant_ref(payload["participant_ref"])
+        except InvalidParticipant:
             raise OutboxPayloadValidationError(
                 "participant_reference_invalid",
                 "participant reference is invalid",
-            )
+            ) from None
 
     if command_type == "conference.create" and payload.get("recording_mode") != "from_start":
         raise OutboxPayloadValidationError(

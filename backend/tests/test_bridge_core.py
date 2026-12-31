@@ -300,6 +300,15 @@ class BridgeCoreTests(unittest.TestCase):
                     payload=payload,
                 )
 
+    def test_opaque_participant_refs_reject_phone_numbers(self):
+        for participant_ref in (
+            "+15555550123", "555-555-5555", "participant-15555550123", "participant-1234567",
+        ):
+            with self.subTest(participant_ref=participant_ref), self.assertRaises(InvalidParticipant):
+                BridgeSession._require_ref(participant_ref)
+        BridgeSession._require_ref("participant-opaque-1")
+        BridgeSession._require_ref("550e8400-e29b-41d4-a716-446655440000")
+
     def test_decoder_receives_the_exact_verified_request(self):
         event = self.event("same-request", EventType.BRIDGE_RINGING)
         request = SignedWebhookRequest(

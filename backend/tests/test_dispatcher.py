@@ -286,7 +286,11 @@ class DispatcherTests(unittest.TestCase):
         self.assertEqual(repo.terminals, [True])
 
     def test_invalid_participant_reference_is_dead_lettered_before_provider_io(self):
-        invalid_references = (None, "", "   ", "participant ref", "participant/ref", "participant?ref", "participant#ref", "x" * 129)
+        invalid_references = (
+            None, "", "   ", "participant ref", "participant/ref", "participant?ref",
+            "participant#ref", "x" * 129, "+15555550123", "555-555-5555",
+            "participant-15555550123", "participant-1234567",
+        )
         for participant_ref in invalid_references:
             with self.subTest(participant_ref=participant_ref):
                 command = leased_command(
