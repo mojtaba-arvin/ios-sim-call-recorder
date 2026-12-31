@@ -122,7 +122,7 @@ final class GhifTelemetryAppLifecycleTests: XCTestCase {
     #if os(iOS)
     func testTelemetryQueueStorageIsProtectedAndExcludedFromBackup() async throws {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("GhifTelemetryProtection-\\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("GhifTelemetryProtection-\(UUID().uuidString)", isDirectory: true)
         let storageURL = root.appendingPathComponent("GhifTelemetry", isDirectory: true)
             .appendingPathComponent("queue.json")
         let queue = try GhifTelemetryQueue(storageURL: storageURL, enabled: true)

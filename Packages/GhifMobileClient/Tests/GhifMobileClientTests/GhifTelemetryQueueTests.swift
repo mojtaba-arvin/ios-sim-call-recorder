@@ -2,6 +2,23 @@ import Foundation
 import XCTest
 @testable import GhifMobileClient
 
+private final class ConsentPermitSequence: @unchecked Sendable {
+    private let lock = NSLock()
+    private var remainingAllowedChecks: Int
+
+    init(allowing allowedChecks: Int) {
+        remainingAllowedChecks = allowedChecks
+    }
+
+    func next() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard remainingAllowedChecks > 0 else { return false }
+        remainingAllowedChecks -= 1
+        return true
+    }
+}
+
 final class GhifTelemetryQueueTests: XCTestCase {
     private func temporaryStore() throws -> URL {
         let directory = FileManager.default.temporaryDirectory
@@ -325,6 +342,53 @@ final class GhifTelemetryQueueTests: XCTestCase {
 
         let requestCount = await transport.requestCount()
         XCTAssertEqual(requestCount, 0)
+        let snapshot = await queue.snapshot()
+        XCTAssertEqual(snapshot.pendingEventCount, 1)
+    }
+
+    func testConsentRevocationAfterTransportResponseDoesNotAcknowledgeTelemetry() async throws {
+        let queue = try GhifTelemetryQueue(storageURL: try temporaryStore(), enabled: true)
+        try await queue.bindAccount("account-a")
+        _ = try await enqueueAppOpen(queue)
+
+        let tokenJSON = """
+        {
+          "access_token": "access-token-test",
+          "refresh_token": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+          "token_type": "Bearer",
+          "expires_at": "2035-01-01T00:00:00Z"
+        }
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let tokenSet = try decoder.decode(GhifTokenSet.self, from: Data(tokenJSON.utf8))
+        let transport = CountingTelemetryTransport()
+        let api = try GhifMobileAPIClient(
+            baseURL: URL(string: "https://api.example.test")!,
+            transport: transport,
+            credentialStore: FixedTelemetryCredentialStore(
+                credentials: GhifStoredCredentials(tokenSet: tokenSet)
+            )
+        )
+        let coordinator = GhifTelemetrySyncCoordinator(
+            queue: queue,
+            apiClient: api,
+            accountBinding: "account-a"
+        )
+        // The coordinator, API client and transport boundary each observe the
+        // permit before send; the fourth check simulates revocation after the
+        // transport response but before the local queue acknowledgement.
+        let permits = ConsentPermitSequence(allowing: 3)
+
+        do {
+            _ = try await coordinator.flushOneBatch(shouldSend: { permits.next() })
+            XCTFail("A revoked consent permit must prevent acknowledgement.")
+        } catch is CancellationError {
+            // Expected: the request was already in flight, but the batch stays unacknowledged.
+        }
+
+        let requestCount = await transport.requestCount()
+        XCTAssertEqual(requestCount, 1)
         let snapshot = await queue.snapshot()
         XCTAssertEqual(snapshot.pendingEventCount, 1)
     }

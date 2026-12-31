@@ -41,6 +41,11 @@ public actor GhifTelemetrySyncCoordinator {
                 batch,
                 shouldSend: shouldSend
             )
+            // A revocation may race an already-started request. Never acknowledge
+            // the batch after the consent generation has changed; opt-out cleanup
+            // will discard it once this task has exited.
+            try Task.checkCancellation()
+            guard shouldSend() else { throw CancellationError() }
             let eventIDs = Set(batch.events.map(\.eventID))
             try await queue.acknowledge(eventIDs: eventIDs, for: accountBinding)
             return .acknowledged(
