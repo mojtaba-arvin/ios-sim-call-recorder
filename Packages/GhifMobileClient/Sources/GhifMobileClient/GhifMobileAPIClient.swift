@@ -325,6 +325,10 @@ public actor GhifMobileAPIClient {
             body: try encode(batch),
             beforeSend: shouldSend
         )
+        // A revocation can race a request that was already on the wire. Do not
+        // return an acknowledgement receipt after the consent fence has closed.
+        try Task.checkCancellation()
+        guard shouldSend() else { throw CancellationError() }
         try requireStatus(response, expected: 200)
         let receipt = try decode(GhifTelemetryBatchReceipt.self, from: response.body)
         try receipt.validate(acknowledges: batch)
