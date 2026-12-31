@@ -7,6 +7,13 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 from uuid import UUID, uuid4
+
+PAYLOAD_REDACTING_ERROR_CODES = frozenset({
+    "outbox_payload_invalid",
+    "participant_reference_invalid",
+    "conference_recording_mode_invalid",
+    "provider_command_unsupported",
+})
 from .application import EventApplication, OutboxCommand
 from .domain import BridgeSession, ConsentEvidence, InvalidTransition, SessionState
 
@@ -544,12 +551,20 @@ class PostgresBridgeRepository:
                 cur.execute(
                     """UPDATE outbox_commands
                     SET status = CASE WHEN %s OR attempts >= max_attempts THEN 'dead' ELSE 'pending' END,
+                    payload = CASE WHEN %s THEN '{}'::jsonb ELSE payload END,
                     available_at = now() + (%s * interval '1 second'), last_error_code = %s,
                     lease_owner = NULL, lease_token = NULL, lease_expires_at = NULL
                     WHERE command_id = %s AND status = 'leased' AND lease_token = %s
                       AND lease_expires_at > now()
                     RETURNING status""",
-                    (terminal, retry_delay_seconds, error_code, command_id, lease_token))
+                    (
+                        terminal,
+                        error_code in PAYLOAD_REDACTING_ERROR_CODES,
+                        retry_delay_seconds,
+                        error_code,
+                        command_id,
+                        lease_token,
+                    ))
                 row = cur.fetchone()
                 if row is None:
                     raise LeaseLost("outbox lease is no longer owned by this worker")

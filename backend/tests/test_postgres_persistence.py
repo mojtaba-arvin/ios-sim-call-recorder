@@ -97,6 +97,36 @@ class PostgresPersistenceTests(unittest.TestCase):
         self.assertIsNone(self.repo.get_session(second.session_id, tenant_id="tenant-idempotency"))
 
 
+    def test_invalid_outbox_payload_is_redacted_when_dead_lettered(self):
+        command = OutboxCommand(
+            "participant.add", "outbox-redact-invalid-payload",
+            self.session.session_id, "twilio", "account-test",
+            {"participant_ref": "participant-a"},
+        )
+        self.assertTrue(self.repo.enqueue_command(command))
+        with self.connect() as conn:
+            conn.execute(
+                "UPDATE outbox_commands SET payload=%s::jsonb WHERE command_id=%s",
+                ('{"participant_ref":"+15555550123"}', command.command_id),
+            )
+
+        leased = self.repo.claim_outbox(worker_id="payload-redaction-worker", limit=1)
+        self.assertEqual(len(leased), 1)
+        self.repo.fail_outbox(
+            leased[0].command_id,
+            leased[0].lease_token,
+            error_code="participant_reference_invalid",
+            retry_delay_seconds=86_400,
+            terminal=True,
+        )
+        with self.connect() as conn:
+            payload, status = conn.execute(
+                "SELECT payload, status FROM outbox_commands WHERE command_id=%s",
+                (command.command_id,),
+            ).fetchone()
+        self.assertEqual(payload, {})
+        self.assertEqual(status, "dead")
+
     def test_outbox_health_reports_pending_leased_and_dead_aggregates(self):
         command = self.command("outbox-health-test")
         self.assertTrue(self.repo.enqueue_command(command))

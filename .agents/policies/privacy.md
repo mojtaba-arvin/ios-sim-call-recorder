@@ -7,6 +7,7 @@
 - Make export and external transfer user initiated and visible.
 - Never place recordings, tokens, phone numbers or personal conversation content in source control, CI artifacts, ordinary logs or public issue comments.
 - Treat participant_ref as an opaque identifier, not a free-form label: enforce a bounded ASCII identifier grammar, allow canonical UUIDs, and reject phone-shaped numeric values at API, webhook and outbox boundaries before provider metadata is created.
+- When persisted outbox validation fails, clear the rejected payload before dead-lettering; retain only the bounded error code and operational metadata.
 - Consent must be represented by verifiable evidence from a trusted component; a caller-controlled non-empty string or boolean is not proof.
 - A failed or ambiguous consent check must fail closed.
 - Retention defaults to user control; deletion behavior and recovery implications must be documented.
