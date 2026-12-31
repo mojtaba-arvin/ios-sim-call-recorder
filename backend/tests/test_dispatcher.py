@@ -97,7 +97,9 @@ def leased_command(*, participant_ref=_DEFAULT_PARTICIPANT, command_type="confer
             }
             else None
         )
-    if participant_ref is not None:
+    if participant_ref is not None or command_type in {
+        "consent.request", "consent.cancel", "conference.create", "participant.add"
+    }:
         payload["participant_ref"] = participant_ref
     if command_type == "conference.create":
         payload["recording_mode"] = "from_start"
@@ -365,9 +367,10 @@ class DispatcherTests(unittest.TestCase):
             session_id=command.session_id,
             provider=command.provider,
             provider_account_id=command.provider_account_id,
-            payload={"session_id": command.session_id,
-                     "participant_ref": "participant-opaque-1",
-                     "recording_mode": "after_join"},
+            payload={
+                "participant_ref": "participant-opaque-1",
+                "recording_mode": "after_join",
+            },
             attempts=command.attempts,
             lease_token=command.lease_token,
             lease_owner=command.lease_owner,
