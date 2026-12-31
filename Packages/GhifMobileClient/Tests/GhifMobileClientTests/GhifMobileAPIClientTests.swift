@@ -1107,7 +1107,7 @@ final class GhifMobileAPIClientTests: XCTestCase {
         let store = MemoryGhifCredentialStore(try credentials())
         let api = try client(transport: transport, store: store)
 
-        let result = try await api.sendTelemetryBatch(batch)
+        let result = try await api.sendTelemetryBatch(batch, shouldSend: { true })
         XCTAssertEqual(result.acceptedCount, 1)
         XCTAssertEqual(result.duplicateCount, 0)
 
@@ -1145,7 +1145,7 @@ final class GhifMobileAPIClientTests: XCTestCase {
         let api = try client(transport: transport, store: MemoryGhifCredentialStore(try credentials()))
 
         do {
-            _ = try await api.sendTelemetryBatch(batch)
+            _ = try await api.sendTelemetryBatch(batch, shouldSend: { true })
             XCTFail("A receipt must acknowledge exactly the submitted event IDs.")
         } catch {
             XCTAssertEqual(error as? GhifMobileAPIModelError, .invalidTelemetryReceipt)
@@ -1181,7 +1181,7 @@ final class GhifMobileAPIClientTests: XCTestCase {
             accountBinding: "account-a"
         )
 
-        let outcome = try await coordinator.flushOneBatch()
+        let outcome = try await coordinator.flushOneBatch(shouldSend: { true })
         XCTAssertEqual(outcome, .acknowledged(accepted: 1, duplicates: 0))
         let snapshot = await queue.snapshot()
         XCTAssertEqual(snapshot.pendingEventCount, 0)
@@ -1212,7 +1212,7 @@ final class GhifMobileAPIClientTests: XCTestCase {
         )
 
         do {
-            _ = try await coordinator.flushOneBatch()
+            _ = try await coordinator.flushOneBatch(shouldSend: { true })
             XCTFail("Rate-limited events must remain queued.")
         } catch {
             guard let apiError = error as? GhifMobileAPIError,

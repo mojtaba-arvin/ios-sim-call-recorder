@@ -22,10 +22,11 @@ public actor GhifTelemetrySyncCoordinator {
         self.accountBinding = accountBinding
     }
 
-    /// Sends at most one bounded batch. Events are removed only after the server
-    /// acknowledges every exact event ID as accepted or duplicate.
+    /// Sends at most one bounded batch using a mandatory synchronous consent predicate.
+    /// Events are removed only after the server acknowledges every exact event ID
+    /// as accepted or duplicate.
     public func flushOneBatch(
-        shouldSend: @escaping @Sendable () -> Bool = { true }
+        shouldSend: @escaping @Sendable () -> Bool
     ) async throws -> GhifTelemetrySyncOutcome {
         try Task.checkCancellation()
         guard let batch = try await queue.nextBatch(for: accountBinding) else {

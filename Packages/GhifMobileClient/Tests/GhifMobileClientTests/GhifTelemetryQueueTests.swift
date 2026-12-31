@@ -507,7 +507,7 @@ final class GhifTelemetryQueueTests: XCTestCase {
 
         let task = Task {
             withUnsafeCurrentTask { $0?.cancel() }
-            try await coordinator.flushOneBatch()
+            try await coordinator.flushOneBatch(shouldSend: { true })
         }
         do {
             _ = try await task.value

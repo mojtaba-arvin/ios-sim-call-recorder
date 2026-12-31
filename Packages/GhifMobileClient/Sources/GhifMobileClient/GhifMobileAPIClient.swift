@@ -312,10 +312,10 @@ public actor GhifMobileAPIClient {
     }
 
     /// Sends one bounded telemetry batch through the authenticated, optional API path.
-    /// The caller remains responsible for explicit opt-in and queue acknowledgement.
+    /// The caller must provide a synchronous consent predicate; it is rechecked at the transport boundary.
     public func sendTelemetryBatch(
         _ batch: GhifTelemetryBatch,
-        shouldSend: @escaping @Sendable () -> Bool = { true }
+        shouldSend: @escaping @Sendable () -> Bool
     ) async throws -> GhifTelemetryBatchReceipt {
         try Task.checkCancellation()
         guard shouldSend() else { throw CancellationError() }
