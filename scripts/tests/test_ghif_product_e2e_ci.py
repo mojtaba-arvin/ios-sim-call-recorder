@@ -387,6 +387,8 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         expected = len(starter._CORE_HEALTHY_SERVICES) + len(starter._CORE_COMPLETED_SERVICES)
         self.assertEqual(product_dev.compose.call_count, expected)
         self.assertEqual(inspect_mock.call_count, expected)
+        for compose_call in product_dev.compose.call_args_list:
+            self.assertEqual(compose_call.args[:3], ("ps", "-a", "-q"))
 
     def test_core_backend_starts_only_api_database_and_minio(self) -> None:
         product_dev = Mock()
