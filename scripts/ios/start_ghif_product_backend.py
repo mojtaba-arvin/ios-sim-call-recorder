@@ -44,8 +44,10 @@ def wait_for_compose_health(
     while time.monotonic() < deadline:
         pending = []
         for service in services:
+            # Completed init services have exited; include stopped containers
+            # so their successful exit status can be verified.
             container = product_dev.compose(
-                "ps", "-q", service, check=False, capture_output=True, timeout_seconds=15
+                "ps", "-a", "-q", service, check=False, capture_output=True, timeout_seconds=15
             ).stdout.strip()
             if not container:
                 last_states[service] = "container-missing"
