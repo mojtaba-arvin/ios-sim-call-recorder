@@ -1,6 +1,6 @@
 # Privacy and consent engineering review
 
-**Review status:** engineering design review updated 2026-11-20. This is not jurisdiction-specific legal advice, a DPIA, App Store approval or evidence that any live capture flow is lawful.
+**Review status:** engineering design review updated 2026-12-31 for telemetry consent and persisted outbox minimization. This is not jurisdiction-specific legal advice, a DPIA, App Store approval or evidence that any live capture flow is lawful.
 
 ## Product modes and data boundaries
 
@@ -18,14 +18,16 @@ These modes must remain distinct in product copy, API contracts and release clai
 
 - iOS catalog stores only an opaque UUID, allowlisted container extension, byte count, duration and import timestamp. It does not persist original filename, phone number, contact name, transcript or call content.
 - Imported media remains in app-private storage, is excluded from device backup and receives complete file protection. Export is user-initiated.
+- The separate, optional RemoteVault draft background-sync queue uses `completeUntilFirstUserAuthentication` for staged copies and excludes them from backup. Sync defaults off; disabling it cancels active transfers and pauses pending jobs but does not delete remote copies. This is an explicit background-transfer tradeoff and remains a production-release gate until the stable-v1 contract, retention behavior and user disclosure are accepted.
 - Session API accepts bounded opaque participant references. Responses do not expose provider IDs or participant addresses.
 - API bearer credentials are supplied as SHA-256 token digests mapped to tenant IDs; raw bearer tokens are not stored by the authenticator.
 - PostgreSQL session reads, cancellation and participant-address provisioning are tenant-scoped.
 - Participant addresses are encrypted with AES-256-GCM using tenant and participant reference as associated data. The database stores ciphertext only; the address API returns only a status. Provisioning/replacement/deletion produces a metadata-only audit record.
-- Outbox payloads carry opaque participant references, not phone numbers, provider credentials or media URLs.
+- Outbox payloads use command-specific scalar allowlists, are defensively copied into immutable mappings, and are validated again by the dispatcher before provider reconciliation/execution. Unsupported types and unknown/nested fields are dead-lettered and their stored payload is cleared before provider I/O. Participant references use a bounded ASCII opaque-identifier grammar (with canonical UUIDs allowed); phone-shaped numeric values are rejected at session, webhook and outbox boundaries. The only participant data carried is this validated opaque reference, never phone numbers, provider credentials, media URLs or transcripts.
+- Telemetry consent uses a monotonic generation fence: newer opt-out/sign-out invalidates stale opt-in and flush tasks, and a required live consent predicate is checked after batch selection, at the API transport boundary and again after the network response before local acknowledgement. A response arriving after revocation is never acknowledged; queue purge failure keeps delivery disabled and fails sign-out closed.
 - Twilio webhook ingress verifies the exact configured HTTPS URL and original request body before decoding; event IDs and payload digests are persisted, not raw callback bodies.
 - S3 media objects use tenant-derived opaque prefixes, UUID session/media IDs, server-side KMS encryption and short-lived presigned downloads. The caller must authorize the tenant before issuing a URL.
-- iOS telemetry is off by default and requires explicit opt-in. Its bounded, app-private, backup-excluded queue contains only allowlisted app metadata; it must not contain recordings, phone numbers, contacts, transcripts, filenames or credentials. Opt-out disables delivery before queue cleanup; every later opt-in purges and unbinds the queue before enabling delivery, so pre-consent events cannot cross a consent boundary. If the queue cannot be purged, opt-in fails closed.
+- iOS telemetry is off by default and requires explicit opt-in. The API client requires a live consent predicate; there is no permissive default sender. Its bounded, app-private, backup-excluded queue contains only allowlisted app metadata; it must not contain recordings, phone numbers, contacts, transcripts, filenames or credentials. Opt-out closes the synchronous send fence before queue cleanup, cancels active flushes, and prevents a late response from acknowledging queued events. A monotonic consent-transition generation prevents an older async opt-in from overriding a newer opt-out or sign-out; overlapping transitions serialize on one queue actor. Every later opt-in purges and unbinds the queue before enabling delivery, so pre-consent events cannot cross a consent boundary. If the queue cannot be purged, opt-in fails closed.
 - Recording media is downloaded with RequestedChannels=2, structurally validated, and accepted only when both stereo PCM16 channels contain measurable activity. Only two-participant sessions are supported by this mapping.
 
 ## Consent invariants

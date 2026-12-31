@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Mapping, Protocol
 
+from .application import OutboxPayloadValidationError, validate_outbox_command_payload
 from .persistence import LeasedCommand
 
 
@@ -132,6 +133,20 @@ class OutboxCommandDispatcher:
         return tuple(self._dispatch(command) for command in commands)
 
     def _dispatch(self, command: LeasedCommand) -> DispatchResult:
+        try:
+            validate_outbox_command_payload(
+                command.command_type,
+                command.payload,
+            )
+        except OutboxPayloadValidationError as error:
+            self._repository.fail_outbox(
+                command.command_id, command.lease_token,
+                error_code=error.error_code,
+                retry_delay_seconds=86400,
+                terminal=True,
+            )
+            return DispatchResult(str(command.command_id), "deferred", error.error_code)
+
         key = (command.provider, command.provider_account_id)
         adapter = self._adapters.get(key)
         if adapter is None:
@@ -144,18 +159,6 @@ class OutboxCommandDispatcher:
 
         try:
             participant_ref = command.payload.get("participant_ref")
-            if command.command_type in {"consent.request", "consent.cancel", "conference.create", "participant.add"} and (
-                not isinstance(participant_ref, str)
-                or not participant_ref
-                or participant_ref != participant_ref.strip()
-                or any(character.isspace() for character in participant_ref)
-                or len(participant_ref) > 128
-            ):
-                # Reject malformed references before any provider reconciliation or
-                # side effect; otherwise an invalid command could create an orphan leg.
-                raise ProviderOperationError("participant_reference_invalid", retryable=False)
-            if command.command_type == "conference.create" and command.payload.get("recording_mode") != "from_start":
-                raise ProviderOperationError("conference_recording_mode_invalid", retryable=False)
 
             # Provider I/O occurs after the outbox lease transaction has committed.
             # If the mapping is absent (crash after remote create), the adapter must
