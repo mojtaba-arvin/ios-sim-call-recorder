@@ -421,11 +421,11 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
             starter.start_processing_services(product_dev, timeout_seconds=600)
         product_dev.compose.assert_called_once_with(
             "up", "--detach", "--no-build", "ghif-worker",
-            timeout_seconds=270,
+            timeout_seconds=405,
         )
         wait.assert_called_once_with(
             product_dev,
-            timeout_seconds=270,
+            timeout_seconds=135,
             healthy_services=starter._PROCESSING_HEALTHY_SERVICES,
             completed_services=starter._PROCESSING_COMPLETED_SERVICES,
         )
