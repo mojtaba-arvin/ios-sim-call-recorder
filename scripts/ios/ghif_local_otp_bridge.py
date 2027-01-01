@@ -14,8 +14,10 @@ from typing import Callable
 
 try:
     from .prepare_ghif_local_otp_fixture import read_local_otp, request_challenge, write_fixture
+    from .sanitize_ghif_product_e2e_log import sanitize_text
 except ImportError:  # Direct script execution from scripts/ios.
     from prepare_ghif_local_otp_fixture import read_local_otp, request_challenge, write_fixture
+    from sanitize_ghif_product_e2e_log import sanitize_text
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -75,6 +77,27 @@ def issue_fixture(
     return {"challenge_id": challenge_id, "otp": otp, "phone": phone}
 
 
+def sanitized_startup_failure_output(error: BaseException, max_chars: int = 12000) -> str:
+    """Return bounded subprocess diagnostics with local fixture values and secrets redacted."""
+    pieces: list[str] = []
+    stdout = getattr(error, "stdout", None) or getattr(error, "output", None)
+    stderr = getattr(error, "stderr", None)
+    for label, value in (("stdout", stdout), ("stderr", stderr)):
+        if isinstance(value, bytes):
+            value = value.decode("utf-8", errors="replace")
+        if isinstance(value, str) and value.strip():
+            pieces.append(f"{label}:\n{value}")
+    if not pieces:
+        return ""
+    fixture = None
+    try:
+        fixture = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        pass
+    sanitized = sanitize_text("\n".join(pieces), fixture)
+    return sanitized[-max_chars:]
+
+
 def start_processing_services(
     ghif_dir: Path,
     *,
@@ -108,9 +131,15 @@ def start_processing_services(
             text=True,
             timeout=timeout_seconds,
         )
-    except subprocess.TimeoutExpired:
+    except subprocess.TimeoutExpired as error:
+        detail = sanitized_startup_failure_output(error)
+        if detail:
+            print("Sanitized processing startup timeout diagnostics follow:\\n" + detail, file=sys.stderr, flush=True)
         raise SystemExit("Processing services did not become ready before the bounded deadline.") from None
     except subprocess.CalledProcessError as error:
+        detail = sanitized_startup_failure_output(error)
+        if detail:
+            print("Sanitized processing startup failure diagnostics follow:\\n" + detail, file=sys.stderr, flush=True)
         raise SystemExit(f"Processing service startup failed (exit={error.returncode}).") from None
     print("Deferred GHif/VoxPipe processing services became healthy.", flush=True)
 

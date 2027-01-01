@@ -143,6 +143,7 @@ python3 - "$DEVICE_ID" "${GHIF_PRODUCT_SIMULATOR_BOOT_TIMEOUT_SECONDS:-900}" <<'
 import json
 import subprocess
 import sys
+import time
 
 device_id = sys.argv[1]
 boot_timeout = int(sys.argv[2])
@@ -177,12 +178,50 @@ device = next(
 )
 if device is None:
     raise SystemExit(f"Selected Simulator {device_id} is absent from the available-device inventory.")
+
+boot_started = time.monotonic()
 state = device.get("state")
 print(f"Selected Simulator state before explicit boot: {state}.")
 if state not in {"Booted", "Booting"}:
     run(["xcrun", "simctl", "boot", device_id], 60)
-run(["xcrun", "simctl", "bootstatus", device_id, "-b"], boot_timeout)
-print(f"Simulator {device_id} is Booted and ready after backend readiness.")
+
+# simctl bootstatus can finish while the GUI-backed system UI is still coming up.
+# Launch the selected Simulator window explicitly so SpringBoard and AX services
+# are started before XCTest asks for the AX-loaded notification.
+try:
+    subprocess.Popen(
+        ["open", "-a", "Simulator", "--args", "-CurrentDeviceUDID", device_id],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+except OSError as error:
+    raise SystemExit(
+        f"Could not launch the selected Simulator GUI ({type(error).__name__})."
+    ) from None
+remaining = boot_timeout - int(time.monotonic() - boot_started)
+if remaining <= 0:
+    raise SystemExit("Simulator boot consumed the entire bounded UI-readiness budget.")
+run(["xcrun", "simctl", "bootstatus", device_id, "-b"], remaining)
+
+remaining = boot_timeout - int(time.monotonic() - boot_started)
+if remaining < 30:
+    raise SystemExit(
+        "Simulator boot left insufficient time to verify SpringBoard and accessibility readiness."
+    )
+run(
+    [
+        sys.executable,
+        "scripts/ios/wait_for_simulator_ui_ready.py",
+        "--device-id",
+        device_id,
+        "--timeout-seconds",
+        str(remaining),
+    ],
+    remaining,
+)
+print(f"Simulator {device_id} and its system UI are ready after backend readiness.")
 PY
 
 rm -rf "$RESULT_BUNDLE"
@@ -271,6 +310,7 @@ evidence = {
     "ghif_api_image": os.environ.get("GHIF_API_IMAGE"),
     "ghif_worker_image": os.environ.get("GHIF_WORKER_IMAGE"),
     "ghif_publish_run_id": os.environ.get("GHIF_PUBLISH_RUN_ID"),
+    "minio_image": os.environ.get("GHIF_PRODUCT_MINIO_IMAGE"),
 }
 Path(os.environ.get("RUNNER_TEMP", "/tmp"), "ghif-ios-product-e2e-evidence.json").write_text(
     json.dumps(evidence, indent=2) + "\n",

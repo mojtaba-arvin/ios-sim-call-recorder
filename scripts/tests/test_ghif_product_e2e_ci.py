@@ -45,6 +45,10 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertIn('"ghif_api_image": sys.argv[5]', workflow)
         self.assertIn('"ghif_worker_image": sys.argv[6]', workflow)
         self.assertIn('"ghif_publish_run_id": sys.argv[7]', workflow)
+        self.assertIn('GHIF_PRODUCT_MINIO_IMAGE: ${{ env.GHIF_PRODUCT_MINIO_IMAGE }}', workflow)
+        self.assertIn('"minio_image": sys.argv[8]', workflow)
+        self.assertIn("Pin GHif MinIO image to published Linux/amd64 manifest", workflow)
+        self.assertLess(workflow.index("python3 scripts/ios/patch_ghif_minio_image.py"), workflow.index("run_ghif_product_backend.py prepare"))
         self.assertIn("Provenance and SBOM: GHif publish run #51936963810", workflow)
         self.assertIn("GHIF_MAIN_SHA: ca3bac746fd28566b8c4ec94a9407994fe6f8423", workflow)
         self.assertIn("ghcr.io/mojtaba-arvin/ghif-api@sha256:da1457d6de044ed457279a40997b77db1864dc07364ffdf592e2d9d5aa16d906", workflow)
@@ -105,6 +109,7 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertIn('"ghif_api_image": os.environ.get("GHIF_API_IMAGE")', run_script)
         self.assertIn('"ghif_worker_image": os.environ.get("GHIF_WORKER_IMAGE")', run_script)
         self.assertIn('"ghif_publish_run_id": os.environ.get("GHIF_PUBLISH_RUN_ID")', run_script)
+        self.assertIn('"minio_image": os.environ.get("GHIF_PRODUCT_MINIO_IMAGE")', run_script)
         bridge_script = (ROOT / "scripts/ios/ghif_local_otp_bridge.py").read_text(encoding="utf-8")
         self.assertIn("ghif_local_otp_bridge.py", run_script)
         self.assertIn("GHIF_LOCAL_OTP_BRIDGE_TOKEN", run_script)
@@ -301,10 +306,10 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
 
     def test_pinned_ghif_dockerfile_keeps_upstream_compiler_settings_unchanged(self) -> None:
         dockerfile_source = (
-            "RUN mkdir -p /out/tmp /out/independent && chown 65532:65532 /out/tmp && \\\n"
-            "    GOGC=off GOMAXPROCS=1 GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif ./cmd/ghif && \\\n"
-            "    GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif-worker ./cmd/ghif-worker && \\\n"
-            "    GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif-healthcheck ./cmd/ghif-healthcheck && \\\n"
+            "RUN mkdir -p /out/tmp /out/independent && chown 65532:65532 /out/tmp && \\n"
+            "    GOGC=off GOMAXPROCS=1 GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif ./cmd/ghif && \\n"
+            "    GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif-worker ./cmd/ghif-worker && \\n"
+            "    GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif-healthcheck ./cmd/ghif-healthcheck && \\n"
             "    GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif-tombstones ./cmd/ghif-tombstones\n"
         )
         with tempfile.TemporaryDirectory() as temporary:
@@ -374,21 +379,50 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
                 with patch.object(backend.subprocess, "Popen", return_value=process):
                     self.assertEqual(backend.main(), 7)
 
-    def test_startup_waits_for_healthy_and_successfully_completed_core_services(self) -> None:
+    def test_startup_batches_compose_inventory_and_inspects_all_required_services(self) -> None:
         product_dev = Mock()
-        product_dev.compose.return_value.stdout = "container-id"
-        results = [
-            subprocess.CompletedProcess(["docker", "inspect"], 0, stdout="running healthy", stderr=""),
-            subprocess.CompletedProcess(["docker", "inspect"], 0, stdout="running healthy", stderr=""),
-            subprocess.CompletedProcess(["docker", "inspect"], 0, stdout="exited 0", stderr=""),
-        ]
-        with patch.object(starter.subprocess, "run", side_effect=results) as inspect_mock:
+        product_dev.compose.return_value.stdout = "postgres-id\napi-id\nminio-id"
+        result = subprocess.CompletedProcess(
+            ["docker", "inspect"],
+            0,
+            stdout=(
+                "ghif-postgres running healthy\n"
+                "ghif-api running healthy\n"
+                "ghif-minio-ready exited 0\n"
+            ),
+            stderr="",
+        )
+        with patch.object(starter.subprocess, "run", return_value=result) as inspect_mock:
             starter.wait_for_compose_health(product_dev, timeout_seconds=30)
-        expected = len(starter._CORE_HEALTHY_SERVICES) + len(starter._CORE_COMPLETED_SERVICES)
-        self.assertEqual(product_dev.compose.call_count, expected)
-        self.assertEqual(inspect_mock.call_count, expected)
-        for compose_call in product_dev.compose.call_args_list:
-            self.assertEqual(compose_call.args[:3], ("ps", "-a", "-q"))
+        product_dev.compose.assert_called_once()
+        compose_call = product_dev.compose.call_args
+        self.assertEqual(compose_call.args, ("ps", "-a", "-q"))
+        self.assertFalse(compose_call.kwargs["check"])
+        self.assertTrue(compose_call.kwargs["capture_output"])
+        self.assertGreaterEqual(compose_call.kwargs["timeout_seconds"], 1)
+        self.assertLessEqual(compose_call.kwargs["timeout_seconds"], 30)
+        inspect_mock.assert_called_once()
+        self.assertEqual(inspect_mock.call_args.args[0][-3:], ["postgres-id", "api-id", "minio-id"])
+
+    def test_startup_retries_a_bounded_compose_inventory_timeout(self) -> None:
+        product_dev = Mock()
+        product_dev.compose.side_effect = [
+            subprocess.TimeoutExpired("docker compose ps", 30),
+            subprocess.CompletedProcess(["docker", "compose", "ps"], 0, stdout="postgres-id\napi-id\nminio-id", stderr=""),
+        ]
+        result = subprocess.CompletedProcess(
+            ["docker", "inspect"],
+            0,
+            stdout=(
+                "ghif-postgres running healthy\n"
+                "ghif-api running healthy\n"
+                "ghif-minio-ready exited 0\n"
+            ),
+            stderr="",
+        )
+        with patch.object(starter.subprocess, "run", return_value=result), patch.object(starter.time, "sleep"):
+            starter.wait_for_compose_health(product_dev, timeout_seconds=30)
+        self.assertEqual(product_dev.compose.call_count, 2)
 
     def test_core_backend_starts_only_api_database_and_minio(self) -> None:
         product_dev = Mock()
@@ -416,11 +450,11 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
             starter.start_processing_services(product_dev, timeout_seconds=600)
         product_dev.compose.assert_called_once_with(
             "up", "--detach", "--no-build", "ghif-worker",
-            timeout_seconds=270,
+            timeout_seconds=405,
         )
         wait.assert_called_once_with(
             product_dev,
-            timeout_seconds=270,
+            timeout_seconds=135,
             healthy_services=starter._PROCESSING_HEALTHY_SERVICES,
             completed_services=starter._PROCESSING_COMPLETED_SERVICES,
         )

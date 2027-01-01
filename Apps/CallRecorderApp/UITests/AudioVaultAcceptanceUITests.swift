@@ -161,11 +161,18 @@ final class AudioVaultAcceptanceUITests: XCTestCase {
         XCTAssertTrue(summary.waitForExistence(timeout: 10))
         let share = app.buttons["library.shareButton"].firstMatch
         XCTAssertTrue(share.waitForExistence(timeout: 5))
+        XCTAssertTrue(share.isEnabled)
         share.tap()
-        let activityList = app.descendants(matching: .any)
-            .matching(identifier: "ActivityListView").firstMatch
-        XCTAssertTrue(activityList.waitForExistence(timeout: 10))
-        activityList.swipeDown()
+
+        // ActivityListView is an internal UIKit implementation detail and is
+        // not exposed consistently across simulator device families. Assert
+        // the actual user-visible share actions instead.
+        let copyAction = app.buttons["Copy"].firstMatch
+        XCTAssertTrue(copyAction.waitForExistence(timeout: 10), app.debugDescription)
+        let saveToFilesAction = app.buttons["Save to Files"].firstMatch
+        XCTAssertTrue(saveToFilesAction.waitForExistence(timeout: 5), app.debugDescription)
+
+        app.swipeDown()
         XCTAssertTrue(summary.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["library.shareButton"].firstMatch.exists)
     }

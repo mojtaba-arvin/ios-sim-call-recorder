@@ -23,6 +23,15 @@ ROOT = Path(__file__).resolve().parents[2]
 class GhifProductE2ECIGuardrailTests(unittest.TestCase):
     def test_workflow_limits_pr_events_and_serializes_same_pr_runs(self) -> None:
         workflow = (ROOT / ".github/workflows/ghif-product-e2e.yml").read_text(encoding="utf-8")
+        self.assertIn('GHIF_PRODUCT_E2E_BOOT_SIMULATOR: "true"', workflow)
+        self.assertIn('GHIF_PRODUCT_SIMULATOR_UI_TIMEOUT_SECONDS: "900"', workflow)
+        build_step_start = workflow.index("- name: Build native iOS Simulator app and UI tests")
+        docker_setup_start = workflow.index("- name: Set up Docker Desktop on the Intel macOS runner")
+        self.assertLess(build_step_start, docker_setup_start)
+        build_script = (ROOT / "scripts/ios/build_ghif_product_e2e.sh").read_text(encoding="utf-8")
+        self.assertIn("boot_ghif_product_simulator.py", build_script)
+        self.assertIn("wait_for_simulator_ui_ready.py", build_script)
+        self.assertIn('wait "$SIMULATOR_UI_WAIT_PID"', build_script)
         self.assertIn("types: [opened, synchronize, reopened, ready_for_review]", workflow)
         self.assertIn(
             "group: ghif-local-product-ios-e2e-${{ github.event.pull_request.number || github.ref }}\n  cancel-in-progress: true",
@@ -305,10 +314,10 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
 
     def test_pinned_ghif_dockerfile_keeps_upstream_compiler_settings_unchanged(self) -> None:
         dockerfile_source = (
-            "RUN mkdir -p /out/tmp /out/independent && chown 65532:65532 /out/tmp && \\\n"
-            "    GOGC=off GOMAXPROCS=1 GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif ./cmd/ghif && \\\n"
-            "    GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif-worker ./cmd/ghif-worker && \\\n"
-            "    GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif-healthcheck ./cmd/ghif-healthcheck && \\\n"
+            "RUN mkdir -p /out/tmp /out/independent && chown 65532:65532 /out/tmp && \\n"
+            "    GOGC=off GOMAXPROCS=1 GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif ./cmd/ghif && \\n"
+            "    GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif-worker ./cmd/ghif-worker && \\n"
+            "    GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif-healthcheck ./cmd/ghif-healthcheck && \\n"
             "    GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif-tombstones ./cmd/ghif-tombstones\n"
         )
         with tempfile.TemporaryDirectory() as temporary:
@@ -363,19 +372,26 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
                 with patch.object(backend.subprocess, "Popen", return_value=process):
                     self.assertEqual(backend.main(), 7)
 
-    def test_startup_waits_for_healthy_and_successfully_completed_core_services(self) -> None:
+    def test_startup_batches_compose_inventory_and_inspects_all_required_services(self) -> None:
         product_dev = Mock()
-        product_dev.compose.return_value.stdout = "container-id"
-        results = [
-            subprocess.CompletedProcess(["docker", "inspect"], 0, stdout="running healthy", stderr=""),
-            subprocess.CompletedProcess(["docker", "inspect"], 0, stdout="running healthy", stderr=""),
-            subprocess.CompletedProcess(["docker", "inspect"], 0, stdout="exited 0", stderr=""),
-        ]
-        with patch.object(starter.subprocess, "run", side_effect=results) as inspect_mock:
+        product_dev.compose.return_value.stdout = "postgres-id\napi-id\nminio-id"
+        result = subprocess.CompletedProcess(
+            ["docker", "inspect"],
+            0,
+            stdout="ghif-postgres running healthy\nghif-api running healthy\nghif-minio-ready exited 0\n",
+            stderr="",
+        )
+        with patch.object(starter.subprocess, "run", return_value=result) as inspect_mock:
             starter.wait_for_compose_health(product_dev, timeout_seconds=30)
-        expected = len(starter._CORE_HEALTHY_SERVICES) + len(starter._CORE_COMPLETED_SERVICES)
-        self.assertEqual(product_dev.compose.call_count, expected)
-        self.assertEqual(inspect_mock.call_count, expected)
+        product_dev.compose.assert_called_once()
+        compose_call = product_dev.compose.call_args
+        self.assertEqual(compose_call.args, ("ps", "-a", "-q"))
+        self.assertFalse(compose_call.kwargs["check"])
+        self.assertTrue(compose_call.kwargs["capture_output"])
+        self.assertGreaterEqual(compose_call.kwargs["timeout_seconds"], 1)
+        self.assertLessEqual(compose_call.kwargs["timeout_seconds"], 30)
+        inspect_mock.assert_called_once()
+        self.assertEqual(inspect_mock.call_args.args[0][-3:], ["postgres-id", "api-id", "minio-id"])
 
     def test_pinned_compose_overlay_gets_idempotent_per_service_gha_caches(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -475,6 +491,34 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
             request.assert_called_once_with("+12025550123", timeout_seconds=90)
             read.assert_called_once_with(cwd=ghif_dir, timeout_seconds=60, attempts=2, retry_delay_seconds=2)
             write.assert_called_once_with(fixture_path, "challenge-123", "123456", "+12025550123")
+
+    def test_processing_startup_budget_reserves_time_for_compose_and_health_readback(self) -> None:
+        source = (ROOT / "scripts/ios/start_ghif_product_backend.py").read_text(encoding="utf-8")
+        self.assertIn("phase_budget_seconds = max(60, timeout_seconds - 60)", source)
+        self.assertIn("(phase_budget_seconds * 3) // 4", source)
+        self.assertIn("timeout_seconds=compose_timeout_seconds", source)
+        self.assertIn("timeout_seconds=health_timeout_seconds", source)
+
+    def test_processing_startup_failure_diagnostics_are_redacted_and_bounded(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            fixture_path = Path(temporary) / "fixture.json"
+            fixture_path.write_text(
+                '{"phone":"+12025550123","otp":"123456","challenge_id":"challenge-123"}',
+                encoding="utf-8",
+            )
+            error = subprocess.CalledProcessError(
+                1,
+                ["docker", "compose", "up"],
+                output="dependency not healthy\nGHIF_POSTGRES_PASSWORD=secret-password\n",
+                stderr="otp=123456 challenge_id=challenge-123\n",
+            )
+            with patch.object(otp_bridge, "FIXTURE_PATH", fixture_path):
+                rendered = otp_bridge.sanitized_startup_failure_output(error)
+        self.assertIn("dependency not healthy", rendered)
+        self.assertNotIn("secret-password", rendered)
+        self.assertNotIn("123456", rendered)
+        self.assertNotIn("challenge-123", rendered)
+        self.assertLessEqual(len(rendered), 12000)
 
     def test_native_product_e2e_readiness_and_xcresult_metadata_are_reported(self) -> None:
         script = (ROOT / "scripts/ios/run_ghif_product_e2e.sh").read_text(encoding="utf-8")

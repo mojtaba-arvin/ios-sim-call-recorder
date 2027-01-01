@@ -158,7 +158,7 @@ class SimulatorDestinationTests(unittest.TestCase):
         selected = select_destination(payload, output, "iPhone 16")
         self.assertEqual(selected["udid"], DEVICE_B)
 
-    def test_native_simulator_build_precedes_docker_and_boot_is_deferred_until_product_test(self):
+    def test_native_simulator_preboots_selected_device_before_docker_and_waits_for_ui(self):
         repository_root = Path(__file__).resolve().parents[2]
         workflow = (repository_root / ".github/workflows/ghif-product-e2e.yml").read_text(
             encoding="utf-8"
@@ -173,17 +173,32 @@ class SimulatorDestinationTests(unittest.TestCase):
         self.assertLess(backend_step, product_step)
 
         build_step = workflow[build_start:build_end]
-        self.assertIn('GHIF_PRODUCT_E2E_BOOT_SIMULATOR: "false"', build_step)
+        self.assertIn('GHIF_PRODUCT_E2E_BOOT_SIMULATOR: "true"', build_step)
+        self.assertIn('GHIF_PRODUCT_SIMULATOR_UI_TIMEOUT_SECONDS: "900"', build_step)
+        self.assertIn("timeout-minutes: 40", build_step)
         build_script = (repository_root / "scripts/ios/build_ghif_product_e2e.sh").read_text(
             encoding="utf-8"
         )
         self.assertIn('BOOT_SIMULATOR="${GHIF_PRODUCT_E2E_BOOT_SIMULATOR:-true}"', build_script)
+        self.assertIn("boot_ghif_product_simulator.py", build_script)
+        self.assertIn("wait_for_simulator_ui_ready.py", build_script)
+        self.assertIn("trap cleanup_simulator_ui_waiter EXIT", build_script)
+        self.assertIn('kill "$SIMULATOR_UI_WAIT_PID"', build_script)
         self.assertIn("Simulator boot deferred until GHif product E2E execution", build_script)
-        self.assertIn("xcrun simctl bootstatus", build_script)
+        boot = build_script.index("boot_ghif_product_simulator.py")
+        waiter = build_script.index("wait_for_simulator_ui_ready.py")
+        build = build_script.index("xcodebuild -quiet")
+        wait = build_script.index('wait "$SIMULATOR_UI_WAIT_PID"', build)
+        self.assertLess(boot, waiter)
+        self.assertLess(waiter, build)
+        self.assertLess(build, wait)
+
         run_script = (repository_root / "scripts/ios/run_ghif_product_e2e.sh").read_text(
             encoding="utf-8"
         )
         self.assertIn("test-without-building", run_script)
+        self.assertIn("wait_for_simulator_ui_ready.py", run_script)
+        self.assertIn("SpringBoard and accessibility readiness", run_script)
 
     def test_release_preflight_simulator_bootstatus_has_hard_timeout(self):
         repository_root = Path(__file__).resolve().parents[2]
@@ -206,6 +221,11 @@ class SimulatorDestinationTests(unittest.TestCase):
         self.assertIn("xcrun", run_script)
         self.assertIn("simctl", run_script)
         self.assertIn("bootstatus", run_script)
+        self.assertIn('open", "-a", "Simulator", "--args", "-CurrentDeviceUDID", device_id', run_script)
+        self.assertIn("subprocess.Popen(", run_script)
+        self.assertNotIn('run(["open", "-a", "Simulator"', run_script)
+        self.assertIn("wait_for_simulator_ui_ready.py", run_script)
+        self.assertIn("SpringBoard and accessibility readiness", run_script)
 
     def test_simulator_boot_timeout_diagnostics_decode_bytes_safely(self):
         repository_root = Path(__file__).resolve().parents[2]
