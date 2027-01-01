@@ -4,9 +4,9 @@
 
 ### Merged implementation and exact-head evidence
 
-- **PR #409** merged at `8d7efcbcefe05ae30a15d7580b7b647b81bc92da`. Exact-head Release Preflight #52714198754 passed; exact-head GHif Product E2E #52713841478 failed. Do not treat its E2E as acceptance.
+- **PR #409** merged at `8d7efcbcefe05ae30a15d7580b7b647b81bc92da`. Exact-head Release Preflight #52714198754 passed; exact-head GHif Product E2E #52713841478 failed.
 - **PR #412** merged at `56118bf8cb689ca56b45bbe3b633e36e0937e94b`; it raises the bounded cold Simulator boot budget to the existing 900-second maximum. Exact-head Release Preflight #52742885631 passed; exact-head GHif Product E2E #52742885497 failed. The 60–900 second validation and timeout diagnostics remain enforced.
-- **PR #417** merged by Squash at `740c9ef44b7473f4f0c66a49ba43866f859c6c9a`. Its fix uses `docker compose ps -a -q` so successful exited one-shot initializers are discoverable and their `exit_code=0` can be checked. Exact-head Release Preflight #53117751820: **success**. Exact-head Product E2E #53117751771: **pending** (head `87c296870e3af50c794d4925c519a83025528d6e`).
+- **PR #417** merged by Squash at `740c9ef44b7473f4f0c66a49ba43866f859c6c9a`. Its fix uses `docker compose ps -a -q` so successful exited one-shot initializers are discoverable and their `exit_code=0` can be checked. Exact-head Release Preflight #53117751820: **success**. Exact-head Product E2E #53117751771: **pending**; it did not provide a passing terminal result before merge.
 - **Merged-main verification for PR #417:** Release Preflight #53117839338: **success**; GHif Product E2E #53117839297: **in_progress** on `740c9ef44b7473f4f0c66a49ba43866f859c6c9a`. The latter remains the final acceptance gate; close Issue #411 only after this run succeeds and its sanitized evidence is read back.
 
 ### Current issue boundary
@@ -18,9 +18,11 @@
 ### Gateway and branch lifecycle read-back
 
 - Gateway GH-022 qualification remains pinned to Gateway ref `1adf15e1a814099b07c9430b4a83ce0162de8e26` / skill `0.4.0`, App ID `6081322`, installation `189590100`.
-- Gateway GH-020 request [#20148](https://github.com/mojtaba-arvin/github-agent-gateway/issues/20148) successfully updated PR #417 from old head `22fafbcd33042218b203615b3a89bcb3d7e13301` to `87c296870e3af50c794d4925c519a83025528d6e`, verified `behind_by=0`, then PR #417 auto-merged. This is live App-backed GH-020 evidence; it supersedes the older capability-boundary statement below that said GH-020 was unavailable.
+- Gateway GH-020 request [#20148](https://github.com/mojtaba-arvin/github-agent-gateway/issues/20148) successfully updated PR #417 from old head `22fafbcd33042218b203615b3a89bcb3d7e13301` to `87c296870e3af50c794d4925c519a83025528d6e`, verified `behind_by=0`, then PR #417 auto-merged.
+- Gateway GH-020 request [#20160](https://github.com/mojtaba-arvin/github-agent-gateway/issues/20160) successfully updated docs PR #419 to current main; verified head `d159e2cdc0b6b8a9757f3f8eb2d884be2ff573f7` and `behind_by=0`. Auto Merge is enabled.
 - Gateway GH-002 cancellation request [#20150](https://github.com/mojtaba-arvin/github-agent-gateway/issues/20150) accepted cancellation of superseded old-head run #52907433850, but read-back was `cancellation_pending` / `RESULT_UNCONFIRMED`; no terminal cancellation is claimed and no retry is authorized.
-- Current ref inventory: **18 non-default branches** (main excluded). PR #417's source branch was automatically removed after merge. Remaining refs:
+- Gateway GH-005 request [#20154](https://github.com/mojtaba-arvin/github-agent-gateway/issues/20154) retired `heads/fix/issue-414-stage-product-backend` at exact SHA `843fd9c74cfa5567a34a294d6eb7787cfe1fd245` against default SHA `740c9ef44b7473f4f0c66a49ba43866f859c6c9a`. Ten changed paths were verified preserved on default; no unique paths were discarded; delete returned HTTP 204 and exact-ref read-after-delete returned HTTP 404. GitHub's delete-ref operation remains non-atomic.
+- Current ref inventory: **17 non-default branches** (main excluded). PR #417's source branch and the retired #414 branch are absent. Remaining refs:
   - `docs/issue-413-reconcile-live-integration-and-branch-lifecycle`
   - `feat/issue-248-push-token-client-mainline`
   - `feat/issue-248-push-token-client-mainline-v2`
@@ -38,10 +40,10 @@
   - `fix/issue-382-extend-voxpipe-image-load-timeout`
   - `fix/issue-397-surface-pending-upload-cleanup`
   - `fix/issue-411-compose-exited-init-health`
-  - `fix/issue-414-stage-product-backend`
-- No GH-005 branch deletion is claimed yet. Each remaining ref still requires exact-SHA/tree/PR/Issue/workflow preflight and read-after-delete HTTP 404. Preserve useful content; do not edit machine-maintained Issue #334.
+- Remaining refs still require exact-SHA/tree/PR/Issue/workflow preflight and per-ref read-after-delete. Preserve useful content; do not edit machine-maintained Issue #334.
 
 ---
+
 
 # Release Readiness Roadmap — Live Reconciliation
 
