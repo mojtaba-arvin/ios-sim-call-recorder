@@ -8,6 +8,10 @@ from scripts.ios import patch_ghif_minio_image as patch
 
 
 class GhifMinioImagePatchTests(unittest.TestCase):
+    def test_new_image_reference_is_an_immutable_amd64_digest(self) -> None:
+        self.assertRegex(patch.NEW_MINIO_IMAGE, patch._IMAGE_REFERENCE)
+        self.assertNotIn(":latest", patch.NEW_MINIO_IMAGE)
+
     def _checkout(self, compose_image: str | None = None, product_image: str | None = None) -> Path:
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
