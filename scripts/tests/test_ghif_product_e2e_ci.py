@@ -379,21 +379,49 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
                 with patch.object(backend.subprocess, "Popen", return_value=process):
                     self.assertEqual(backend.main(), 7)
 
-    def test_startup_waits_for_healthy_and_successfully_completed_core_services(self) -> None:
+    def test_startup_batches_compose_inventory_and_inspects_all_required_services(self) -> None:
         product_dev = Mock()
-        product_dev.compose.return_value.stdout = "container-id"
-        results = [
-            subprocess.CompletedProcess(["docker", "inspect"], 0, stdout="running healthy", stderr=""),
-            subprocess.CompletedProcess(["docker", "inspect"], 0, stdout="running healthy", stderr=""),
-            subprocess.CompletedProcess(["docker", "inspect"], 0, stdout="exited 0", stderr=""),
-        ]
-        with patch.object(starter.subprocess, "run", side_effect=results) as inspect_mock:
+        product_dev.compose.return_value.stdout = "postgres-id\\napi-id\\nminio-id"
+        result = subprocess.CompletedProcess(
+            ["docker", "inspect"],
+            0,
+            stdout=(
+                "ghif-postgres running healthy\\n"
+                "ghif-api running healthy\\n"
+                "ghif-minio-ready exited 0\\n"
+            ),
+            stderr="",
+        )
+        with patch.object(starter.subprocess, "run", return_value=result) as inspect_mock:
             starter.wait_for_compose_health(product_dev, timeout_seconds=30)
-        expected = len(starter._CORE_HEALTHY_SERVICES) + len(starter._CORE_COMPLETED_SERVICES)
-        self.assertEqual(product_dev.compose.call_count, expected)
-        self.assertEqual(inspect_mock.call_count, expected)
-        for compose_call in product_dev.compose.call_args_list:
-            self.assertEqual(compose_call.args[:3], ("ps", "-a", "-q"))
+        product_dev.compose.assert_called_once_with(
+            "ps", "-a", "-q",
+            check=False,
+            capture_output=True,
+            timeout_seconds=30,
+        )
+        inspect_mock.assert_called_once()
+        self.assertEqual(inspect_mock.call_args.args[-3:], ("postgres-id", "api-id", "minio-id"))
+
+    def test_startup_retries_a_bounded_compose_inventory_timeout(self) -> None:
+        product_dev = Mock()
+        product_dev.compose.side_effect = [
+            subprocess.TimeoutExpired("docker compose ps", 30),
+            subprocess.CompletedProcess(["docker", "compose", "ps"], 0, stdout="postgres-id\\napi-id\\nminio-id", stderr=""),
+        ]
+        result = subprocess.CompletedProcess(
+            ["docker", "inspect"],
+            0,
+            stdout=(
+                "ghif-postgres running healthy\\n"
+                "ghif-api running healthy\\n"
+                "ghif-minio-ready exited 0\\n"
+            ),
+            stderr="",
+        )
+        with patch.object(starter.subprocess, "run", return_value=result), patch.object(starter.time, "sleep"):
+            starter.wait_for_compose_health(product_dev, timeout_seconds=30)
+        self.assertEqual(product_dev.compose.call_count, 2)
 
     def test_core_backend_starts_only_api_database_and_minio(self) -> None:
         product_dev = Mock()
