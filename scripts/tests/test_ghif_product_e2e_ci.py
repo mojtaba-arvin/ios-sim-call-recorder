@@ -306,10 +306,10 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
 
     def test_pinned_ghif_dockerfile_keeps_upstream_compiler_settings_unchanged(self) -> None:
         dockerfile_source = (
-            "RUN mkdir -p /out/tmp /out/independent && chown 65532:65532 /out/tmp && \\\n"
-            "    GOGC=off GOMAXPROCS=1 GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif ./cmd/ghif && \\\n"
-            "    GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif-worker ./cmd/ghif-worker && \\\n"
-            "    GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif-healthcheck ./cmd/ghif-healthcheck && \\\n"
+            "RUN mkdir -p /out/tmp /out/independent && chown 65532:65532 /out/tmp && \\n"
+            "    GOGC=off GOMAXPROCS=1 GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif ./cmd/ghif && \\n"
+            "    GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif-worker ./cmd/ghif-worker && \\n"
+            "    GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif-healthcheck ./cmd/ghif-healthcheck && \\n"
             "    GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif-tombstones ./cmd/ghif-tombstones\n"
         )
         with tempfile.TemporaryDirectory() as temporary:
@@ -381,14 +381,14 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
 
     def test_startup_batches_compose_inventory_and_inspects_all_required_services(self) -> None:
         product_dev = Mock()
-        product_dev.compose.return_value.stdout = "postgres-id\\napi-id\\nminio-id"
+        product_dev.compose.return_value.stdout = "postgres-id\napi-id\nminio-id"
         result = subprocess.CompletedProcess(
             ["docker", "inspect"],
             0,
             stdout=(
-                "ghif-postgres running healthy\\n"
-                "ghif-api running healthy\\n"
-                "ghif-minio-ready exited 0\\n"
+                "ghif-postgres running healthy\n"
+                "ghif-api running healthy\n"
+                "ghif-minio-ready exited 0\n"
             ),
             stderr="",
         )
@@ -407,15 +407,15 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         product_dev = Mock()
         product_dev.compose.side_effect = [
             subprocess.TimeoutExpired("docker compose ps", 30),
-            subprocess.CompletedProcess(["docker", "compose", "ps"], 0, stdout="postgres-id\\napi-id\\nminio-id", stderr=""),
+            subprocess.CompletedProcess(["docker", "compose", "ps"], 0, stdout="postgres-id\napi-id\nminio-id", stderr=""),
         ]
         result = subprocess.CompletedProcess(
             ["docker", "inspect"],
             0,
             stdout=(
-                "ghif-postgres running healthy\\n"
-                "ghif-api running healthy\\n"
-                "ghif-minio-ready exited 0\\n"
+                "ghif-postgres running healthy\n"
+                "ghif-api running healthy\n"
+                "ghif-minio-ready exited 0\n"
             ),
             stderr="",
         )
