@@ -85,7 +85,19 @@ def boot_selected_simulator(
         timeout_seconds=30,
         run_fn=runner,
     )
-    print(f"Started cold boot for the selected Simulator UDID {device_id}.", flush=True)
+    boot_status = _run(
+        ["xcrun", "simctl", "bootstatus", device_id, "-b"],
+        timeout_seconds=360,
+        run_fn=runner,
+        capture_output=True,
+    )
+    detail = boot_status.stdout or boot_status.stderr or ""
+    if detail:
+        print(str(detail)[-2000:], flush=True)
+    print(
+        f"Selected Simulator bootstatus completed for UDID {device_id}.",
+        flush=True,
+    )
     return device_id
 
 

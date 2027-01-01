@@ -24,6 +24,7 @@ class SelectedSimulatorBootTests(unittest.TestCase):
             self._inventory("Shutdown"),
             subprocess.CompletedProcess(["xcrun", "simctl", "boot"], 0),
             subprocess.CompletedProcess(["open", "-a", "Simulator"], 0),
+            subprocess.CompletedProcess(["xcrun", "simctl", "bootstatus"], 0),
         ])
 
         self.assertEqual(boot_selected_simulator(DEVICE_ID, run_fn=run), DEVICE_ID)
@@ -39,17 +40,46 @@ class SelectedSimulatorBootTests(unittest.TestCase):
         self.assertEqual(calls[1].kwargs["timeout"], 30)
         self.assertEqual(calls[2].args[0], ["open", "-a", "Simulator"])
         self.assertEqual(calls[2].kwargs["timeout"], 30)
+        self.assertEqual(
+            calls[3].args[0],
+            ["xcrun", "simctl", "bootstatus", DEVICE_ID, "-b"],
+        )
+        self.assertEqual(calls[3].kwargs["timeout"], 360)
+        self.assertTrue(calls[3].kwargs["capture_output"])
 
     def test_already_booted_device_is_not_rebooted_or_reselected(self):
         run = Mock(side_effect=[
             self._inventory("Booted"),
             subprocess.CompletedProcess(["open", "-a", "Simulator"], 0),
+            subprocess.CompletedProcess(["xcrun", "simctl", "bootstatus"], 0),
         ])
 
         self.assertEqual(boot_selected_simulator(DEVICE_ID, run_fn=run), DEVICE_ID)
 
-        self.assertEqual(run.call_count, 2)
+        self.assertEqual(run.call_count, 3)
         self.assertEqual(run.call_args_list[1].args[0], ["open", "-a", "Simulator"])
+        self.assertEqual(
+            run.call_args_list[2].args[0],
+            ["xcrun", "simctl", "bootstatus", DEVICE_ID, "-b"],
+        )
+        self.assertEqual(run.call_args_list[2].kwargs["timeout"], 360)
+
+    def test_bootstatus_timeout_fails_closed(self):
+        run = Mock(side_effect=[
+            self._inventory("Shutdown"),
+            subprocess.CompletedProcess(["xcrun", "simctl", "boot"], 0),
+            subprocess.CompletedProcess(["open", "-a", "Simulator"], 0),
+            subprocess.TimeoutExpired(
+                ["xcrun", "simctl", "bootstatus", DEVICE_ID, "-b"], 360
+            ),
+        ])
+
+        with self.assertRaises(SystemExit) as raised:
+            boot_selected_simulator(DEVICE_ID, run_fn=run)
+
+        self.assertEqual(raised.exception.code, 124)
+        self.assertEqual(run.call_count, 4)
+        self.assertEqual(run.call_args_list[3].kwargs["timeout"], 360)
 
     def test_missing_selected_device_fails_closed(self):
         run = Mock(return_value=subprocess.CompletedProcess(
