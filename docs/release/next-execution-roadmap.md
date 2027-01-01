@@ -1,4 +1,87 @@
-# Live reconciliation — 2027-01-01 (authoritative; GitHub read-back)
+# Live reconciliation — 2027-01-01 (authoritative; GitHub read-back at current PR head)
+
+**Protected `main`:** `a3cdbfc2c411de7d15f4d41fa3feda9a8801efc3`. **Release decision:** no public product release, AWS staging deployment, live Twilio/PSTN call, physical-device acceptance, or legal approval is claimed.
+
+### Merged implementation and exact merge SHAs
+
+| PR | Merge SHA | Verified scope |
+|---|---|---|
+| [#409](https://github.com/mojtaba-arvin/ios-sim-call-recorder/pull/409) | `8d7efcbcefe05ae30a15d7580b7b647b81bc92da` | Trusted-event-only image provenance signing and integration of the preceding CI/Simulator implementation branches. |
+| [#412](https://github.com/mojtaba-arvin/ios-sim-call-recorder/pull/412) | `56118bf8cb689ca56b45bbe3b633e36e0937e94b` | Bounded cold Simulator boot budget; 60–900 second validation remains enforced. |
+| [#419](https://github.com/mojtaba-arvin/ios-sim-call-recorder/pull/419) | `c4dc4aa84857dc5fae3342fdecdf79f5b8d32d5b` | Previous live-roadmap reconciliation; superseded by this current section. |
+| [#424](https://github.com/mojtaba-arvin/ios-sim-call-recorder/pull/424) | `a3cdbfc2c411de7d15f4d41fa3feda9a8801efc3` | Destination branch policy attestation and repository branch-policy integration. |
+
+### Current PR and exact-head validation
+
+- **Only open PR:** [#421](https://github.com/mojtaba-arvin/ios-sim-call-recorder/pull/421), `fix/issue-411-minio-image-pin`.
+- **Current head:** `b61ac0e4060cadad9a3739dda4967fe68142f687`; parent chain includes the Simulator preboot correction at `405e9134a90b396c1bbd12cecfb7a162c70dc9bb` and owner-authored test-only guardrail commits `13d4568` and `b61ac0e`.
+- The branch is 29 commits ahead of protected `main`, 0 behind. Gateway GH-020 [request #20388](https://github.com/mojtaba-arvin/github-agent-gateway/issues/20388) performed the non-force branch synchronization; exact branch/base read-back confirmed no behind commits.
+- Branch Name Enforcement [#53169724697](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/53169724697): **passed**.
+- Release Preflight [#53169724722](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/53169724722): **in progress**.
+- Product E2E [#53169724634](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/53169724634): **pending**. No exact-head Product E2E pass is claimed.
+- The runtime correction starts cold Simulator boot and a bounded system-UI readiness monitor on the already-selected UDID before native build. The monitor runs concurrently with `xcodebuild` under a 900-second hard deadline; the final E2E phase still revalidates the same UDID and requires `SpringBoard`, `backboardd` and `AccessibilityUIServer`. The follow-up commits `13d4568` and `b61ac0e` add/align test guardrails only; they do not change runtime behavior.
+- Earlier exact-head runs on `a1bf4af`, `405e913` and `13d4568` were superseded or cancelled by later branch commits; none is current-head acceptance evidence.
+- The stale Product E2E run [#53151456086](https://github.com/mojtaba-arvin/ios-sim-call-recorder/actions/runs/53151456086) remains `in_progress` on superseded SHA `3a48be037113c93061332aa4b51042816e1c609c`. Gateway GH-002 [request #20395](https://github.com/mojtaba-arvin/github-agent-gateway/issues/20395) received HTTP 202 for cancellation, but bounded read-back remained `in_progress`; Gateway finalized it as `RESULT_UNCONFIRMED` with `retry_authorized=false`. Do not replay the cancellation. This stale run is not acceptance evidence and currently holds the serialized Product E2E lane.
+
+### Current branch inventory and preservation
+
+There are **16 non-default code refs** at this read-back. The separate documentation branch for this issue is also present, so the repository currently has **17 non-default refs** (main excluded).
+
+| Non-default code ref | Exact current SHA | Content replacement |
+|---|---|---|
+| `feat/issue-248-push-token-client-mainline` | `4b4d3d230bc966164e375d1b299d7fbbfacd1403` | PR #409 |
+| `feat/issue-248-push-token-client-mainline-v2` | `006608b817822ab43aaad034d38a3341eb30e79e` | PR #409 |
+| `fix/issue-299-otp-bridge-startup` | `1cf29af84de5efb3f2ee4f6b467493d05b8766aa` | PR #409 |
+| `fix/issue-299-otp-bridge-startup-v2` | `bd7ffb7198b4a7cbd6bd6b252272dd7bb939a466` | PR #409 |
+| `fix/issue-353-xctest-main-actor` | `dc7707efa41a4f02039e4d373a85c9cd8fb7ab1b` | PR #409 |
+| `fix/issue-353-xctest-main-actor-v2` | `5a4505e8f7db428604e770fa2929290c88787649` | PR #409 |
+| `fix/issue-361-resolve-ios-simulator-destination` | `65922bdf75564836ed24e90071db136dd5709699` | PR #409 |
+| `fix/issue-361-xcode-valid-simulator-stacked` | `c2b0e12af0b229f1aed22ed8f3c81cbaf68ff1c6` | PR #409 |
+| `fix/issue-361-xcode-valid-simulator-stacked-v2` | `3bde10461db6bd03452553911b51d74f962e3780` | PR #409 |
+| `fix/issue-369-reuse-verified-python-image` | `a140587358f1520d03765b25b2aaccbea05079b1` | PR #409 |
+| `fix/issue-369-reuse-verified-python-image-v2` | `79de8ed625c996818925ea36951dbeeb14bc5fe0` | PR #409 |
+| `fix/issue-371-bound-simctl-inventory-timeout` | `45844b7cace9ccf906877d106d4a3cbcddce4eb2` | PR #409 |
+| `fix/issue-371-bound-simctl-inventory-timeout-v2` | `a73edd6d3adb38feb8d2b0d2bf2bd314d8c3e5e3` | PR #409 |
+| `fix/issue-382-extend-voxpipe-image-load-timeout` | `35169c8e386aac80d28c8be8c2735aa6a557867f` | PR #409 |
+| `fix/issue-411-compose-exited-init-health` | `ee0c6b23f2407e7689a25ddbfdddb9965f106b91` | PR #421 |
+| `fix/issue-411-minio-image-pin` | `b61ac0e4060cadad9a3739dda4967fe68142f687` | PR #421 |
+
+- Fifteen historical annotated archive tags already exist and were read back against their exact branch-tip commits. No new archive tag is planned for the active PR branch: the current branch-lifecycle policy says not to create redundant tags when the useful content is integrated through a merged PR and the source SHA remains recorded in the PR/Issue.
+- No GH-005 branch deletion has been performed yet. After PR #421 merges and merged-main Product E2E passes, close the repository-owned implementation issues, then retire each code ref through Gateway GH-005 using exact-SHA/tree/PR/Issue/workflow preflight and per-ref read-after-delete HTTP 404. Do not discard unique content; integrate it or leave that ref unresolved.
+- The documentation branch `docs/issue-413-reconcile-live-integration-and-branch-lifecycle` carries this reconciliation. It is to be merged after the final per-ref cleanup evidence is appended, then itself retired through GH-005. Final expected inventory: `main` only.
+- Repository setting `delete_branch_on_merge` is temporarily `false` (original value `true`) to prevent implicit deletion before GH-005 evidence. Restore `true` through Gateway GH-024 after explicit cleanup. `allow_auto_merge` remains `true`.
+
+### Gateway qualification and operation boundary
+
+- Gateway App ID: `6081322`; pinned Gateway ref: `1adf15e1a814099b07c9430b4a83ce0162de8e26`; Skill version: `0.4.0`.
+- GH-022 branch-retirement qualification [#20403](https://github.com/mojtaba-arvin/github-agent-gateway/issues/20403) is closed and qualified the GH-005 read/write boundary. Extended metadata-read qualification [#20398](https://github.com/mojtaba-arvin/github-agent-gateway/issues/20398) is also closed.
+- GH-022 workflow-cancellation qualification [#20391](https://github.com/mojtaba-arvin/github-agent-gateway/issues/20391) is closed with `actions:write`; the GH-002 cancellation request #20395 remains unconfirmed and is not replayable.
+- GH-020 branch-sync qualification [#20387](https://github.com/mojtaba-arvin/github-agent-gateway/issues/20387) and request #20388 are closed; PR #421 is synchronized at 0 behind.
+- GH-024 request [#20303](https://github.com/mojtaba-arvin/github-agent-gateway/issues/20303) set `delete_branch_on_merge=false`; restore the original `true` after the GH-005 pass.
+- GH-005 is owner-standing for this target and is the only permitted branch-ref deletion path. Its GitHub delete-ref operation is non-atomic; exact-SHA preflight plus read-after-delete verification are mandatory.
+
+### Open issue and release-evidence boundary
+
+The current read-back contains **27 open Issues and 1 open PR (#421)**. Do not edit machine-maintained Issue #334.
+
+- Repository-owned implementation issues awaiting exact-head/main verification before closure: **13** — #248, #299, #313, #319, #353, #361, #364, #369, #371, #382, #399, #408, #411.
+- Documentation reconciliation: **1** — #413 (this work).
+- Machine-maintained index: **1** — #334 (do not edit manually).
+- Execution tracker: **1** — #200.
+- External/product-release evidence: **11** — #2, #3, #18, #20, #48, #121, #122, #123, #127, #149, #190. These require physical SIM/device/Bluetooth/call/acoustic/Data Protection evidence, customer/carrier/pilot evidence, authorized provider credentials/alerts/rotation, or a stable immutable Remote Vault v1 contract. Simulator CI does not satisfy these gates.
+
+### Remaining execution order
+
+1. Finish current-head Release Preflight and Product E2E; resolve failures without weakening checks. The stale #53151456086 run is not evidence.
+2. Once exact-head checks pass, enable Auto Merge for PR #421 using squash (linear-history ruleset), then verify Release Preflight and Product E2E on merged `main`.
+3. Close the 13 repository-owned implementation issues only after successful merged-main verification.
+4. Execute GH-005 separately for each of the 16 code refs, recording exact ref SHA, replacement PR, default-branch SHA, Gateway request ID, HTTP delete result and read-after-delete 404.
+5. Restore `delete_branch_on_merge=true` through GH-024 and verify repository settings.
+6. Append all per-ref results and final main-only inventory to this document; merge the documentation PR and retire its branch through GH-005; close #413 and update/close tracker #200 only when no executable repository-owned work remains.
+
+---
+
+# Historical snapshot — 2027-01-01 (pre-PR #424 and PR #421)
 
 **Protected `main`:** `740c9ef44b7473f4f0c66a49ba43866f859c6c9a`. **Release decision:** no public product release, AWS staging deployment, live Twilio/PSTN call, physical-device acceptance, or legal approval is claimed.
 
