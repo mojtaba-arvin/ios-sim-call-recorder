@@ -207,6 +207,8 @@ class SimulatorDestinationTests(unittest.TestCase):
         self.assertIn("simctl", run_script)
         self.assertIn("bootstatus", run_script)
         self.assertIn('open", "-a", "Simulator", "--args", "-CurrentDeviceUDID", device_id', run_script)
+        self.assertIn("subprocess.Popen(", run_script)
+        self.assertNotIn('run(["open", "-a", "Simulator"', run_script)
         self.assertIn("wait_for_simulator_ui_ready.py", run_script)
         self.assertIn("SpringBoard and accessibility readiness", run_script)
 
