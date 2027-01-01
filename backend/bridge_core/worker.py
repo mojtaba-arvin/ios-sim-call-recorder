@@ -11,6 +11,7 @@ LOGGER = logging.getLogger("bridge.worker")
 
 KNOWN_ERROR_CODES = frozenset({
     "provider_adapter_unavailable",
+    "outbox_payload_invalid",
     "participant_reference_invalid",
     "conference_recording_mode_invalid",
     "provider_reconciliation_invalid",

@@ -48,6 +48,62 @@ final class GhifTelemetryAppLifecycleTests: XCTestCase {
         ))
     }
 
+    func testConsentGateRestoresPreviouslyPersistedExplicitOptIn() {
+        let gate = GhifTelemetryConsentGate(enabled: true)
+        let generation = gate.currentGeneration()
+        XCTAssertTrue(gate.isCurrentAndEnabled(generation))
+    }
+
+    func testConsentGateDefaultsToDisabled() {
+        let gate = GhifTelemetryConsentGate()
+        let generation = gate.currentGeneration()
+        XCTAssertFalse(gate.isCurrentAndEnabled(generation))
+    }
+
+    @MainActor
+    func testConsentGateInvalidatesAStalePreSendPermit() {
+        let gate = GhifTelemetryConsentGate()
+        let oldOptIn = gate.beginTransition(disabling: {})
+        XCTAssertTrue(gate.completeEnable(oldOptIn, enabling: {}))
+
+        let shouldSend: @Sendable () -> Bool = {
+            gate.isCurrentAndEnabled(oldOptIn)
+        }
+        XCTAssertTrue(shouldSend())
+
+        let newerOptOut = gate.beginTransition(disabling: {})
+        XCTAssertFalse(shouldSend())
+        XCTAssertFalse(gate.completeEnable(oldOptIn, enabling: {}))
+        XCTAssertTrue(gate.isCurrent(newerOptOut))
+        XCTAssertFalse(gate.isCurrentAndEnabled(newerOptOut))
+    }
+
+    @MainActor
+    func testNewerOptOutInvalidatesAnOlderPendingOptIn() async throws {
+        let defaults = UserDefaults.standard
+        let key = GhifTelemetryAppServices.optInKey
+        let previousValue = defaults.object(forKey: key)
+        defer {
+            if let previousValue {
+                defaults.set(previousValue, forKey: key)
+            } else {
+                defaults.removeObject(forKey: key)
+            }
+        }
+
+        let olderOptIn = GhifTelemetryAppServices.beginConsentTransition(true)
+        let newerOptOut = GhifTelemetryAppServices.beginConsentTransition(false)
+
+        XCTAssertFalse(GhifTelemetryAppServices.isCurrentConsentTransition(olderOptIn))
+        XCTAssertTrue(GhifTelemetryAppServices.isCurrentConsentTransition(newerOptOut))
+        let staleOptInApplied = try await GhifTelemetryAppServices.completeConsentTransition(
+            true,
+            generation: olderOptIn
+        )
+        XCTAssertFalse(staleOptInApplied)
+        XCTAssertFalse(defaults.bool(forKey: key))
+    }
+
     @MainActor
     func testPendingEventsArePurgedBeforeRenewedConsent() async throws {
         let root = FileManager.default.temporaryDirectory
@@ -78,7 +134,7 @@ final class GhifTelemetryAppLifecycleTests: XCTestCase {
     #if os(iOS)
     func testTelemetryQueueStorageIsProtectedAndExcludedFromBackup() async throws {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("GhifTelemetryProtection-\\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("GhifTelemetryProtection-\(UUID().uuidString)", isDirectory: true)
         let storageURL = root.appendingPathComponent("GhifTelemetry", isDirectory: true)
             .appendingPathComponent("queue.json")
         let queue = try GhifTelemetryQueue(storageURL: storageURL, enabled: true)

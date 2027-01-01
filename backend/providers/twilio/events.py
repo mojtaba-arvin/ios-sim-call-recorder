@@ -14,7 +14,7 @@ from email.utils import parsedate_to_datetime
 from typing import TypeAlias
 from urllib.parse import urlsplit
 
-from bridge_core.domain import EventType
+from bridge_core.domain import EventType, InvalidParticipant, validate_opaque_participant_ref
 from bridge_core.ports import SignedWebhookRequest
 from bridge_core.webhooks import NormalizedProviderEvent
 
@@ -91,14 +91,11 @@ class TwilioWebhookEventDecoder:
             raise TwilioEventDecodeError("Twilio resource is not owned by this account") from None
         if not isinstance(session_id, str) or not session_id.strip():
             raise TwilioEventDecodeError("resolved session identity is invalid")
-        if participant_ref is not None and (
-            not isinstance(participant_ref, str)
-            or not participant_ref.strip()
-            or participant_ref != participant_ref.strip()
-            or any(char.isspace() for char in participant_ref)
-            or len(participant_ref) > 128
-        ):
-            raise TwilioEventDecodeError("resolved participant reference is invalid")
+        if participant_ref is not None:
+            try:
+                validate_opaque_participant_ref(participant_ref)
+            except InvalidParticipant:
+                raise TwilioEventDecodeError("resolved participant reference is invalid") from None
 
         event_type: EventType
         consent_method = None

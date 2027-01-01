@@ -6,7 +6,10 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from .application import EventApplication, OutboxCommand
-from .domain import BridgeSession, EventType, InvalidTransition, SessionState
+from .domain import (
+    BridgeSession, EventType, InvalidParticipant, InvalidTransition, SessionState,
+    validate_opaque_participant_ref,
+)
 from .ports import BridgeRepository, SignedWebhookRequest, WebhookSignatureVerifier
 
 
@@ -39,8 +42,10 @@ class NormalizedProviderEvent:
         if self.occurred_at.tzinfo is None:
             raise ValueError("occurred_at must be timezone-aware")
         if self.event_type in {EventType.PARTICIPANT_JOINED, EventType.PARTICIPANT_CONSENTED, EventType.PARTICIPANT_DECLINED, EventType.PARTICIPANT_UNAVAILABLE}:
-            if not isinstance(self.participant_ref, str) or not self.participant_ref.strip():
-                raise ValueError("participant event requires opaque participant_ref")
+            try:
+                validate_opaque_participant_ref(self.participant_ref)
+            except InvalidParticipant:
+                raise ValueError("participant event requires opaque participant_ref") from None
         if self.event_type is EventType.PARTICIPANT_CONSENTED:
             if not isinstance(self.consent_policy_version, str) or not self.consent_policy_version.strip():
                 raise ValueError("consent event requires consent_policy_version")
