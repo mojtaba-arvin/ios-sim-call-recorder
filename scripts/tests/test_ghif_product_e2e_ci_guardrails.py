@@ -305,10 +305,10 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
 
     def test_pinned_ghif_dockerfile_keeps_upstream_compiler_settings_unchanged(self) -> None:
         dockerfile_source = (
-            "RUN mkdir -p /out/tmp /out/independent && chown 65532:65532 /out/tmp && \\\n"
-            "    GOGC=off GOMAXPROCS=1 GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif ./cmd/ghif && \\\n"
-            "    GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif-worker ./cmd/ghif-worker && \\\n"
-            "    GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif-healthcheck ./cmd/ghif-healthcheck && \\\n"
+            "RUN mkdir -p /out/tmp /out/independent && chown 65532:65532 /out/tmp && \\n"
+            "    GOGC=off GOMAXPROCS=1 GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif ./cmd/ghif && \\n"
+            "    GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif-worker ./cmd/ghif-worker && \\n"
+            "    GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif-healthcheck ./cmd/ghif-healthcheck && \\n"
             "    GOARCH=${TARGETARCH} go build -trimpath -o /out/ghif-tombstones ./cmd/ghif-tombstones\n"
         )
         with tempfile.TemporaryDirectory() as temporary:
@@ -363,19 +363,25 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
                 with patch.object(backend.subprocess, "Popen", return_value=process):
                     self.assertEqual(backend.main(), 7)
 
-    def test_startup_waits_for_healthy_and_successfully_completed_core_services(self) -> None:
+    def test_startup_batches_compose_inventory_and_inspects_all_required_services(self) -> None:
         product_dev = Mock()
-        product_dev.compose.return_value.stdout = "container-id"
-        results = [
-            subprocess.CompletedProcess(["docker", "inspect"], 0, stdout="running healthy", stderr=""),
-            subprocess.CompletedProcess(["docker", "inspect"], 0, stdout="running healthy", stderr=""),
-            subprocess.CompletedProcess(["docker", "inspect"], 0, stdout="exited 0", stderr=""),
-        ]
-        with patch.object(starter.subprocess, "run", side_effect=results) as inspect_mock:
+        product_dev.compose.return_value.stdout = "postgres-id\napi-id\nminio-id"
+        result = subprocess.CompletedProcess(
+            ["docker", "inspect"],
+            0,
+            stdout="ghif-postgres running healthy\nghif-api running healthy\nghif-minio-ready exited 0\n",
+            stderr="",
+        )
+        with patch.object(starter.subprocess, "run", return_value=result) as inspect_mock:
             starter.wait_for_compose_health(product_dev, timeout_seconds=30)
-        expected = len(starter._CORE_HEALTHY_SERVICES) + len(starter._CORE_COMPLETED_SERVICES)
-        self.assertEqual(product_dev.compose.call_count, expected)
-        self.assertEqual(inspect_mock.call_count, expected)
+        product_dev.compose.assert_called_once_with(
+            "ps", "-a", "-q",
+            check=False,
+            capture_output=True,
+            timeout_seconds=30,
+        )
+        inspect_mock.assert_called_once()
+        self.assertEqual(inspect_mock.call_args.args[-3:], ("postgres-id", "api-id", "minio-id"))
 
     def test_pinned_compose_overlay_gets_idempotent_per_service_gha_caches(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -493,8 +499,8 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
             error = subprocess.CalledProcessError(
                 1,
                 ["docker", "compose", "up"],
-                output="dependency not healthy\\nGHIF_POSTGRES_PASSWORD=secret-password\\n",
-                stderr="otp=123456 challenge_id=challenge-123\\n",
+                output="dependency not healthy\nGHIF_POSTGRES_PASSWORD=secret-password\n",
+                stderr="otp=123456 challenge_id=challenge-123\n",
             )
             with patch.object(otp_bridge, "FIXTURE_PATH", fixture_path):
                 rendered = otp_bridge.sanitized_startup_failure_output(error)
