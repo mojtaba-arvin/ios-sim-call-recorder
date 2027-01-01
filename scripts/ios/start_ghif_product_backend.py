@@ -43,39 +43,67 @@ def wait_for_compose_health(
 
     while time.monotonic() < deadline:
         pending = []
+        remaining_seconds = max(1, int(deadline - time.monotonic()))
+        try:
+            # Query every Compose service in one Docker API request. Repeating
+            # one "compose ps" request per service multiplied daemon latency
+            # and could exhaust the readiness deadline on cold macOS runners.
+            containers = product_dev.compose(
+                "ps", "-a", "-q",
+                check=False,
+                capture_output=True,
+                timeout_seconds=min(30, remaining_seconds),
+            ).stdout.splitlines()
+        except subprocess.TimeoutExpired:
+            last_states = {service: "compose-query-timeout" for service in services}
+            time.sleep(min(3, max(0, deadline - time.monotonic())))
+            continue
+
+        container_ids = [container.strip() for container in containers if container.strip()]
+        state_by_service: dict[str, list[str]] = {}
+        if container_ids:
+            remaining_seconds = max(1, int(deadline - time.monotonic()))
+            try:
+                result = subprocess.run(
+                    [
+                        "docker", "inspect", "--format",
+                        '{{ index .Config.Labels "com.docker.compose.service" }} '
+                        '{{.State.Status}} '
+                        '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.ExitCode}}{{end}}',
+                        *container_ids,
+                    ],
+                    check=False,
+                    capture_output=True,
+                    text=True,
+                    timeout=min(30, remaining_seconds),
+                )
+            except subprocess.TimeoutExpired:
+                last_states = {service: "inspect-timeout" for service in services}
+                time.sleep(min(3, max(0, deadline - time.monotonic())))
+                continue
+
+            if result.returncode == 0:
+                for line in result.stdout.splitlines():
+                    fields = line.strip().split(maxsplit=2)
+                    if len(fields) == 3:
+                        state_by_service.setdefault(fields[0], []).append(
+                            f"{fields[1]} {fields[2]}"
+                        )
+
         for service in services:
-            # Completed init services have exited; include stopped containers
-            # so their successful exit status can be verified.
-            container = product_dev.compose(
-                "ps", "-a", "-q", service, check=False, capture_output=True, timeout_seconds=15
-            ).stdout.strip()
-            if not container:
+            observed = state_by_service.get(service, [])
+            if not observed:
                 last_states[service] = "container-missing"
                 pending.append(service)
                 continue
-            result = subprocess.run(
-                [
-                    "docker", "inspect", "--format",
-                    "{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.ExitCode}}{{end}}",
-                    container,
-                ],
-                check=False,
-                capture_output=True,
-                text=True,
-                timeout=10,
-            )
-            state = result.stdout.strip() if result.returncode == 0 else "inspect-failed"
-            last_states[service] = state
-            if service in healthy_services:
-                if state != "running healthy":
-                    pending.append(service)
-            else:
-                if state != "exited 0":
-                    pending.append(service)
+            expected_state = "running healthy" if service in healthy_services else "exited 0"
+            last_states[service] = "|".join(observed)
+            if any(state != expected_state for state in observed):
+                pending.append(service)
 
         if not pending:
             return
-        time.sleep(3)
+        time.sleep(min(3, max(0, deadline - time.monotonic())))
 
     detail = ", ".join(f"{service}={last_states.get(service, 'unknown')}" for service in services)
     raise TimeoutError(
