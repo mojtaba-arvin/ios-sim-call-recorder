@@ -15,7 +15,7 @@ The workflow deliberately stages the local Compose stack around the native Simul
 ## Bounds and invariants
 
 - Core backend startup and processing startup have separate finite deadlines. Processing startup is bounded to 600 seconds; Compose startup and service readiness each receive at most half of that budget.
-- Health-bearing services must be `running healthy`; one-shot initialization services must be `exited 0`. A process being merely present is not readiness.
+- Health-bearing services must be `running healthy`; one-shot initialization services must be `exited 0`. A process being merely present is not readiness. The readiness poll batches Compose container discovery into one bounded query and inspects all required services together, retrying transient daemon-query timeouts only within the existing finite deadline.
 - E2E worker polling uses a 5-second interval and the fault-proxy healthcheck uses a 10-second interval to avoid unnecessary contention with the Simulator. Readiness and transcript assertions remain mandatory.
 - The bridge accepts only the loopback bind address and compares bearer tokens in constant time. The processing action is unavailable until an OTP fixture exists and runs at most once after successful completion.
 - Image source revisions, immutable GHif image digests, test assertions, sanitized evidence, and cleanup requirements are not relaxed by the staged startup.
