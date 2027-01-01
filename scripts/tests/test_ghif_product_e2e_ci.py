@@ -401,7 +401,7 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
             timeout_seconds=30,
         )
         inspect_mock.assert_called_once()
-        self.assertEqual(inspect_mock.call_args.args[-3:], ("postgres-id", "api-id", "minio-id"))
+        self.assertEqual(inspect_mock.call_args.args[0][-3:], ["postgres-id", "api-id", "minio-id"])
 
     def test_startup_retries_a_bounded_compose_inventory_timeout(self) -> None:
         product_dev = Mock()
