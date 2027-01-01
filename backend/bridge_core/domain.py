@@ -1,6 +1,8 @@
 """Provider-neutral conference bridge session domain."""
 from __future__ import annotations
 
+import re
+
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import StrEnum
@@ -44,6 +46,34 @@ class ConsentRequired(PermissionError):
 
 class InvalidParticipant(ValueError):
     pass
+
+
+_OPAQUE_PARTICIPANT_REF = re.compile(r"[A-Za-z][A-Za-z0-9._:-]{0,127}\Z")
+_UUID_PARTICIPANT_REF = re.compile(
+    r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\Z"
+)
+
+
+def validate_opaque_participant_ref(value: str) -> None:
+    """Reject phone-shaped values before opaque participant IDs reach provider metadata."""
+    if (
+        not isinstance(value, str)
+        or not value
+        or value != value.strip()
+        or not value.isascii()
+        or any(character.isspace() for character in value)
+        or len(value) > 128
+    ):
+        raise InvalidParticipant("a valid opaque participant reference is required")
+
+    uuid_candidate = value.removeprefix("participant-")
+    if _UUID_PARTICIPANT_REF.fullmatch(value) or _UUID_PARTICIPANT_REF.fullmatch(uuid_candidate):
+        return
+    if (
+        _OPAQUE_PARTICIPANT_REF.fullmatch(value) is None
+        or sum(character.isdigit() for character in value) >= 7
+    ):
+        raise InvalidParticipant("a valid opaque participant reference is required")
 
 
 _ALLOWED = {
@@ -294,11 +324,4 @@ class BridgeSession:
 
     @staticmethod
     def _require_ref(value: str) -> None:
-        if (
-            not isinstance(value, str)
-            or not value
-            or value != value.strip()
-            or any(character.isspace() for character in value)
-            or len(value) > 128
-        ):
-            raise InvalidParticipant("a valid opaque participant reference is required")
+        validate_opaque_participant_ref(value)

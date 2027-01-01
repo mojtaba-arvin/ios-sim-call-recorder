@@ -95,6 +95,24 @@ private struct TelemetryReceiptEventFixture: Encodable {
     enum CodingKeys: String, CodingKey { case eventID = "event_id"; case disposition }
 }
 
+private final class ConsentProbe: @unchecked Sendable {
+    private let lock = NSLock()
+    private var checks = 0
+
+    func allowsSend() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        checks += 1
+        return checks < 3
+    }
+
+    var checkCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return checks
+    }
+}
+
 private struct TelemetryReceiptFixture: Encodable {
     let acceptedCount: Int
     let duplicateCount: Int
@@ -1107,7 +1125,7 @@ final class GhifMobileAPIClientTests: XCTestCase {
         let store = MemoryGhifCredentialStore(try credentials())
         let api = try client(transport: transport, store: store)
 
-        let result = try await api.sendTelemetryBatch(batch)
+        let result = try await api.sendTelemetryBatch(batch, shouldSend: { true })
         XCTAssertEqual(result.acceptedCount, 1)
         XCTAssertEqual(result.duplicateCount, 0)
 
@@ -1122,6 +1140,38 @@ final class GhifMobileAPIClientTests: XCTestCase {
         XCTAssertNil(object["user_id"])
         XCTAssertNil(object["device_id"])
         XCTAssertNil(object["account_id"])
+    }
+
+    func testSendTelemetryBatchDoesNotReturnReceiptAfterConsentRevocation() async throws {
+        let eventID = UUID(uuidString: "7d64e8b0-2b44-4c8f-a5e1-4f4a0f2c1001")!
+        let event = try GhifTelemetryEvent(
+            eventID: eventID,
+            sequence: 1,
+            eventType: .appOpened,
+            occurredAt: fixedNow,
+            appVersion: "1.2.3",
+            properties: ["launch_source": "launcher"]
+        )
+        let batch = try GhifTelemetryBatch(events: [event])
+        let receipt = TelemetryReceiptFixture(
+            acceptedCount: 1,
+            duplicateCount: 0,
+            events: [TelemetryReceiptEventFixture(eventID: eventID, disposition: "accepted")]
+        )
+        let transport = StubGhifTransport(responses: [try response(200, receipt)])
+        let api = try client(transport: transport, store: MemoryGhifCredentialStore(try credentials()))
+        let consent = ConsentProbe()
+
+        do {
+            _ = try await api.sendTelemetryBatch(batch, shouldSend: { consent.allowsSend() })
+            XCTFail("A response received after consent revocation must not return an acknowledgement receipt.")
+        } catch {
+            XCTAssertTrue(error is CancellationError)
+        }
+
+        let requests = await transport.recordedRequests()
+        XCTAssertEqual(requests.count, 1)
+        XCTAssertEqual(consent.checkCount, 3)
     }
 
     func testSendTelemetryBatchRejectsReceiptForDifferentEvent() async throws {
@@ -1145,7 +1195,7 @@ final class GhifMobileAPIClientTests: XCTestCase {
         let api = try client(transport: transport, store: MemoryGhifCredentialStore(try credentials()))
 
         do {
-            _ = try await api.sendTelemetryBatch(batch)
+            _ = try await api.sendTelemetryBatch(batch, shouldSend: { true })
             XCTFail("A receipt must acknowledge exactly the submitted event IDs.")
         } catch {
             XCTAssertEqual(error as? GhifMobileAPIModelError, .invalidTelemetryReceipt)
@@ -1181,7 +1231,7 @@ final class GhifMobileAPIClientTests: XCTestCase {
             accountBinding: "account-a"
         )
 
-        let outcome = try await coordinator.flushOneBatch()
+        let outcome = try await coordinator.flushOneBatch(shouldSend: { true })
         XCTAssertEqual(outcome, .acknowledged(accepted: 1, duplicates: 0))
         let snapshot = await queue.snapshot()
         XCTAssertEqual(snapshot.pendingEventCount, 0)
@@ -1212,7 +1262,7 @@ final class GhifMobileAPIClientTests: XCTestCase {
         )
 
         do {
-            _ = try await coordinator.flushOneBatch()
+            _ = try await coordinator.flushOneBatch(shouldSend: { true })
             XCTFail("Rate-limited events must remain queued.")
         } catch {
             guard let apiError = error as? GhifMobileAPIError,
