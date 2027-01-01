@@ -188,7 +188,18 @@ if state not in {"Booted", "Booting"}:
 # simctl bootstatus can finish while the GUI-backed system UI is still coming up.
 # Launch the selected Simulator window explicitly so SpringBoard and AX services
 # are started before XCTest asks for the AX-loaded notification.
-run(["open", "-a", "Simulator", "--args", "-CurrentDeviceUDID", device_id], 30)
+try:
+    subprocess.Popen(
+        ["open", "-a", "Simulator", "--args", "-CurrentDeviceUDID", device_id],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+except OSError as error:
+    raise SystemExit(
+        f"Could not launch the selected Simulator GUI ({type(error).__name__})."
+    ) from None
 remaining = boot_timeout - int(time.monotonic() - boot_started)
 if remaining <= 0:
     raise SystemExit("Simulator boot consumed the entire bounded UI-readiness budget.")
