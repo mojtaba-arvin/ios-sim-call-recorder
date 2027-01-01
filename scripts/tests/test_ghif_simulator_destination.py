@@ -188,7 +188,7 @@ class SimulatorDestinationTests(unittest.TestCase):
         boot = build_script.index("boot_ghif_product_simulator.py")
         waiter = build_script.index("wait_for_simulator_ui_ready.py")
         build = build_script.index("xcodebuild -quiet")
-        wait = build_script.index('wait "$SIMULATOR_UI_WAIT_PID"')
+        wait = build_script.index('wait "$SIMULATOR_UI_WAIT_PID"', build)
         self.assertLess(boot, waiter)
         self.assertLess(waiter, build)
         self.assertLess(build, wait)
@@ -199,6 +199,7 @@ class SimulatorDestinationTests(unittest.TestCase):
         self.assertIn("test-without-building", run_script)
         self.assertIn("wait_for_simulator_ui_ready.py", run_script)
         self.assertIn("SpringBoard and accessibility readiness", run_script)
+
     def test_release_preflight_simulator_bootstatus_has_hard_timeout(self):
         repository_root = Path(__file__).resolve().parents[2]
         workflow = (repository_root / ".github/workflows/release-preflight.yml").read_text(
