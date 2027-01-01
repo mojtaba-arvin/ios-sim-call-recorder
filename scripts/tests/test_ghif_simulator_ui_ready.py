@@ -40,7 +40,7 @@ class SimulatorUIReadinessTests(unittest.TestCase):
             stderr="",
         )
         run = Mock(side_effect=[incomplete, complete])
-        clock = Mock(side_effect=[0.0, 0.0, 1.0, 1.0])
+        clock = Mock(return_value=1.0)
         sleep = Mock()
         found = wait_for_simulator_ui(
             DEVICE_ID,
