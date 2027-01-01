@@ -476,6 +476,34 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
             read.assert_called_once_with(cwd=ghif_dir, timeout_seconds=60, attempts=2, retry_delay_seconds=2)
             write.assert_called_once_with(fixture_path, "challenge-123", "123456", "+12025550123")
 
+    def test_processing_startup_budget_reserves_time_for_compose_and_health_readback(self) -> None:
+        source = (ROOT / "scripts/ios/start_ghif_product_backend.py").read_text(encoding="utf-8")
+        self.assertIn("phase_budget_seconds = max(60, timeout_seconds - 60)", source)
+        self.assertIn("(phase_budget_seconds * 3) // 4", source)
+        self.assertIn("timeout_seconds=compose_timeout_seconds", source)
+        self.assertIn("timeout_seconds=health_timeout_seconds", source)
+
+    def test_processing_startup_failure_diagnostics_are_redacted_and_bounded(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            fixture_path = Path(temporary) / "fixture.json"
+            fixture_path.write_text(
+                '{"phone":"+12025550123","otp":"123456","challenge_id":"challenge-123"}',
+                encoding="utf-8",
+            )
+            error = subprocess.CalledProcessError(
+                1,
+                ["docker", "compose", "up"],
+                output="dependency not healthy\\nGHIF_POSTGRES_PASSWORD=secret-password\\n",
+                stderr="otp=123456 challenge_id=challenge-123\\n",
+            )
+            with patch.object(otp_bridge, "FIXTURE_PATH", fixture_path):
+                rendered = otp_bridge.sanitized_startup_failure_output(error)
+        self.assertIn("dependency not healthy", rendered)
+        self.assertNotIn("secret-password", rendered)
+        self.assertNotIn("123456", rendered)
+        self.assertNotIn("challenge-123", rendered)
+        self.assertLessEqual(len(rendered), 12000)
+
     def test_native_product_e2e_readiness_and_xcresult_metadata_are_reported(self) -> None:
         script = (ROOT / "scripts/ios/run_ghif_product_e2e.sh").read_text(encoding="utf-8")
         self.assertIn('GHIF_API_READINESS_TIMEOUT_SECONDS:-300', script)
