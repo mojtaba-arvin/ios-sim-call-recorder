@@ -341,6 +341,16 @@ class HTTPAPITests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(status, 400)
         self.assertEqual(payload["error"], "invalid_request")
 
+    async def test_phone_like_participant_refs_are_rejected(self):
+        for participant_ref in ("+15555550123", "555-555-5555", "participant-15555550123"):
+            with self.subTest(participant_ref=participant_ref):
+                status, payload = await self.request(
+                    "POST", "/v1/bridge-sessions", token=self.token,
+                    body={"participant_refs": ["opaque-a", participant_ref]},
+                )
+                self.assertEqual(status, 400)
+                self.assertEqual(payload["error"], "invalid_request")
+
     async def test_cancel_before_provider_activity(self):
         status, created = await self.request(
             "POST", "/v1/bridge-sessions", token=self.token,

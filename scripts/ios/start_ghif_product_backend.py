@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Start prebuilt GHif/VoxPipe services and verify every critical health check."""
+"""Start the GHif product stack in resource-aware, independently verified phases."""
 
 from __future__ import annotations
 
@@ -10,24 +10,45 @@ import time
 from pathlib import Path
 
 
-_REQUIRED_HEALTHY_SERVICES = (
-    "ghif-postgres",
-    "ghif-api",
-    "ghif-worker",
+_CORE_HEALTHY_SERVICES = ("ghif-postgres", "ghif-api")
+_CORE_COMPLETED_SERVICES = ("ghif-minio-ready",)
+_PROCESSING_HEALTHY_SERVICES = (
     "voxpipe-postgres",
     "voxpipe-api",
     "voxpipe-workflow-worker",
+    "voxpipe-fault-proxy",
+    "ghif-worker",
+)
+_PROCESSING_COMPLETED_SERVICES = (
+    "voxpipe-bootstrap",
+    "voxpipe-storage-init",
+    "voxpipe-model-volume-init",
+    "voxpipe-model-init",
 )
 
+# Kept as a compatibility alias for the existing guardrail tests.
+_REQUIRED_HEALTHY_SERVICES = _CORE_HEALTHY_SERVICES
 
-def wait_for_compose_health(product_dev, timeout_seconds: int = 240) -> None:
+
+def wait_for_compose_health(
+    product_dev,
+    timeout_seconds: int = 240,
+    *,
+    healthy_services: tuple[str, ...] = _CORE_HEALTHY_SERVICES,
+    completed_services: tuple[str, ...] = _CORE_COMPLETED_SERVICES,
+) -> None:
     deadline = time.monotonic() + timeout_seconds
     last_states: dict[str, str] = {}
+    services = (*healthy_services, *completed_services)
 
     while time.monotonic() < deadline:
         pending = []
-        for service in _REQUIRED_HEALTHY_SERVICES:
-            container = product_dev.compose("ps", "-q", service, check=False, capture_output=True, timeout_seconds=15).stdout.strip()
+        for service in services:
+            # Completed init services have exited; include stopped containers
+            # so their successful exit status can be verified.
+            container = product_dev.compose(
+                "ps", "-a", "-q", service, check=False, capture_output=True, timeout_seconds=15
+            ).stdout.strip()
             if not container:
                 last_states[service] = "container-missing"
                 pending.append(service)
@@ -35,7 +56,7 @@ def wait_for_compose_health(product_dev, timeout_seconds: int = 240) -> None:
             result = subprocess.run(
                 [
                     "docker", "inspect", "--format",
-                    "{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}no-healthcheck{{end}}",
+                    "{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.ExitCode}}{{end}}",
                     container,
                 ],
                 check=False,
@@ -45,34 +66,95 @@ def wait_for_compose_health(product_dev, timeout_seconds: int = 240) -> None:
             )
             state = result.stdout.strip() if result.returncode == 0 else "inspect-failed"
             last_states[service] = state
-            if state != "running healthy":
-                pending.append(service)
+            if service in healthy_services:
+                if state != "running healthy":
+                    pending.append(service)
+            else:
+                if state != "exited 0":
+                    pending.append(service)
 
         if not pending:
             return
         time.sleep(3)
 
-    detail = ", ".join(f"{service}={last_states.get(service, 'unknown')}" for service in _REQUIRED_HEALTHY_SERVICES)
-    raise TimeoutError(f"Integrated backend service health deadline exceeded ({timeout_seconds}s): {detail}")
+    detail = ", ".join(f"{service}={last_states.get(service, 'unknown')}" for service in services)
+    raise TimeoutError(
+        f"Integrated backend service health deadline exceeded ({timeout_seconds}s): {detail}"
+    )
 
 
-def main() -> int:
-    ghif_root = Path(os.environ.get("GHIF_PRODUCT_CHECKOUT", "ghif")).resolve()
+def start_core_services(product_dev) -> None:
+    # OTP/account flows need only GHif API, its database and MinIO. Keep the
+    # CPU-heavy VoxPipe workflow and asynchronous GHif worker off until login.
+    product_dev.compose(
+        "up", "--detach", "--no-build",
+        "ghif-api", "ghif-postgres", "ghif-minio-ready",
+        timeout_seconds=600,
+    )
+    wait_for_compose_health(
+        product_dev,
+        timeout_seconds=240,
+        healthy_services=_CORE_HEALTHY_SERVICES,
+        completed_services=_CORE_COMPLETED_SERVICES,
+    )
+    product_dev.wait_for_api(timeout_seconds=30)
+    account_id, _device_id, _access_token = product_dev.provision_test_identity()
+    if account_id == product_dev.read_environment_file()["VOXPIPE_TENANT_ID"]:
+        raise SystemExit("GHif account and VoxPipe tenant identifiers must remain independent.")
+    print(
+        "Core GHif API, PostgreSQL and MinIO are healthy; processing services remain stopped until OTP login.",
+        flush=True,
+    )
+    print(
+        "Disposable OTP identity provisioned; no OTP, access token, service credential, or account identifier was printed.",
+        flush=True,
+    )
+
+
+def start_processing_services(product_dev, timeout_seconds: int = 600) -> None:
+    if timeout_seconds < 60 or timeout_seconds > 600:
+        raise ValueError("processing service startup timeout must be between 60 and 600 seconds")
+    # Starting ghif-worker pulls in only its real processing dependencies:
+    # VoxPipe DB/bootstrap/API/model/workflow worker and the E2E fault proxy.
+    # The standalone VoxPipe worker is intentionally not part of this path.
+    phase_timeout_seconds = (timeout_seconds - 60) // 2
+    product_dev.compose(
+        "up", "--detach", "--no-build", "ghif-worker",
+        timeout_seconds=phase_timeout_seconds,
+    )
+    wait_for_compose_health(
+        product_dev,
+        timeout_seconds=phase_timeout_seconds,
+        healthy_services=_PROCESSING_HEALTHY_SERVICES,
+        completed_services=_PROCESSING_COMPLETED_SERVICES,
+    )
+    print(
+        "VoxPipe API/workflow, E2E fault proxy and GHif processing worker are healthy.",
+        flush=True,
+    )
+
+
+def load_product_dev(ghif_root: Path):
     scripts = ghif_root / "scripts"
     if not (scripts / "product_dev.py").is_file():
         raise SystemExit("Pinned GHif product_dev.py checkout is missing.")
     sys.path.insert(0, str(scripts))
     import product_dev
+    return product_dev
 
-    values = product_dev.write_environment_file()
-    product_dev.compose("up", "--detach", "--no-build")
-    wait_for_compose_health(product_dev, timeout_seconds=240)
-    product_dev.wait_for_api(timeout_seconds=30)
-    account_id, _device_id, _access_token = product_dev.provision_test_identity()
-    if account_id == values["VOXPIPE_TENANT_ID"]:
-        raise SystemExit("GHif account and VoxPipe tenant identifiers must remain independent.")
-    print("Integrated GHif API, worker, both PostgreSQL services and VoxPipe workflow worker are healthy.", flush=True)
-    print("Disposable OTP identity provisioned; no OTP, access token, service credential, or account identifier was printed.", flush=True)
+
+def main() -> int:
+    stage = sys.argv[1] if len(sys.argv) > 1 else "start"
+    if stage not in {"start", "processing"}:
+        raise SystemExit("Usage: start_ghif_product_backend.py start|processing")
+    ghif_root = Path(os.environ.get("GHIF_PRODUCT_CHECKOUT", "ghif")).resolve()
+    product_dev = load_product_dev(ghif_root)
+    product_dev.write_environment_file()
+    if stage == "start":
+        start_core_services(product_dev)
+    else:
+        timeout_seconds = int(os.environ.get("GHIF_PRODUCT_PROCESSING_TIMEOUT_SECONDS", "600"))
+        start_processing_services(product_dev, timeout_seconds=timeout_seconds)
     return 0
 
 

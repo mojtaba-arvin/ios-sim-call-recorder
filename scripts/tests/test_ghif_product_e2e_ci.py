@@ -7,7 +7,10 @@ import runpy
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
+import urllib.error
+import urllib.request
 from pathlib import Path
 from unittest.mock import MagicMock, Mock, patch
 
@@ -193,11 +196,23 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
   voxpipe-workflow-worker:
     environment:
       VOXPIPE_WORKFLOW_LEASE_SECONDS: "60"
+      VOXPIPE_WORKFLOW_POLL_INTERVAL_SECONDS: "1"
   voxpipe-fault-proxy:
     image: python:3.13-alpine
     command: ["python3", "-u", "/app/voxpipe_fault_proxy.py"]
     volumes:
       - ./scripts/voxpipe_fault_proxy.py:/app/voxpipe_fault_proxy.py:ro
+    healthcheck:
+      test: ["CMD", "python3", "-c", "pass"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+  ghif-worker:
+    environment:
+      GHIF_PROCESSING_POLL_INTERVAL: 1s
+      GHIF_PROCESSING_RETRY_BASE_DELAY: 1s
+      GHIF_PROCESSING_RETRY_MAX_DELAY: 5s
 """,
                 encoding="utf-8",
             )
@@ -215,6 +230,39 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
             self.assertNotIn("python:3.13-alpine", second)
             self.assertEqual(second.count("build: !reset null"), 7)
             self.assertIn('VOXPIPE_WORKFLOW_LEASE_SECONDS: "60"', second)
+            self.assertIn('VOXPIPE_WORKFLOW_SCHEDULER_INTERVAL_SECONDS: "5"', second)
+            self.assertIn('VOXPIPE_WORKFLOW_POLL_INTERVAL_SECONDS: "5"', second)
+            self.assertIn("GHIF_PROCESSING_POLL_INTERVAL: 5s", second)
+            self.assertIn("GHIF_PROCESSING_RETRY_BASE_DELAY: 5s", second)
+            self.assertIn("GHIF_PROCESSING_RETRY_MAX_DELAY: 15s", second)
+            self.assertIn("interval: 10s", second)
+
+    def test_resource_aware_e2e_polling_patch_is_idempotent(self) -> None:
+        source = """services:
+  voxpipe-workflow-worker:
+    environment:
+      VOXPIPE_WORKFLOW_LEASE_SECONDS: "60"
+      VOXPIPE_WORKFLOW_POLL_INTERVAL_SECONDS: "1"
+  ghif-worker:
+    environment:
+      GHIF_PROCESSING_POLL_INTERVAL: 1s
+      GHIF_PROCESSING_RETRY_BASE_DELAY: 1s
+      GHIF_PROCESSING_RETRY_MAX_DELAY: 5s
+  voxpipe-fault-proxy:
+    healthcheck:
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+"""
+        first = prepare.configure_resource_aware_e2e_polling(source)
+        second = prepare.configure_resource_aware_e2e_polling(first)
+        self.assertEqual(first, second)
+        self.assertIn('VOXPIPE_WORKFLOW_POLL_INTERVAL_SECONDS: "5"', first)
+        self.assertIn("GHIF_PROCESSING_POLL_INTERVAL: 5s", first)
+        self.assertIn("GHIF_PROCESSING_RETRY_BASE_DELAY: 5s", first)
+        self.assertIn("GHIF_PROCESSING_RETRY_MAX_DELAY: 15s", first)
+        self.assertIn("interval: 10s", first)
 
     def test_prebuilt_voxpipe_mode_fails_closed_without_fault_proxy_service(self) -> None:
         source_sha = "d" * 40
@@ -326,14 +374,56 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
                 with patch.object(backend.subprocess, "Popen", return_value=process):
                     self.assertEqual(backend.main(), 7)
 
-    def test_startup_waits_for_each_critical_service_healthcheck(self) -> None:
+    def test_startup_waits_for_healthy_and_successfully_completed_core_services(self) -> None:
         product_dev = Mock()
         product_dev.compose.return_value.stdout = "container-id"
-        result = subprocess.CompletedProcess(["docker", "inspect"], 0, stdout="running healthy", stderr="")
-        with patch.object(starter.subprocess, "run", return_value=result) as inspect_mock:
+        results = [
+            subprocess.CompletedProcess(["docker", "inspect"], 0, stdout="running healthy", stderr=""),
+            subprocess.CompletedProcess(["docker", "inspect"], 0, stdout="running healthy", stderr=""),
+            subprocess.CompletedProcess(["docker", "inspect"], 0, stdout="exited 0", stderr=""),
+        ]
+        with patch.object(starter.subprocess, "run", side_effect=results) as inspect_mock:
             starter.wait_for_compose_health(product_dev, timeout_seconds=30)
-        self.assertEqual(product_dev.compose.call_count, len(starter._REQUIRED_HEALTHY_SERVICES))
-        self.assertEqual(inspect_mock.call_count, len(starter._REQUIRED_HEALTHY_SERVICES))
+        expected = len(starter._CORE_HEALTHY_SERVICES) + len(starter._CORE_COMPLETED_SERVICES)
+        self.assertEqual(product_dev.compose.call_count, expected)
+        self.assertEqual(inspect_mock.call_count, expected)
+        for compose_call in product_dev.compose.call_args_list:
+            self.assertEqual(compose_call.args[:3], ("ps", "-a", "-q"))
+
+    def test_core_backend_starts_only_api_database_and_minio(self) -> None:
+        product_dev = Mock()
+        product_dev.read_environment_file.return_value = {"VOXPIPE_TENANT_ID": "voxpipe-tenant"}
+        product_dev.provision_test_identity.return_value = ("ghif-account", "device", "token")
+        with patch.object(starter, "wait_for_compose_health") as wait:
+            starter.start_core_services(product_dev)
+        product_dev.compose.assert_called_once_with(
+            "up", "--detach", "--no-build",
+            "ghif-api", "ghif-postgres", "ghif-minio-ready",
+            timeout_seconds=600,
+        )
+        wait.assert_called_once_with(
+            product_dev,
+            timeout_seconds=240,
+            healthy_services=starter._CORE_HEALTHY_SERVICES,
+            completed_services=starter._CORE_COMPLETED_SERVICES,
+        )
+        product_dev.wait_for_api.assert_called_once_with(timeout_seconds=30)
+        product_dev.provision_test_identity.assert_called_once_with()
+
+    def test_processing_backend_starts_only_the_ghif_worker_dependency_graph(self) -> None:
+        product_dev = Mock()
+        with patch.object(starter, "wait_for_compose_health") as wait:
+            starter.start_processing_services(product_dev, timeout_seconds=600)
+        product_dev.compose.assert_called_once_with(
+            "up", "--detach", "--no-build", "ghif-worker",
+            timeout_seconds=270,
+        )
+        wait.assert_called_once_with(
+            product_dev,
+            timeout_seconds=270,
+            healthy_services=starter._PROCESSING_HEALTHY_SERVICES,
+            completed_services=starter._PROCESSING_COMPLETED_SERVICES,
+        )
 
     def test_pinned_compose_overlay_gets_idempotent_per_service_gha_caches(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -524,6 +614,87 @@ class LocalOTPFixtureTests(unittest.TestCase):
                 "123456",
                 "+12025550123",
             )
+
+    def test_processing_start_bridge_requires_fixture_auth_and_is_idempotent(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            ghif_dir = Path(temporary) / "ghif"
+            ghif_dir.mkdir()
+            start_processing = Mock()
+            server = bridge.OTPBridgeServer(
+                ("127.0.0.1", 0),
+                bridge_token="a" * 48,
+                phone="+12025550123",
+                ghif_dir=ghif_dir,
+                fixture_path=Path(temporary) / "fixture.json",
+                http_timeout_seconds=90,
+                docker_timeout_seconds=60,
+                docker_attempts=2,
+                retry_delay_seconds=2,
+                processing_timeout_seconds=600,
+                start_processing_fn=start_processing,
+            )
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            base_url = f"http://127.0.0.1:{server.server_address[1]}/start-processing"
+
+            def request(token: str):
+                req = urllib.request.Request(
+                    base_url,
+                    data=b"",
+                    headers={"Authorization": f"Bearer {token}"},
+                    method="POST",
+                )
+                return urllib.request.urlopen(req, timeout=3)
+
+            try:
+                with self.assertRaises(urllib.error.HTTPError) as missing_fixture:
+                    request("a" * 48)
+                self.assertEqual(missing_fixture.exception.code, 409)
+                server.fixture = {
+                    "challenge_id": "challenge-123",
+                    "otp": "123456",
+                    "phone": "+12025550123",
+                }
+                with self.assertRaises(urllib.error.HTTPError) as unauthorized:
+                    request("wrong-token")
+                self.assertEqual(unauthorized.exception.code, 401)
+                with request("a" * 48) as response:
+                    self.assertEqual(response.status, 200)
+                with request("a" * 48) as response:
+                    self.assertEqual(response.status, 200)
+                start_processing.assert_called_once_with(ghif_dir, timeout_seconds=600)
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join(timeout=3)
+
+    def test_processing_start_runner_is_bounded_and_does_not_log_command_output(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            ghif_dir = Path(temporary) / "ghif"
+            ghif_dir.mkdir()
+            runner = Mock(return_value=subprocess.CompletedProcess([], 0, stdout="", stderr=""))
+            with patch.dict(
+                bridge.os.environ,
+                {
+                    "PATH": "/usr/bin",
+                    "GHIF_LOCAL_OTP_BRIDGE_TOKEN": "must-not-propagate",
+                    "GHIF_LOCAL_PHONE": "+12025550123",
+                    "GHIF_API_IMAGE": "ghcr.io/example/ghif-api@sha256:abc",
+                    "GHIF_WORKER_IMAGE": "ghcr.io/example/ghif-worker@sha256:def",
+                    "VOXPIPE_API_IMAGE": "ghcr.io/example/voxpipe-api@sha256:123",
+                },
+                clear=True,
+            ):
+                bridge.start_processing_services(ghif_dir, timeout_seconds=600, run_fn=runner)
+            environment = runner.call_args.kwargs["env"]
+            self.assertEqual(runner.call_args.args[0][-1], "processing")
+            self.assertEqual(runner.call_args.kwargs["timeout"], 600)
+            self.assertEqual(environment["GHIF_PRODUCT_CHECKOUT"], str(ghif_dir))
+            self.assertEqual(environment["GHIF_PRODUCT_E2E"], "1")
+            self.assertEqual(environment["GHIF_PRODUCT_PROCESSING_TIMEOUT_SECONDS"], "600")
+            self.assertEqual(environment["GHIF_API_IMAGE"], "ghcr.io/example/ghif-api@sha256:abc")
+            self.assertNotIn("GHIF_LOCAL_OTP_BRIDGE_TOKEN", environment)
+            self.assertNotIn("GHIF_LOCAL_PHONE", environment)
 
     def test_fixture_is_written_with_private_permissions(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

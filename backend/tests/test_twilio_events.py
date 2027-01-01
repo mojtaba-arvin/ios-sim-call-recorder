@@ -73,6 +73,17 @@ class TwilioWebhookEventDecoderTests(unittest.TestCase):
         self.assertEqual(event.event_type, EventType.PARTICIPANT_JOINED)
         self.assertEqual(event.participant_ref, "participant-internal-1")
 
+    def test_phone_like_resolved_participant_reference_is_rejected(self):
+        decoder = TwilioWebhookEventDecoder(
+            account_sid=ACCOUNT,
+            provider_account_id="twilio-prod-account-opaque",
+            consent_policy_version="consent-v1",
+            resolve_session=lambda call_sid, conference_sid: ("session-internal-1", "+15555550123"),
+            clock=lambda: datetime(2026, 11, 20, tzinfo=timezone.utc),
+        )
+        with self.assertRaises(TwilioEventDecodeError):
+            decoder(self.request("consent", {**self.base(), "Digits": "1"}))
+
     def test_conference_participant_leave_is_acknowledged_as_status(self):
         event = self.decoder(self.request("conference", {
             **self.base(), "ConferenceSid": CONFERENCE,

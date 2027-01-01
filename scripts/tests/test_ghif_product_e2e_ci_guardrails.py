@@ -119,6 +119,41 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         self.assertIn("--total-timeout-seconds 180", failure_diagnostics)
 
         self.assertIn("ghif-local-otp-bridge.log", workflow)
+        self.assertIn("GHIF_PRODUCT_PROCESSING_TIMEOUT_SECONDS", run_script)
+        guide = (ROOT / "docs/engineering/ghif-local-product-e2e.md").read_text(encoding="utf-8")
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("[GHif local Product E2E guide](docs/engineering/ghif-local-product-e2e.md)", readme)
+        self.assertIn("Core backend", guide)
+        self.assertIn("Processing backend", guide)
+        self.assertIn("start-processing", guide)
+        self.assertIn("exited 0", guide)
+        product_run_start = workflow.index("- name: Run native iOS Simulator product E2E")
+        product_run_end = workflow.index("\n      - name:", product_run_start + 1)
+        product_run_step = workflow[product_run_start:product_run_end]
+        self.assertIn('GHIF_PRODUCT_E2E: "1"', product_run_step)
+        self.assertIn('GHIF_PRODUCT_PROCESSING_TIMEOUT_SECONDS: "600"', product_run_step)
+        self.assertIn('"/start-processing"', bridge_script)
+        self.assertIn("def do_POST", bridge_script)
+        ui_test = (ROOT / "Apps/CallRecorderApp/UITests/GhifLocalProductE2ETests.swift").read_text(encoding="utf-8")
+        fixture_request = ui_test.split("private func loadLocalAuthFixture", 1)[1].split("private func startProcessingServices", 1)[0]
+        processing_request = ui_test.split("private func startProcessingServices", 1)[1].split("@MainActor", 1)[0]
+        self.assertIn('request.httpMethod = "GET"', fixture_request)
+        self.assertIn('request.httpMethod = "POST"', processing_request)
+        self.assertIn("processing_lock", bridge_script)
+        self.assertIn("processing_started", bridge_script)
+        self.assertIn("start_processing_services", bridge_script)
+        starter = (ROOT / "scripts/ios/start_ghif_product_backend.py").read_text(encoding="utf-8")
+        self.assertIn('_CORE_HEALTHY_SERVICES = ("ghif-postgres", "ghif-api")', starter)
+        self.assertIn('_CORE_COMPLETED_SERVICES = ("ghif-minio-ready",)', starter)
+        self.assertIn('"ghif-api", "ghif-postgres", "ghif-minio-ready"', starter)
+        self.assertIn('"up", "--detach", "--no-build", "ghif-worker"', starter)
+        self.assertIn('_PROCESSING_HEALTHY_SERVICES = (', starter)
+        self.assertNotIn('product_dev.compose("up", "--detach", "--no-build")', starter)
+        polling = (ROOT / "scripts/ios/prepare_ghif_product_backend.py").read_text(encoding="utf-8")
+        self.assertIn("configure_resource_aware_e2e_polling", polling)
+        ui_test = (ROOT / "Apps/CallRecorderApp/UITests/GhifLocalProductE2ETests.swift").read_text(encoding="utf-8")
+        self.assertIn("try await startProcessingServices(using: context)", ui_test)
+        self.assertIn("request.timeoutInterval = 660", ui_test)
         project = (ROOT / "project.yml").read_text(encoding="utf-8")
         live_e2e_entry = project.split(
             "path: Apps/CallRecorderApp/Resources/LiveE2E", 1
@@ -208,11 +243,23 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
   voxpipe-workflow-worker:
     environment:
       VOXPIPE_WORKFLOW_LEASE_SECONDS: "60"
+      VOXPIPE_WORKFLOW_POLL_INTERVAL_SECONDS: "1"
   voxpipe-fault-proxy:
     image: python:3.13-alpine
     command: ["python3", "-u", "/app/voxpipe_fault_proxy.py"]
     volumes:
       - ./scripts/voxpipe_fault_proxy.py:/app/voxpipe_fault_proxy.py:ro
+    healthcheck:
+      test: ["CMD", "python3", "-c", "pass"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+  ghif-worker:
+    environment:
+      GHIF_PROCESSING_POLL_INTERVAL: 1s
+      GHIF_PROCESSING_RETRY_BASE_DELAY: 1s
+      GHIF_PROCESSING_RETRY_MAX_DELAY: 5s
 """,
                 encoding="utf-8",
             )
@@ -230,6 +277,12 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
             self.assertNotIn("python:3.13-alpine", second)
             self.assertEqual(second.count("build: !reset null"), 7)
             self.assertIn('VOXPIPE_WORKFLOW_LEASE_SECONDS: "60"', second)
+            self.assertIn('VOXPIPE_WORKFLOW_SCHEDULER_INTERVAL_SECONDS: "5"', second)
+            self.assertIn('VOXPIPE_WORKFLOW_POLL_INTERVAL_SECONDS: "5"', second)
+            self.assertIn("GHIF_PROCESSING_POLL_INTERVAL: 5s", second)
+            self.assertIn("GHIF_PROCESSING_RETRY_BASE_DELAY: 5s", second)
+            self.assertIn("GHIF_PROCESSING_RETRY_MAX_DELAY: 15s", second)
+            self.assertIn("interval: 10s", second)
 
     def test_prebuilt_voxpipe_image_labels_must_match_exact_source(self) -> None:
         source_sha = "c" * 40
@@ -310,14 +363,19 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
                 with patch.object(backend.subprocess, "Popen", return_value=process):
                     self.assertEqual(backend.main(), 7)
 
-    def test_startup_waits_for_each_critical_service_healthcheck(self) -> None:
+    def test_startup_waits_for_healthy_and_successfully_completed_core_services(self) -> None:
         product_dev = Mock()
         product_dev.compose.return_value.stdout = "container-id"
-        result = subprocess.CompletedProcess(["docker", "inspect"], 0, stdout="running healthy", stderr="")
-        with patch.object(starter.subprocess, "run", return_value=result) as inspect_mock:
+        results = [
+            subprocess.CompletedProcess(["docker", "inspect"], 0, stdout="running healthy", stderr=""),
+            subprocess.CompletedProcess(["docker", "inspect"], 0, stdout="running healthy", stderr=""),
+            subprocess.CompletedProcess(["docker", "inspect"], 0, stdout="exited 0", stderr=""),
+        ]
+        with patch.object(starter.subprocess, "run", side_effect=results) as inspect_mock:
             starter.wait_for_compose_health(product_dev, timeout_seconds=30)
-        self.assertEqual(product_dev.compose.call_count, len(starter._REQUIRED_HEALTHY_SERVICES))
-        self.assertEqual(inspect_mock.call_count, len(starter._REQUIRED_HEALTHY_SERVICES))
+        expected = len(starter._CORE_HEALTHY_SERVICES) + len(starter._CORE_COMPLETED_SERVICES)
+        self.assertEqual(product_dev.compose.call_count, expected)
+        self.assertEqual(inspect_mock.call_count, expected)
 
     def test_pinned_compose_overlay_gets_idempotent_per_service_gha_caches(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

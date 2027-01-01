@@ -312,13 +312,23 @@ public actor GhifMobileAPIClient {
     }
 
     /// Sends one bounded telemetry batch through the authenticated, optional API path.
-    /// The caller remains responsible for explicit opt-in and queue acknowledgement.
-    public func sendTelemetryBatch(_ batch: GhifTelemetryBatch) async throws -> GhifTelemetryBatchReceipt {
+    /// The caller must provide a synchronous consent predicate; it is rechecked at the transport boundary.
+    public func sendTelemetryBatch(
+        _ batch: GhifTelemetryBatch,
+        shouldSend: @escaping @Sendable () -> Bool
+    ) async throws -> GhifTelemetryBatchReceipt {
+        try Task.checkCancellation()
+        guard shouldSend() else { throw CancellationError() }
         let response = try await authenticatedRequest(
             path: "v1/telemetry/events",
             method: .post,
-            body: try encode(batch)
+            body: try encode(batch),
+            beforeSend: shouldSend
         )
+        // A revocation can race a request that was already on the wire. Do not
+        // return an acknowledgement receipt after the consent fence has closed.
+        try Task.checkCancellation()
+        guard shouldSend() else { throw CancellationError() }
         try requireStatus(response, expected: 200)
         let receipt = try decode(GhifTelemetryBatchReceipt.self, from: response.body)
         try receipt.validate(acknowledges: batch)
@@ -545,7 +555,8 @@ public actor GhifMobileAPIClient {
         path: String,
         method: GhifHTTPMethod,
         body: Data? = nil,
-        headers: [String: String] = [:]
+        headers: [String: String] = [:],
+        beforeSend: (@Sendable () -> Bool)? = nil
     ) async throws -> GhifHTTPResponse {
         let requestGeneration = credentialGeneration
         let initial = try await validCredentials()
@@ -557,7 +568,8 @@ public actor GhifMobileAPIClient {
             method: method,
             body: body,
             accessToken: initial.accessToken,
-            headers: headers
+            headers: headers,
+            beforeSend: beforeSend
         )
         guard credentialGeneration == requestGeneration else {
             throw GhifMobileAPIError.sessionChanged
@@ -586,7 +598,8 @@ public actor GhifMobileAPIClient {
                 method: method,
                 body: body,
                 accessToken: refreshed.accessToken,
-                headers: headers
+                headers: headers,
+                beforeSend: beforeSend
             )
             guard credentialGeneration == requestGeneration else {
                 throw GhifMobileAPIError.sessionChanged
@@ -690,13 +703,18 @@ public actor GhifMobileAPIClient {
         method: GhifHTTPMethod,
         body: Data? = nil,
         accessToken: String? = nil,
-        headers additionalHeaders: [String: String] = [:]
+        headers additionalHeaders: [String: String] = [:],
+        beforeSend: (@Sendable () -> Bool)? = nil
     ) async throws -> GhifHTTPResponse {
         let url = baseURL.appending(path: path)
         var headers = ["Accept": "application/json", "Cache-Control": "no-store"]
         if body != nil { headers["Content-Type"] = "application/json" }
         if let accessToken { headers["Authorization"] = "Bearer \(accessToken)" }
         headers.merge(additionalHeaders) { _, new in new }
+        try Task.checkCancellation()
+        if let beforeSend, !beforeSend() {
+            throw CancellationError()
+        }
         return try await transport.send(
             GhifHTTPRequest(method: method, url: url, headers: headers, body: body)
         )
