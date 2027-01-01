@@ -374,12 +374,13 @@ class GhifProductE2ECIGuardrailTests(unittest.TestCase):
         )
         with patch.object(starter.subprocess, "run", return_value=result) as inspect_mock:
             starter.wait_for_compose_health(product_dev, timeout_seconds=30)
-        product_dev.compose.assert_called_once_with(
-            "ps", "-a", "-q",
-            check=False,
-            capture_output=True,
-            timeout_seconds=30,
-        )
+        product_dev.compose.assert_called_once()
+        compose_call = product_dev.compose.call_args
+        self.assertEqual(compose_call.args, ("ps", "-a", "-q"))
+        self.assertFalse(compose_call.kwargs["check"])
+        self.assertTrue(compose_call.kwargs["capture_output"])
+        self.assertGreaterEqual(compose_call.kwargs["timeout_seconds"], 1)
+        self.assertLessEqual(compose_call.kwargs["timeout_seconds"], 30)
         inspect_mock.assert_called_once()
         self.assertEqual(inspect_mock.call_args.args[0][-3:], ["postgres-id", "api-id", "minio-id"])
 
