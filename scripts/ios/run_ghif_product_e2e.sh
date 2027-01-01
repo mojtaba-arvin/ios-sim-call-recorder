@@ -271,6 +271,7 @@ evidence = {
     "ghif_api_image": os.environ.get("GHIF_API_IMAGE"),
     "ghif_worker_image": os.environ.get("GHIF_WORKER_IMAGE"),
     "ghif_publish_run_id": os.environ.get("GHIF_PUBLISH_RUN_ID"),
+    "minio_image": os.environ.get("GHIF_PRODUCT_MINIO_IMAGE"),
 }
 Path(os.environ.get("RUNNER_TEMP", "/tmp"), "ghif-ios-product-e2e-evidence.json").write_text(
     json.dumps(evidence, indent=2) + "\n",
