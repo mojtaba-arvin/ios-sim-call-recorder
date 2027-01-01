@@ -282,6 +282,7 @@ jobs:
           xcodegen --version
 
       - name: Build native iOS Simulator app and UI tests
+        timeout-minutes: 40
         env:
           GHIF_BUNDLE_IDENTIFIER: com.example.ghif.local.test
           GHIF_DISPLAY_NAME: Ghif Local
@@ -296,7 +297,8 @@ jobs:
           GHIF_CLIENT_ID: ghif-ios-local
           GHIF_API_ALLOW_LOCAL_HTTP: "true"
           GHIF_LOCAL_PHONE: "+12025550123"
-          GHIF_PRODUCT_E2E_BOOT_SIMULATOR: "false"
+          GHIF_PRODUCT_E2E_BOOT_SIMULATOR: "true"
+          GHIF_PRODUCT_SIMULATOR_UI_TIMEOUT_SECONDS: "900"
           SIMULATOR_NAME: iPhone 16
           DERIVED_DATA_PATH: ${{ runner.temp }}/GhifIOSProductE2E
         run: bash scripts/ios/build_ghif_product_e2e.sh

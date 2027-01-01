@@ -23,6 +23,15 @@ ROOT = Path(__file__).resolve().parents[2]
 class GhifProductE2ECIGuardrailTests(unittest.TestCase):
     def test_workflow_limits_pr_events_and_serializes_same_pr_runs(self) -> None:
         workflow = (ROOT / ".github/workflows/ghif-product-e2e.yml").read_text(encoding="utf-8")
+        self.assertIn('GHIF_PRODUCT_E2E_BOOT_SIMULATOR: "true"', workflow)
+        self.assertIn('GHIF_PRODUCT_SIMULATOR_UI_TIMEOUT_SECONDS: "900"', workflow)
+        build_step_start = workflow.index("- name: Build native iOS Simulator app and UI tests")
+        docker_setup_start = workflow.index("- name: Set up Docker Desktop on the Intel macOS runner")
+        self.assertLess(build_step_start, docker_setup_start)
+        build_script = (ROOT / "scripts/ios/build_ghif_product_e2e.sh").read_text(encoding="utf-8")
+        self.assertIn("boot_ghif_product_simulator.py", build_script)
+        self.assertIn("wait_for_simulator_ui_ready.py", build_script)
+        self.assertIn('wait "$SIMULATOR_UI_WAIT_PID"', build_script)
         self.assertIn("types: [opened, synchronize, reopened, ready_for_review]", workflow)
         self.assertIn(
             "group: ghif-local-product-ios-e2e-${{ github.event.pull_request.number || github.ref }}\n  cancel-in-progress: true",

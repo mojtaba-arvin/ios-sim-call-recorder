@@ -39,6 +39,34 @@ DEVICE_ID="$(python3 scripts/ios/resolve_ghif_product_simulator.py \
   --name "$SIMULATOR_NAME" \
   --selection-file "$SIMULATOR_DESTINATION_FILE")"
 
+SIMULATOR_UI_WAIT_PID=""
+cleanup_simulator_ui_waiter() {
+  if [[ -n "${SIMULATOR_UI_WAIT_PID:-}" ]] && kill -0 "$SIMULATOR_UI_WAIT_PID" 2>/dev/null; then
+    kill "$SIMULATOR_UI_WAIT_PID" 2>/dev/null || true
+    wait "$SIMULATOR_UI_WAIT_PID" 2>/dev/null || true
+  fi
+}
+trap cleanup_simulator_ui_waiter EXIT
+
+BOOT_SIMULATOR="${GHIF_PRODUCT_E2E_BOOT_SIMULATOR:-true}"
+case "$BOOT_SIMULATOR" in
+  true|1)
+    python3 scripts/ios/boot_ghif_product_simulator.py --device-id "$DEVICE_ID"
+    SIMULATOR_UI_READY_TIMEOUT_SECONDS="${GHIF_PRODUCT_SIMULATOR_UI_TIMEOUT_SECONDS:-900}"
+    python3 scripts/ios/wait_for_simulator_ui_ready.py \
+      --device-id "$DEVICE_ID" \
+      --timeout-seconds "$SIMULATOR_UI_READY_TIMEOUT_SECONDS" &
+    SIMULATOR_UI_WAIT_PID=$!
+    ;;
+  false|0)
+    echo "Simulator boot deferred until GHif product E2E execution (device=$DEVICE_ID)."
+    ;;
+  *)
+    echo "GHIF_PRODUCT_E2E_BOOT_SIMULATOR must be true or false." >&2
+    exit 2
+    ;;
+esac
+
 xcodebuild -quiet \
   -project CallRecorder.xcodeproj \
   -scheme Ghif \
@@ -58,19 +86,7 @@ xcodebuild -quiet \
   "GHIF_CLIENT_ID=$GHIF_CLIENT_ID" \
   build-for-testing
 
-BOOT_SIMULATOR="${GHIF_PRODUCT_E2E_BOOT_SIMULATOR:-true}"
-case "$BOOT_SIMULATOR" in
-  true|1)
-    if ! xcrun simctl list devices available | grep -F "$DEVICE_ID" | grep -q '(Booted)'; then
-      xcrun simctl boot "$DEVICE_ID"
-    fi
-    xcrun simctl bootstatus "$DEVICE_ID" -b
-    ;;
-  false|0)
-    echo "Simulator boot deferred until GHif product E2E execution (device=$DEVICE_ID)."
-    ;;
-  *)
-    echo "GHIF_PRODUCT_E2E_BOOT_SIMULATOR must be true or false." >&2
-    exit 2
-    ;;
-esac
+if [[ -n "$SIMULATOR_UI_WAIT_PID" ]]; then
+  wait "$SIMULATOR_UI_WAIT_PID"
+  SIMULATOR_UI_WAIT_PID=""
+fi
