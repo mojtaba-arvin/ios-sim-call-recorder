@@ -206,6 +206,9 @@ class SimulatorDestinationTests(unittest.TestCase):
         self.assertIn("xcrun", run_script)
         self.assertIn("simctl", run_script)
         self.assertIn("bootstatus", run_script)
+        self.assertIn('open", "-a", "Simulator", "--args", "-CurrentDeviceUDID", device_id', run_script)
+        self.assertIn("wait_for_simulator_ui_ready.py", run_script)
+        self.assertIn("SpringBoard and accessibility readiness", run_script)
 
     def test_simulator_boot_timeout_diagnostics_decode_bytes_safely(self):
         repository_root = Path(__file__).resolve().parents[2]
