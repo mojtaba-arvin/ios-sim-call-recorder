@@ -117,14 +117,22 @@ def start_processing_services(product_dev, timeout_seconds: int = 600) -> None:
     # Starting ghif-worker pulls in only its real processing dependencies:
     # VoxPipe DB/bootstrap/API/model/workflow worker and the E2E fault proxy.
     # The standalone VoxPipe worker is intentionally not part of this path.
-    phase_timeout_seconds = (timeout_seconds - 60) // 2
+    # Compose up waits for the full depends_on health/completion graph. Give
+    # that graph 75% of the bounded startup budget, reserving the remainder
+    # for explicit post-start health read-back and 60s for process teardown.
+    phase_budget_seconds = max(60, timeout_seconds - 60)
+    compose_timeout_seconds = max(
+        30,
+        min(phase_budget_seconds - 30, (phase_budget_seconds * 3) // 4),
+    )
+    health_timeout_seconds = phase_budget_seconds - compose_timeout_seconds
     product_dev.compose(
         "up", "--detach", "--no-build", "ghif-worker",
-        timeout_seconds=phase_timeout_seconds,
+        timeout_seconds=compose_timeout_seconds,
     )
     wait_for_compose_health(
         product_dev,
-        timeout_seconds=phase_timeout_seconds,
+        timeout_seconds=health_timeout_seconds,
         healthy_services=_PROCESSING_HEALTHY_SERVICES,
         completed_services=_PROCESSING_COMPLETED_SERVICES,
     )
