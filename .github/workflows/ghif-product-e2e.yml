@@ -473,6 +473,9 @@ jobs:
           VOXPIPE_IMAGES_PREBUILT: "1"
         run: python3 -m py_compile scripts/ios/patch_ghif_minio_readiness.py && python3 scripts/ios/patch_ghif_minio_readiness.py
 
+      - name: Pin GHif MinIO image to published Linux/amd64 manifest
+        run: python3 -m py_compile scripts/ios/patch_ghif_minio_image.py && python3 scripts/ios/patch_ghif_minio_image.py
+
       - name: Verify Linux-built VoxPipe images and prepare integrated backend
         timeout-minutes: 12
         env:
@@ -571,8 +574,9 @@ jobs:
           GHIF_API_IMAGE: ${{ env.GHIF_API_IMAGE }}
           GHIF_WORKER_IMAGE: ${{ env.GHIF_WORKER_IMAGE }}
           GHIF_PUBLISH_RUN_ID: ${{ env.GHIF_PUBLISH_RUN_ID }}
+          GHIF_PRODUCT_MINIO_IMAGE: ${{ env.GHIF_PRODUCT_MINIO_IMAGE }}
         run: |
-          python3 - "$RUNNER_TEMP/ghif-ios-product-e2e-evidence.json" "$GITHUB_SHA" "$GHIF_SOURCE_SHA" "$VOXPIPE_SOURCE_SHA" "$GHIF_API_IMAGE" "$GHIF_WORKER_IMAGE" "$GHIF_PUBLISH_RUN_ID" <<'PY'
+          python3 - "$RUNNER_TEMP/ghif-ios-product-e2e-evidence.json" "$GITHUB_SHA" "$GHIF_SOURCE_SHA" "$VOXPIPE_SOURCE_SHA" "$GHIF_API_IMAGE" "$GHIF_WORKER_IMAGE" "$GHIF_PUBLISH_RUN_ID" "$GHIF_PRODUCT_MINIO_IMAGE" <<'PY'
           import json
           import sys
           from pathlib import Path
@@ -588,6 +592,7 @@ jobs:
               "ghif_api_image": sys.argv[5],
               "ghif_worker_image": sys.argv[6],
               "ghif_publish_run_id": sys.argv[7],
+              "minio_image": sys.argv[8],
               "status": "passed",
           }
           mismatches = {
